@@ -176,6 +176,12 @@ export default async function PaintingReferencePage({ params }: Props) {
                 <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
                   CC BY 4.0
                 </span>
+                <Link
+                  href={`/studio/${reference.slug}`}
+                  className="rounded-xl bg-primary px-4 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-primary/90"
+                >
+                  Study this Reference
+                </Link>
                 <ReferenceSaveButton
                   referenceId={reference.id}
                   initialSaved={Boolean(saved)}

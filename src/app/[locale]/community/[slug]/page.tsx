@@ -104,6 +104,14 @@ export default async function CommunityArtworkPage({ params }: Props) {
           </Link>
         ) : null}
 
+        <div className="mb-5">
+          <Link
+            href={`/studio/${item.slug}`}
+            className="inline-flex rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-white hover:bg-primary/90"
+          >
+            Open in Studio
+          </Link>
+        </div>
         <CommunityActions
           slug={item.slug}
           initialAppreciated={item.appreciated}
