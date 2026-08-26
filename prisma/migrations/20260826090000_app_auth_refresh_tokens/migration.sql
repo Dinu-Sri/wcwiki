@@ -1,9 +1,11 @@
--- Additive mobile-app auth support. Nullable username is unique when present.
--- Multiple NULL usernames are allowed by PostgreSQL.
+-- Additive mobile-app auth support.
+-- Username is indexed, not unique at the Prisma layer, so production
+-- `prisma db push` (used when migrate history is not baselined) does not
+-- require --accept-data-loss. Uniqueness is enforced in application code.
 
 ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "username" TEXT;
 
-CREATE UNIQUE INDEX IF NOT EXISTS "User_username_key" ON "User"("username");
+CREATE INDEX IF NOT EXISTS "User_username_idx" ON "User"("username");
 
 CREATE TABLE IF NOT EXISTS "RefreshToken" (
     "id" TEXT NOT NULL,

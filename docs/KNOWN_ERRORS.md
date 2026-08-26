@@ -256,4 +256,23 @@ validation when a startup-safe fallback is more important than DB-level enforcem
 
 ---
 
-*Last updated: 2026-06-11*
+## 13. Prisma `db push` Refuses `User.username` Unique Index
+
+**Status**: RESOLVED (2026-08-26)
+
+**Symptom**: After deploying mobile JWT auth, the app container restart-looped. `prisma migrate deploy` failed with P3005, then `prisma db push --skip-generate` failed with:
+
+```text
+A unique constraint covering the columns [username] on the table User will be added.
+Use the --accept-data-loss flag to ignore the data loss warnings.
+```
+
+The website would not start.
+
+**Root Cause**: Same as #12. Production is unbaselined, so startup uses non-destructive `db push`. Prisma treats adding a unique constraint to the existing `User` table as possible data loss even when `username` is a new nullable column.
+
+**Fix**: `User.username` is a normal index. Uniqueness is enforced in application code (`src/lib/app-auth.ts`).
+
+---
+
+*Last updated: 2026-08-26*

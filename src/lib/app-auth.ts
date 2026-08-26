@@ -61,7 +61,7 @@ export async function uniqueUsername(seed: string) {
   let candidate = base;
   let n = 0;
   while (true) {
-    const existing = await db.user.findUnique({ where: { username: candidate } });
+    const existing = await db.user.findFirst({ where: { username: candidate } });
     if (!existing) return candidate;
     n += 1;
     candidate = `${base.slice(0, 20)}${n}`;
@@ -192,7 +192,7 @@ export async function registerWithPassword(input: {
     if (!username) {
       return { error: appError("INVALID_USERNAME", "Choose a simpler username.", 400) };
     }
-    const taken = await db.user.findUnique({ where: { username } });
+    const taken = await db.user.findFirst({ where: { username } });
     if (taken) {
       return { error: appError("USERNAME_TAKEN", "That username is already taken.", 409) };
     }
