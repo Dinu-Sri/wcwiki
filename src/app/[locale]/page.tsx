@@ -9,7 +9,7 @@ import { NotificationBell } from "@/components/NotificationBell";
 import Link from "next/link";
 
 export default function Home() {
-  const [stats, setStats] = useState({ artists: 0, paintings: 0, articles: 0, references: 0 });
+  const [stats, setStats] = useState({ artists: 0, paintings: 0, articles: 0, references: 0, community: 0 });
 
   useEffect(() => {
     fetch("/api/stats")
@@ -71,6 +71,11 @@ export default function Home() {
           <Link href="/artists" className="hover:opacity-70 transition-opacity">
             <div className="text-sm sm:text-lg font-semibold text-foreground">{formatCount(stats.artists)}</div>
             <div className="text-[10px] sm:text-[11px] text-muted">Artists</div>
+          </Link>
+          <div className="w-px h-4 sm:h-6 bg-border"></div>
+          <Link href="/community" className="hover:opacity-70 transition-opacity">
+            <div className="text-sm sm:text-lg font-semibold text-foreground">{formatCount(stats.community || 0)}</div>
+            <div className="text-[10px] sm:text-[11px] text-muted">Community</div>
           </Link>
         </div>
 

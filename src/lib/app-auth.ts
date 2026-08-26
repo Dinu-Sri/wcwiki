@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import bcrypt from "bcryptjs";
 import * as jose from "jose";
 import { db } from "@/lib/db";
+import { auth } from "@/lib/auth";
 import { appError, publicAssetUrl } from "@/lib/app-api";
 import { slugify } from "@/lib/utils";
 
@@ -124,16 +125,25 @@ export async function revokeRefreshToken(refreshToken: string) {
 
 export async function getAppUserId(req: NextRequest): Promise<string | null> {
   const header = req.headers.get("authorization") || req.headers.get("Authorization");
-  if (!header?.startsWith("Bearer ")) return null;
-  const token = header.slice(7).trim();
-  if (!token || token.startsWith("wk_")) return null;
+  if (header?.startsWith("Bearer ")) {
+    const token = header.slice(7).trim();
+    if (token && !token.startsWith("wk_")) {
+      try {
+        const { payload } = await jose.jwtVerify(token, jwtSecret());
+        if (typeof payload.sub === "string") return payload.sub;
+      } catch {
+        // Fall through to the website session.
+      }
+    }
+  }
 
   try {
-    const { payload } = await jose.jwtVerify(token, jwtSecret());
-    return typeof payload.sub === "string" ? payload.sub : null;
+    const session = await auth();
+    if (session?.user?.id) return session.user.id;
   } catch {
     return null;
   }
+  return null;
 }
 
 export async function requireAppUser(req: NextRequest) {

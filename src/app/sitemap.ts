@@ -58,6 +58,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       alternates: buildAlternates("/painting-references"),
     },
     {
+      url: `${baseUrl}/community`,
+      lastModified: new Date(),
+      changeFrequency: "daily",
+      priority: 0.8,
+      alternates: buildAlternates("/community"),
+    },
+    {
       url: `${baseUrl}/about`,
       lastModified: new Date(),
       changeFrequency: "monthly",
@@ -134,7 +141,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     alternates: buildAlternates(`/painting-references/${reference.slug}`),
   }));
 
-  return [...staticPages, ...artistPages, ...paintingPages, ...articlePages, ...referencePages];
+  const community = await db.communityArtwork.findMany({
+    where: { status: "PUBLISHED", visibility: "PUBLIC" },
+    select: { slug: true, updatedAt: true },
+  });
+  const communityPages: MetadataRoute.Sitemap = community.map((artwork) => ({
+    url: `${baseUrl}/community/${artwork.slug}`,
+    lastModified: artwork.updatedAt,
+    changeFrequency: "weekly" as const,
+    priority: 0.6,
+    alternates: buildAlternates(`/community/${artwork.slug}`),
+  }));
+
+  return [...staticPages, ...artistPages, ...paintingPages, ...articlePages, ...referencePages, ...communityPages];
   } catch {
     // DB not available at build time — return static pages only
     return staticPages;

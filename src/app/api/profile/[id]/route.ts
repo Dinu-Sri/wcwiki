@@ -20,6 +20,7 @@ export async function GET(
     select: {
       id: true,
       name: true,
+      username: true,
       image: true,
       role: true,
       bio: true,

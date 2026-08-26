@@ -46,6 +46,12 @@ export function Footer() {
                   Painting Reference
                 </Link>
               </li>
+              <li>
+                <Link href="/community" className="hover:text-primary transition-colors inline-flex items-center gap-1.5">
+                  <span className="w-1 h-1 rounded-full bg-primary"></span>
+                  Community
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -53,6 +59,11 @@ export function Footer() {
           <div>
             <h4 className="font-semibold text-foreground mb-3 text-xs uppercase tracking-wider">Community</h4>
             <ul className="space-y-2 text-muted">
+              <li>
+                <Link href="/community/publish" className="hover:text-primary transition-colors">
+                  Share a painting
+                </Link>
+              </li>
               <li>
                 <Link href="/dashboard" className="hover:text-primary transition-colors">
                   Contribute

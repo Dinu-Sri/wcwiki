@@ -641,6 +641,7 @@ This is the **consumer** API used by the Expo mobile app. It is separate from th
 - **Do not** put a `wk_` API key in the mobile app.
 - Public encyclopedia reads require **no** authentication.
 - The mobile app must **not** connect to PostgreSQL. It only calls this HTTPS API.
+- The **website** uses the same tables and, from the browser, the same `/api/v1/app/*` mutation routes via the NextAuth session cookie (no JWT required on wcwiki.org). Profiles, published works, saved references, and community appreciates stay in sync.
 
 ## Response shape
 

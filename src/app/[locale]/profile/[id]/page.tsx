@@ -8,6 +8,7 @@ import Link from "next/link";
 interface UserProfile {
   id: string;
   name: string | null;
+  username: string | null;
   image: string | null;
   role: string;
   bio: string | null;
@@ -105,6 +106,14 @@ export default function ProfilePage() {
         </div>
         <div>
           <h1 className="text-2xl font-bold">{profile.name || "Anonymous"}</h1>
+          {profile.username ? (
+            <p className="text-sm text-muted mt-1">
+              <Link href={`/members/${profile.username}`} className="text-primary hover:underline">
+                @{profile.username}
+              </Link>
+              {" · "}public works
+            </p>
+          ) : null}
           <div className="flex items-center gap-2 mt-1.5">
             <span
               className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${ROLE_COLORS[profile.role] || ROLE_COLORS.USER}`}

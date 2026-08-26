@@ -37,6 +37,9 @@ export function Header() {
           <Link href="/painting-references" className="px-3 py-1.5 rounded-lg text-muted hover:text-foreground hover:bg-accent transition-all">
             Painting Reference
           </Link>
+          <Link href="/community" className="px-3 py-1.5 rounded-lg text-muted hover:text-foreground hover:bg-accent transition-all">
+            Community
+          </Link>
         </nav>
 
         {/* Language switcher — compact globe icon near profile */}

@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { slugify } from "@/lib/utils";
 
 const ALLOWED_FIELDS = [
   "name",
+  "username",
   "bio",
   "website",
   "socialLinks",
@@ -27,6 +29,7 @@ export async function GET() {
     select: {
       id: true,
       name: true,
+      username: true,
       email: true,
       image: true,
       role: true,
@@ -93,12 +96,28 @@ export async function PATCH(request: NextRequest) {
     }
   }
 
+  if (typeof data.username === "string") {
+    const username = slugify(data.username).slice(0, 24);
+    if (!username) {
+      return NextResponse.json({ error: "Choose a simpler username." }, { status: 400 });
+    }
+    const taken = await db.user.findFirst({
+      where: { username, NOT: { id: session.user.id } },
+      select: { id: true },
+    });
+    if (taken) {
+      return NextResponse.json({ error: "That username is already taken." }, { status: 409 });
+    }
+    data.username = username;
+  }
+
   const updated = await db.user.update({
     where: { id: session.user.id },
     data,
     select: {
       id: true,
       name: true,
+      username: true,
       bio: true,
       website: true,
       socialLinks: true,
@@ -118,6 +137,7 @@ export async function PATCH(request: NextRequest) {
 function computeCompleteness(user: any): { score: number; missing: string[] } {
   const checks = [
     { field: "name", label: "Display name" },
+    { field: "username", label: "Username" },
     { field: "bio", label: "Bio" },
     { field: "country", label: "Country" },
     { field: "image", label: "Profile picture" },

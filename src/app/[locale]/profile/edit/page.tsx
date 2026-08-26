@@ -50,6 +50,7 @@ const COUNTRIES = [
 
 interface ProfileData {
   name: string;
+  username: string | null;
   bio: string;
   country: string;
   website: string;
@@ -78,6 +79,7 @@ export default function ProfileEditPage() {
 
   // Form fields
   const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   const [bio, setBio] = useState("");
   const [country, setCountry] = useState("");
   const [website, setWebsite] = useState("");
@@ -102,6 +104,7 @@ export default function ProfileEditPage() {
         const data = await res.json();
         setProfile(data);
         setName(data.name || "");
+        setUsername(data.username || "");
         setBio(data.bio || "");
         setCountry(data.country || "");
         setWebsite(data.website || "");
@@ -146,6 +149,7 @@ export default function ProfileEditPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
+          username,
           bio,
           country,
           website,
@@ -338,6 +342,21 @@ export default function ProfileEditPage() {
             className="w-full px-3 py-2 rounded-lg border border-border bg-card text-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary/50"
             placeholder="Your display name"
           />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-1.5">Username</label>
+          <input
+            type="text"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoCapitalize="none"
+            className="w-full px-3 py-2 rounded-lg border border-border bg-card text-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary/50"
+            placeholder="mayawatercolors"
+          />
+          <p className="text-xs text-muted mt-1">
+            Public profile: /members/{username || "your-name"} — same handle as the app.
+          </p>
         </div>
 
         {/* Bio */}

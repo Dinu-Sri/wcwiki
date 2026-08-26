@@ -74,6 +74,20 @@ export function UserMenu() {
           >
             Dashboard
           </Link>
+          <Link
+            href="/community/publish"
+            onClick={() => setOpen(false)}
+            className="block px-4 py-2 text-sm text-foreground hover:bg-accent transition-colors"
+          >
+            Share a painting
+          </Link>
+          <Link
+            href="/profile/edit"
+            onClick={() => setOpen(false)}
+            className="block px-4 py-2 text-sm text-foreground hover:bg-accent transition-colors"
+          >
+            Edit profile
+          </Link>
 
           {isAdmin && (
             <Link

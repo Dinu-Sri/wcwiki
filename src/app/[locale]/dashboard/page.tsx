@@ -6,6 +6,7 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import { DashboardCommunity } from "@/components/community/DashboardCommunity";
 
 interface EditItem {
   id: string;
@@ -307,6 +308,12 @@ export default function DashboardPage() {
                 Browse Articles
               </Link>
               <Link
+                href="/community/publish"
+                className="px-4 py-2 text-sm bg-primary text-white rounded-xl hover:bg-primary/90 transition-colors"
+              >
+                Share a painting
+              </Link>
+              <Link
                 href="/painting-references/upload"
                 className="px-4 py-2 text-sm bg-surface border border-border rounded-xl hover:bg-accent transition-colors"
               >
@@ -451,6 +458,8 @@ export default function DashboardPage() {
               </div>
             </div>
           )}
+
+          <DashboardCommunity />
 
           {/* My Studio: saved painting reference list */}
           {savedReferences.length > 0 && (
