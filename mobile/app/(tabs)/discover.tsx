@@ -1,0 +1,362 @@
+import { router } from "expo-router";
+import { ReactNode, useMemo, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { BrandHeader } from "@/components/BrandHeader";
+import { ArticleCard } from "@/components/cards/ArticleCard";
+import { ArtistCard } from "@/components/cards/ArtistCard";
+import { ArtworkCard } from "@/components/cards/ArtworkCard";
+import { ReferenceCard } from "@/components/cards/ReferenceCard";
+import { FilterChip } from "@/components/FilterChip";
+import { Screen } from "@/components/Screen";
+import { SearchField } from "@/components/SearchField";
+import { StatusBlock } from "@/components/StatusBlock";
+import { useAsync } from "@/hooks/useAsync";
+import {
+  fetchArticles,
+  fetchArtists,
+  fetchPaintings,
+  fetchReferences,
+  fetchSearch,
+} from "@/src/api/encyclopedia";
+import { route } from "@/src/navigation";
+import type { Article, Artist, Painting, Reference, SearchResults } from "@/src/api/types";
+import { colors, fonts, spacing } from "@/theme/tokens";
+
+const CATEGORIES = ["Learn", "References", "Artists", "Artworks"] as const;
+const CHIPS = ["For You", "Landscape", "Urban", "Flowers", "Portrait"];
+
+export default function DiscoverScreen() {
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("References");
+  const [chip, setChip] = useState("For You");
+  const [query, setQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
+
+  const searching = submittedQuery.trim().length > 0;
+
+  type DiscoverData = SearchResults | Article[] | Artist[] | Painting[] | Reference[];
+
+  const listLoader = useMemo((): (() => Promise<DiscoverData>) => {
+    if (searching) {
+      return () => fetchSearch(submittedQuery);
+    }
+    if (category === "Learn") return () => fetchArticles({ limit: 20 });
+    if (category === "Artists") return () => fetchArtists({ limit: 20 });
+    if (category === "Artworks") return () => fetchPaintings({ limit: 20 });
+    return () => fetchReferences({ chip, limit: 20 });
+  }, [searching, submittedQuery, category, chip]);
+
+  const { data, error, loading, reload } = useAsync<DiscoverData>(listLoader, [
+    searching,
+    submittedQuery,
+    category,
+    chip,
+  ]);
+
+  const search = data as SearchResults | null;
+  const references = (!searching && category === "References" ? (data as Reference[] | null) : null) ?? [];
+  const articles = (!searching && category === "Learn" ? (data as Article[] | null) : null) ?? [];
+  const artists = (!searching && category === "Artists" ? (data as Artist[] | null) : null) ?? [];
+  const paintings = (!searching && category === "Artworks" ? (data as Painting[] | null) : null) ?? [];
+
+  return (
+    <Screen>
+      <BrandHeader />
+      <Text style={styles.title}>Discover</Text>
+      <SearchField
+        value={query}
+        onChangeText={setQuery}
+        onSubmit={() => setSubmittedQuery(query.trim())}
+      />
+      {submittedQuery ? (
+        <Pressable
+          onPress={() => {
+            setSubmittedQuery("");
+            setQuery("");
+          }}
+          style={styles.clearSearch}
+        >
+          <Text style={styles.clearSearchText}>Clear search “{submittedQuery}”</Text>
+        </Pressable>
+      ) : null}
+
+      {!searching ? (
+        <>
+          <View style={styles.tabs}>
+            {CATEGORIES.map((item) => {
+              const selected = item === category;
+              return (
+                <Pressable
+                  key={item}
+                  onPress={() => setCategory(item)}
+                  style={[styles.tab, selected && styles.tabSelected]}
+                >
+                  <Text style={[styles.tabLabel, selected && styles.tabLabelSelected]}>
+                    {item}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {category === "References" ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chips}
+            >
+              {CHIPS.map((item) => (
+                <FilterChip
+                  key={item}
+                  label={item}
+                  selected={item === chip}
+                  onPress={() => setChip(item)}
+                />
+              ))}
+            </ScrollView>
+          ) : null}
+        </>
+      ) : null}
+
+      {loading || error ? (
+        <View style={styles.status}>
+          <StatusBlock loading={loading} error={error} onRetry={reload} />
+        </View>
+      ) : searching && search ? (
+        <SearchBlocks results={search} />
+      ) : category === "References" ? (
+        <Grid>
+          {references.length === 0 ? (
+            <StatusBlock emptyTitle="No references yet" emptyBody="Approved painting references will appear here." />
+          ) : (
+            pair(references).map((row, index) => (
+              <View key={index} style={styles.gridRow}>
+                {row.map((item) => (
+                  <ReferenceCard
+                    key={item.id}
+                    reference={item}
+                    onPress={() => router.push(route(`/reference/${item.slug}`))}
+                  />
+                ))}
+                {row.length === 1 ? <View style={styles.gridSpacer} /> : null}
+              </View>
+            ))
+          )}
+        </Grid>
+      ) : category === "Learn" ? (
+        <View style={styles.list}>
+          {articles.length === 0 ? (
+            <StatusBlock emptyTitle="No articles yet" emptyBody="Approved encyclopedia articles will appear here." />
+          ) : (
+            articles.map((article) => (
+              <ArticleCard
+                key={article.id}
+                article={article}
+                onPress={() => router.push(route(`/article/${article.slug}`))}
+              />
+            ))
+          )}
+        </View>
+      ) : category === "Artists" ? (
+        <View style={styles.list}>
+          {artists.length === 0 ? (
+            <StatusBlock emptyTitle="No artists yet" emptyBody="Artist profiles will appear here." />
+          ) : (
+            artists.map((artist) => (
+              <ArtistCard
+                key={artist.id}
+                artist={artist}
+                onPress={() => router.push(route(`/artist/${artist.slug}`))}
+              />
+            ))
+          )}
+        </View>
+      ) : (
+        <Grid>
+          {paintings.length === 0 ? (
+            <StatusBlock emptyTitle="No artworks yet" emptyBody="Catalog paintings will appear here." />
+          ) : (
+            pair(paintings).map((row, index) => (
+              <View key={index} style={styles.gridRow}>
+                {row.map((item) => (
+                  <ArtworkCard
+                    key={item.id}
+                    painting={item}
+                    onPress={() => router.push(route(`/painting/${item.slug}`))}
+                  />
+                ))}
+                {row.length === 1 ? <View style={styles.gridSpacer} /> : null}
+              </View>
+            ))
+          )}
+        </Grid>
+      )}
+    </Screen>
+  );
+}
+
+function SearchBlocks({ results }: { results: SearchResults }) {
+  const empty =
+    results.articles.length +
+      results.references.length +
+      results.artists.length +
+      results.paintings.length ===
+    0;
+
+  if (empty) {
+    return (
+      <View style={styles.status}>
+        <StatusBlock emptyTitle="No results" emptyBody="Try another search from the encyclopedia." />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.searchBlocks}>
+      {results.articles.length > 0 ? (
+        <View style={styles.list}>
+          <Text style={styles.blockTitle}>Knowledge</Text>
+          {results.articles.map((article) => (
+            <ArticleCard
+              key={article.id}
+              article={article}
+              onPress={() => router.push(route(`/article/${article.slug}`))}
+            />
+          ))}
+        </View>
+      ) : null}
+      {results.references.length > 0 ? (
+        <View>
+          <Text style={styles.blockTitle}>References</Text>
+          {pair(results.references).map((row, index) => (
+            <View key={index} style={styles.gridRow}>
+              {row.map((item) => (
+                <ReferenceCard
+                  key={item.id}
+                  reference={item}
+                  onPress={() => router.push(route(`/reference/${item.slug}`))}
+                />
+              ))}
+              {row.length === 1 ? <View style={styles.gridSpacer} /> : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {results.artists.length > 0 ? (
+        <View style={styles.list}>
+          <Text style={styles.blockTitle}>Artists</Text>
+          {results.artists.map((artist) => (
+            <ArtistCard
+              key={artist.id}
+              artist={artist}
+              onPress={() => router.push(route(`/artist/${artist.slug}`))}
+            />
+          ))}
+        </View>
+      ) : null}
+      {results.paintings.length > 0 ? (
+        <View>
+          <Text style={styles.blockTitle}>Artworks</Text>
+          {pair(results.paintings).map((row, index) => (
+            <View key={index} style={styles.gridRow}>
+              {row.map((item) => (
+                <ArtworkCard
+                  key={item.id}
+                  painting={item}
+                  onPress={() => router.push(route(`/painting/${item.slug}`))}
+                />
+              ))}
+              {row.length === 1 ? <View style={styles.gridSpacer} /> : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function Grid({ children }: { children: ReactNode }) {
+  return <View style={styles.grid}>{children}</View>;
+}
+
+function pair<T>(items: T[]) {
+  const rows: T[][] = [];
+  for (let i = 0; i < items.length; i += 2) {
+    rows.push(items.slice(i, i + 2));
+  }
+  return rows;
+}
+
+const styles = StyleSheet.create({
+  title: {
+    fontFamily: fonts.serifBold,
+    fontSize: 40,
+    color: colors.textPrimary,
+    marginBottom: spacing.lg,
+  },
+  clearSearch: {
+    marginTop: spacing.sm,
+  },
+  clearSearchText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
+    color: colors.teal,
+  },
+  tabs: {
+    flexDirection: "row",
+    marginTop: spacing.xl,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  tab: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: spacing.md,
+    borderBottomWidth: 2,
+    borderBottomColor: "transparent",
+  },
+  tabSelected: {
+    borderBottomColor: colors.teal,
+  },
+  tabLabel: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 14,
+    color: colors.textSecondary,
+  },
+  tabLabelSelected: {
+    color: colors.teal,
+    fontFamily: fonts.sansSemibold,
+  },
+  chips: {
+    gap: spacing.sm,
+    paddingVertical: spacing.lg,
+  },
+  status: {
+    marginTop: spacing.lg,
+  },
+  list: {
+    gap: spacing.md,
+    marginTop: spacing.lg,
+  },
+  grid: {
+    marginTop: spacing.md,
+    gap: spacing.md,
+  },
+  gridRow: {
+    flexDirection: "row",
+    gap: spacing.md,
+  },
+  gridSpacer: {
+    flex: 1,
+  },
+  searchBlocks: {
+    marginTop: spacing.lg,
+    gap: spacing.xxl,
+  },
+  blockTitle: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 12,
+    letterSpacing: 0.8,
+    color: colors.textTertiary,
+    marginBottom: spacing.md,
+    textTransform: "uppercase",
+  },
+});

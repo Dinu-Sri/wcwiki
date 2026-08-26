@@ -629,3 +629,55 @@ const article = await (await fetch(`${API}/articles`, {
 
 console.log('Created:', article.data.slug);
 ```
+
+---
+
+# wcWIKI App API (mobile)
+
+Base URL: `https://wcwiki.org/api/v1/app`
+
+This is the **consumer** API used by the Expo mobile app. It is separate from the CMS Content API above.
+
+- **Do not** put a `wk_` API key in the mobile app.
+- Public encyclopedia reads require **no** authentication.
+- The mobile app must **not** connect to PostgreSQL. It only calls this HTTPS API.
+
+## Response shape
+
+```json
+{
+  "data": {},
+  "page": { "nextCursor": "20", "hasMore": true, "total": 41, "limit": 20, "offset": 0 }
+}
+```
+
+Errors:
+
+```json
+{
+  "error": {
+    "code": "REFERENCE_NOT_FOUND",
+    "message": "This painting reference was not found.",
+    "fieldErrors": null
+  }
+}
+```
+
+## Public endpoints
+
+| Method | Path | Notes |
+|--------|------|-------|
+| GET | `/home` | Stats, featured approved reference, 2 articles, 2 catalog paintings |
+| GET | `/references` | Approved painting references. Query: `limit`, `cursor`, `q`, `chip` (`For You`, `Landscape`, `Urban`, `Flowers`, `Portrait`) |
+| GET | `/references/{id_or_slug}` | Single approved reference |
+| GET | `/articles` | Approved articles |
+| GET | `/articles/{id_or_slug}` | Includes `bodyText` |
+| GET | `/artists` | Artist encyclopedia records |
+| GET | `/artists/{id_or_slug}` | Includes paintings |
+| GET | `/paintings` | Catalog artworks |
+| GET | `/paintings/{id_or_slug}` | Single artwork |
+| GET | `/search?q=` | Grouped results: articles, references, artists, paintings |
+| GET | `/suggest?q=` | Past-query auto-suggest (same rules as the website) |
+
+Image URLs in responses are absolute (`https://wcwiki.org/...` or `https://images.wcwiki.org/...`).
+

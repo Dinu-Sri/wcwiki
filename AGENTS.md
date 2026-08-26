@@ -241,6 +241,7 @@ git push origin master
 | `docs/SYSTEM_OVERVIEW.md` | Complete system overview for research/planning AI agents |
 | `docs/API.md` | Content API v1 reference |
 | `docs/SEARCH-RULES.md` | Search engine architecture & auto-suggest rules |
+| `docs/mobile/` | Mobile app specs, UI mockups, and Expo notes |
 | `ai/start-session.prompt.md` | Reusable session starter for any AI assistant |
 | `ai/AI_CONTEXT.generated.md` | Auto-generated context summary (from this file) |
 | `.github/copilot-instructions.md` | GitHub Copilot-specific rules (synced from this file) |
@@ -276,6 +277,7 @@ When stack, deployment, environment variables, known errors, or architecture cha
 - **Painting reference AI suggestions**: Upload form can call OpenAI vision only when the user clicks the suggestion button. Requires `OPENAI_API_KEY`; defaults to `OPENAI_VISION_MODEL=gpt-5.4-mini`; images are resized and sent with low detail; `OPENAI_METADATA_DAILY_LIMIT` defaults to 10 per user per day.
 - **Search indexes**: `artists`, `paintings`, `articles`, `suggestions`
 - **Auto-suggest**: Uses past DB queries only (not content titles), 3-char min, 2-occurrence min, 90-day window
+- **Mobile app**: Expo/React Native lives in `mobile/`. It is committed to this GitHub repo but **must not** be included in the GHCR web image or Portainer stack. `.dockerignore` and GitHub Actions `paths-ignore` enforce that. Android package / iOS bundle: `org.wcwiki.app`. Never put a `wk_` API key in the mobile app. Never put `DATABASE_URL` in the mobile app. The phone talks only to `https://wcwiki.org/api/v1/app/*` (public encyclopedia reads; CMS `wk_` Content API stays separate).
 
 ---
 

@@ -3,6 +3,10 @@ name: Build production image
 on:
   push:
     branches: [master]
+    paths-ignore:
+      - "mobile/**"
+      - "docs/mobile/**"
+      - "**/*.md"
   workflow_dispatch:
 
 permissions:

@@ -5,3 +5,10 @@ node_modules
 !.env.example
 temp_images
 docs
+mobile
+out
+build
+*.log
+build*.log
+uploads
+data

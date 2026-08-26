@@ -1,3 +1,21 @@
+/** Discover chip → encyclopedia category names. */
+export const DISCOVER_REFERENCE_CHIPS: Record<string, string[] | null> = {
+  "For You": null,
+  Landscape: [
+    "Landscape",
+    "Mountains",
+    "Countryside",
+    "Forest and Trees",
+    "Skies and Clouds",
+    "Sunrise and Sunset",
+    "Seascape",
+    "Rivers and Lakes",
+  ],
+  Urban: ["Architecture", "Street Scene", "Urban Sketching"],
+  Flowers: ["Flowers and Florals"],
+  Portrait: ["People and Portraits"],
+};
+
 export const REFERENCE_CATEGORIES = [
   "Landscape",
   "Seascape",

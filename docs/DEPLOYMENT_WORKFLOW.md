@@ -9,6 +9,8 @@
 
 ```
 Local VS Code → git push → GitHub (master) → GHCR image build → VPS git pull → Portainer redeploy
+
+The Expo app in `mobile/` and specs in `docs/mobile/` are in the same GitHub repo. They are excluded from the Docker build (`.dockerignore`) and from `docker-image.yml` / `production-check.yml` via `paths-ignore`. Mobile-only pushes must not rebuild `ghcr.io/dinu-sri/wcwiki:latest`.
 ```
 
 ---

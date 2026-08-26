@@ -3,6 +3,9 @@ name: Production Check
 on:
   pull_request:
     branches: [master]
+    paths-ignore:
+      - "mobile/**"
+      - "docs/mobile/**"
   workflow_dispatch:
 
 permissions:
