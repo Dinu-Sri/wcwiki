@@ -1,20 +1,48 @@
 import { Image } from "expo-image";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { ApprovedBadge } from "@/components/ApprovedBadge";
 import { DetailHeader } from "@/components/DetailHeader";
+import { PrimaryButton } from "@/components/PrimaryButton";
 import { Screen } from "@/components/Screen";
 import { StatusBlock } from "@/components/StatusBlock";
 import { useAsync } from "@/hooks/useAsync";
+import { saveReference, unsaveReference } from "@/src/api/auth";
 import { asSlug, fetchReference } from "@/src/api/encyclopedia";
+import { useAuth } from "@/src/auth/AuthProvider";
+import { route } from "@/src/navigation";
 import { colors, fonts, radii, spacing } from "@/theme/tokens";
 
 export default function ReferenceDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
+  const { user } = useAuth();
   const { data, error, loading, reload } = useAsync(
     () => fetchReference(asSlug(slug)),
-    [slug]
+    [slug, user?.id]
   );
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setSaved(Boolean(data?.saved));
+  }, [data?.saved]);
+
+  async function toggleSave() {
+    if (!user) {
+      router.push(route("/auth/login"));
+      return;
+    }
+    setSaving(true);
+    try {
+      const result = saved
+        ? await unsaveReference(asSlug(slug))
+        : await saveReference(asSlug(slug));
+      setSaved(result.saved);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <Screen>
@@ -40,6 +68,22 @@ export default function ReferenceDetailScreen() {
             {[data.category, data.city, data.country].filter(Boolean).join(" · ")}
           </Text>
           {data.description ? <Text style={styles.body}>{data.description}</Text> : null}
+
+          <View style={styles.save}>
+            <PrimaryButton
+              label={
+                !user
+                  ? "Sign in to save"
+                  : saving
+                    ? "Saving…"
+                    : saved
+                      ? "Saved"
+                      : "Save reference"
+              }
+              variant={saved ? "secondary" : "primary"}
+              onPress={toggleSave}
+            />
+          </View>
 
           <View style={styles.permission}>
             <Text style={styles.permissionKicker}>Painting permission</Text>
@@ -87,6 +131,9 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: colors.textPrimary,
     marginTop: spacing.lg,
+  },
+  save: {
+    marginTop: spacing.xl,
   },
   permission: {
     marginTop: spacing.xxxl,

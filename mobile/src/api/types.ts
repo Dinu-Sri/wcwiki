@@ -82,6 +82,30 @@ export type Reference = {
   };
   attributionName: string | null;
   attributionUrl: string | null;
+  saved?: boolean;
+};
+
+export type MeUser = {
+  id: string;
+  name: string | null;
+  username: string | null;
+  email: string | null;
+  imageUrl: string | null;
+  role: string;
+  bio: string | null;
+  country: string | null;
+  specializations: string[];
+  mediaInterests: string[];
+  watercolorStartYear: number | null;
+  isArtist: boolean;
+  artistVerified: boolean;
+};
+
+export type AuthSession = {
+  user: MeUser;
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
 };
 
 export type HomeFeed = {

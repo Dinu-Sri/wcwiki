@@ -1,9 +1,10 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { appError, appOk, serializeReference } from "@/lib/app-api";
+import { getAppUserId } from "@/lib/app-auth";
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -20,7 +21,17 @@ export async function GET(
       return appError("REFERENCE_NOT_FOUND", "This painting reference was not found.", 404);
     }
 
-    return appOk(serializeReference(reference));
+    const userId = await getAppUserId(req);
+    let saved = false;
+    if (userId) {
+      const existing = await db.referenceSave.findUnique({
+        where: { userId_referenceId: { userId, referenceId: reference.id } },
+        select: { id: true },
+      });
+      saved = Boolean(existing);
+    }
+
+    return appOk({ ...serializeReference(reference), saved });
   } catch (error) {
     console.error("[app/references/:id]", error);
     return appError("REFERENCE_UNAVAILABLE", "Could not load this painting reference.", 500);

@@ -101,8 +101,10 @@ All of these must be set in production (Portainer stack env vars) and defined in
 |----------|---------|---------|
 | `NEXTAUTH_URL` | `https://wcwiki.org` | Canonical base URL |
 | `NEXTAUTH_SECRET` | (random string) | Session encryption secret |
-| `GOOGLE_CLIENT_ID` | (OAuth ID) | Google OAuth client |
-| `GOOGLE_CLIENT_SECRET` | (OAuth secret) | Google OAuth secret |
+| `GOOGLE_CLIENT_ID` | (OAuth ID) | Google OAuth web client (website + mobile ID token audience) |
+| `GOOGLE_CLIENT_SECRET` | (OAuth secret) | Google OAuth secret (website only; never put in the mobile app) |
+| `GOOGLE_CLIENT_ID_ANDROID` | (optional) | Extra Google ID token audience for Android |
+| `APP_JWT_SECRET` | (random string) | Signs Expo app access tokens. Falls back to `NEXTAUTH_SECRET` if unset. |
 
 ### Public
 | Variable | Example | Purpose |
@@ -277,7 +279,7 @@ When stack, deployment, environment variables, known errors, or architecture cha
 - **Painting reference AI suggestions**: Upload form can call OpenAI vision only when the user clicks the suggestion button. Requires `OPENAI_API_KEY`; defaults to `OPENAI_VISION_MODEL=gpt-5.4-mini`; images are resized and sent with low detail; `OPENAI_METADATA_DAILY_LIMIT` defaults to 10 per user per day.
 - **Search indexes**: `artists`, `paintings`, `articles`, `suggestions`
 - **Auto-suggest**: Uses past DB queries only (not content titles), 3-char min, 2-occurrence min, 90-day window
-- **Mobile app**: Expo/React Native lives in `mobile/`. It is committed to this GitHub repo but **must not** be included in the GHCR web image or Portainer stack. `.dockerignore` and GitHub Actions `paths-ignore` enforce that. Android package / iOS bundle: `org.wcwiki.app`. Never put a `wk_` API key in the mobile app. Never put `DATABASE_URL` in the mobile app. The phone talks only to `https://wcwiki.org/api/v1/app/*` (public encyclopedia reads; CMS `wk_` Content API stays separate).
+- **Mobile app**: Expo/React Native lives in `mobile/`. It is committed to this GitHub repo but **must not** be included in the GHCR web image or Portainer stack. `.dockerignore` and GitHub Actions `paths-ignore` enforce that. Android package / iOS bundle: `org.wcwiki.app`. Never put a `wk_` API key or `DATABASE_URL` in the mobile app. The phone talks only to `https://wcwiki.org/api/v1/app/*`. Public encyclopedia reads need no auth. Login uses app JWTs (`APP_JWT_SECRET`) plus Google ID tokens verified against `GOOGLE_CLIENT_ID` / optional `GOOGLE_CLIENT_ID_ANDROID`. Same `User` rows as the website.
 
 ---
 

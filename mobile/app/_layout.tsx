@@ -15,6 +15,7 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { AuthProvider } from "@/src/auth/AuthProvider";
 import { colors } from "@/theme/tokens";
 
 export { ErrorBoundary } from "expo-router";
@@ -54,19 +55,23 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style="dark" />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.canvas },
-        }}
-      >
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="settings" />
-        <Stack.Screen name="reference/[slug]" />
-        <Stack.Screen name="article/[slug]" />
-        <Stack.Screen name="artist/[slug]" />
-        <Stack.Screen name="painting/[slug]" />
-      </Stack>
+      <AuthProvider>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.canvas },
+          }}
+        >
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="settings" />
+          <Stack.Screen name="auth/login" />
+          <Stack.Screen name="auth/register" />
+          <Stack.Screen name="reference/[slug]" />
+          <Stack.Screen name="article/[slug]" />
+          <Stack.Screen name="artist/[slug]" />
+          <Stack.Screen name="painting/[slug]" />
+        </Stack>
+      </AuthProvider>
     </>
   );
 }

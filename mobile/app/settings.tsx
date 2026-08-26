@@ -2,6 +2,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { Screen } from "@/components/Screen";
+import { useAuth } from "@/src/auth/AuthProvider";
+import { route } from "@/src/navigation";
 import { colors, fonts, spacing } from "@/theme/tokens";
 
 const LINKS = [
@@ -11,6 +13,7 @@ const LINKS = [
 ];
 
 export default function SettingsScreen() {
+  const { user, signOut } = useAuth();
   return (
     <Screen>
       <Pressable
@@ -23,6 +26,20 @@ export default function SettingsScreen() {
         <Text style={styles.backLabel}>Back</Text>
       </Pressable>
       <Text style={styles.title}>Settings</Text>
+      {user ? (
+        <>
+          <Text style={styles.kicker}>ACCOUNT</Text>
+          <Pressable
+            onPress={async () => {
+              await signOut();
+              router.replace(route("/you"));
+            }}
+            style={styles.row}
+          >
+            <Text style={styles.signOut}>Sign out</Text>
+          </Pressable>
+        </>
+      ) : null}
       <Text style={styles.kicker}>ABOUT</Text>
       {LINKS.map((item) => (
         <Pressable
@@ -80,6 +97,11 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansMedium,
     fontSize: 16,
     color: colors.textPrimary,
+  },
+  signOut: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 16,
+    color: colors.error,
   },
   meta: {
     marginTop: spacing.xxxl,

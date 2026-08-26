@@ -50,6 +50,7 @@ model VerificationToken {
 model User {
   id             String    @id @default(cuid())
   name           String?
+  username       String?   @unique
   email          String?   @unique
   emailVerified  DateTime?
   image          String?
@@ -91,6 +92,22 @@ model User {
   referenceSubmissions PaintingReference[] @relation("ReferenceSubmittedBy")
   referenceReviews     PaintingReference[] @relation("ReferenceReviewedBy")
   referenceSaves       ReferenceSave[]
+  refreshTokens        RefreshToken[]
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  userAgent String?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 enum UserRole {

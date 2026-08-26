@@ -679,5 +679,24 @@ Errors:
 | GET | `/search?q=` | Grouped results: articles, references, artists, paintings |
 | GET | `/suggest?q=` | Past-query auto-suggest (same rules as the website) |
 
+## Auth endpoints (mobile JWT)
+
+These share the same `User` table as the website. They do **not** use NextAuth cookies or `wk_` keys.
+
+| Method | Path | Notes |
+|--------|------|-------|
+| POST | `/auth/register` | `{ name, email, password, username? }` → `{ user, accessToken, refreshToken, expiresIn }` |
+| POST | `/auth/login` | `{ email, password }` |
+| POST | `/auth/google` | `{ idToken }` from Google. Audience must match `GOOGLE_CLIENT_ID` or `GOOGLE_CLIENT_ID_ANDROID` |
+| POST | `/auth/refresh` | `{ refreshToken }` rotates tokens |
+| POST | `/auth/logout` | `{ refreshToken }` revokes the refresh token |
+| GET | `/me` | Bearer access token required |
+| PATCH | `/me` | Update name, username, bio, country, interests |
+| GET | `/me/saves` | Saved approved painting references |
+| POST | `/references/{id_or_slug}/save` | Save |
+| DELETE | `/references/{id_or_slug}/save` | Unsave |
+
+Access tokens last 15 minutes. Refresh tokens last 30 days and are stored hashed.
+
 Image URLs in responses are absolute (`https://wcwiki.org/...` or `https://images.wcwiki.org/...`).
 

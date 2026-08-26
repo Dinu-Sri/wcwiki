@@ -35,6 +35,19 @@ export function appError(
   );
 }
 
+export function appOkPrivate(data: unknown, status = 200) {
+  return NextResponse.json(
+    { data },
+    {
+      status,
+      headers: {
+        "Cache-Control": "no-store",
+        "Access-Control-Allow-Origin": "*",
+      },
+    }
+  );
+}
+
 export function appOk(
   data: unknown,
   page?: {
