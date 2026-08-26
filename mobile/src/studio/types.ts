@@ -10,6 +10,8 @@ export type StudioState = {
   flipped: boolean;
   grid: 0 | 2 | 3 | 4;
   gridOpacity: number;
+  squint: number;
+  masses: 0 | 3 | 5 | 7;
 };
 
 export type SavedStudy = {
@@ -55,4 +57,6 @@ export const defaultStudioState = (
   flipped: false,
   grid: 0,
   gridOpacity: 0.45,
+  squint: 0,
+  masses: 0,
 });

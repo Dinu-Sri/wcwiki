@@ -33,6 +33,7 @@ export type StudioViewportHandle = {
   getCropBox: () => Rect;
   applyAspect: (aspect: number) => void;
   resetView: () => void;
+  zoomBy: (factor: number) => void;
 };
 
 type Props = {
@@ -133,6 +134,18 @@ export const StudioViewport = forwardRef<StudioViewportHandle, Props>(function S
       startScale.value = 1;
       startTx.value = 0;
       startTy.value = 0;
+    },
+    zoomBy: (factor: number) => {
+      const next = clamp(scale.value * factor, MIN_SCALE, MAX_SCALE);
+      const ratio = scale.value === 0 ? 1 : next / scale.value;
+      const cx = sw.value / 2;
+      const cy = sh.value / 2;
+      scale.value = next;
+      tx.value = cx - (cx - tx.value) * ratio;
+      ty.value = cy - (cy - ty.value) * ratio;
+      startScale.value = next;
+      startTx.value = tx.value;
+      startTy.value = ty.value;
     },
   }));
 

@@ -3,7 +3,7 @@ export type Rect = { x: number; y: number; w: number; h: number };
 export const MIN_CROP = 72;
 export const HANDLE_HIT = 28;
 export const MIN_SCALE = 0.4;
-export const MAX_SCALE = 6;
+export const MAX_SCALE = 8;
 
 export type DragKind = "nw" | "ne" | "sw" | "se" | "move" | "image";
 
@@ -79,7 +79,15 @@ export function hitTestCrop(x: number, y: number, box: Rect, handle: number): Dr
   if (Math.abs(x - (box.x + box.w)) <= handle && Math.abs(y - (box.y + box.h)) <= handle) {
     return "se";
   }
-  if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) return "move";
+  const inside =
+    x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
+  if (!inside) return "image";
+  const onEdge =
+    x - box.x <= handle ||
+    box.x + box.w - x <= handle ||
+    y - box.y <= handle ||
+    box.y + box.h - y <= handle;
+  if (onEdge) return "move";
   return "image";
 }
 

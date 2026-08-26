@@ -345,7 +345,9 @@ export default function StudioWorkspace() {
         </View>
       ) : cropMode ? (
         <View style={styles.cropPanel}>
-          <Text style={styles.hint}>Pinch to resize · drag corners to crop · drag inside to move</Text>
+          <Text style={styles.hint}>
+            Drag the picture inside the frame · pinch or +/− to zoom · drag corners to resize · drag the frame edge to move it
+          </Text>
           <View style={styles.sheetRow}>
             {ASPECTS.map((item) => {
               const on = cropAspect === item.value;
@@ -362,12 +364,26 @@ export default function StudioWorkspace() {
           </View>
           <View style={styles.cropActions}>
             <Pressable
+              onPress={() => viewportRef.current?.zoomBy(0.85)}
+              style={styles.resetBtn}
+              accessibilityLabel="Zoom out"
+            >
+              <Text style={styles.resetLabel}>−</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => viewportRef.current?.zoomBy(1.18)}
+              style={styles.resetBtn}
+              accessibilityLabel="Zoom in"
+            >
+              <Text style={styles.resetLabel}>+</Text>
+            </Pressable>
+            <Pressable
               onPress={() => viewportRef.current?.resetView()}
               style={styles.resetBtn}
               accessibilityLabel="Reset image size"
             >
               <Ionicons name="scan-outline" size={16} color="#D9D6CF" />
-              <Text style={styles.resetLabel}>Reset size</Text>
+              <Text style={styles.resetLabel}>Fit</Text>
             </Pressable>
           </View>
         </View>
@@ -419,6 +435,36 @@ export default function StudioWorkspace() {
               <Text style={styles.sliderValue}>{Math.round(state.threshold * 100)}%</Text>
             </View>
           ) : null}
+
+          <View style={styles.sliderRow}>
+            <Text style={styles.sliderLabel}>Squint</Text>
+            <Slider
+              style={styles.slider}
+              minimumValue={0}
+              maximumValue={18}
+              value={state.squint}
+              minimumTrackTintColor={colors.teal}
+              maximumTrackTintColor="#4a5056"
+              thumbTintColor="#F8F7F2"
+              onValueChange={(squint) => setState({ ...state, squint })}
+            />
+            <Text style={styles.sliderValue}>
+              {state.squint < 0.5 ? "off" : `${Math.round(state.squint)}`}
+            </Text>
+          </View>
+
+          <Segment
+            options={[
+              { key: "0", label: "Masses off" },
+              { key: "3", label: "3" },
+              { key: "5", label: "5" },
+              { key: "7", label: "7" },
+            ]}
+            value={String(state.masses)}
+            onChange={(key) =>
+              setState({ ...state, masses: Number(key) as 0 | 3 | 5 | 7 })
+            }
+          />
 
           <View style={styles.tools}>
             <ToolButton

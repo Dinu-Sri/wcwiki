@@ -18,6 +18,7 @@
 
 | Date | Task | Files Changed | Env Vars | DB Migration | Redeploy | Rollback |
 |------|------|--------------|----------|-------------|----------|----------|
+| 2026-08-26 | Mobile Studio squint, k-means masses, and crop pan/zoom inside the frame (match web) | mobile/src/studio/{StudioCanvas,StudioViewport,geometry,types,masses}.ts, workspace.tsx | None | None | No web; sideload new APK / Expo to test phone | Revert this commit |
 | 2026-08-26 | Web Studio crop frame, pan/zoom in crop, squint blur, and k-means mass map | src/components/studio/StudioWorkspace.tsx, src/lib/studio.ts | None | None | Yes | Revert this commit |
 | 2026-08-26 | Add web Studio (values, notan, grid, crop, color, flip) matching the mobile study tools | src/lib/studio.ts, src/components/studio/StudioWorkspace.tsx, src/app/[locale]/studio/[slug]/page.tsx, painting-reference and community Study CTAs | None | None | Yes | Revert this commit |
 | 2026-08-26 | Map community works, member profiles, and saves onto the website using the same User/CommunityArtwork tables as the app | src/lib/app-auth.ts (NextAuth session on app API), src/app/[locale]/{community,members}, dashboard, profile username, Header/Footer | None | None (uses 20260826120000_community_artworks) | Yes — web UI + session-aware app API | Revert this commit; mobile API remains |
