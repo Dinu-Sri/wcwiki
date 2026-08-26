@@ -18,8 +18,9 @@ export async function GET(
 
     let appreciated = false;
     let saved = false;
+    let youFollowAuthor = false;
     if (userId) {
-      const [appreciate, save] = await Promise.all([
+      const [appreciate, save, follow] = await Promise.all([
         db.communityAppreciate.findUnique({
           where: { userId_artworkId: { userId, artworkId: artwork.id } },
           select: { id: true },
@@ -28,12 +29,28 @@ export async function GET(
           where: { userId_artworkId: { userId, artworkId: artwork.id } },
           select: { id: true },
         }),
+        userId !== artwork.authorId
+          ? db.communityFollow.findUnique({
+              where: {
+                followerId_followingId: { followerId: userId, followingId: artwork.authorId },
+              },
+              select: { id: true },
+            })
+          : Promise.resolve(null),
       ]);
       appreciated = Boolean(appreciate);
       saved = Boolean(save);
+      youFollowAuthor = Boolean(follow);
     }
 
-    return appOk(serializeCommunityArtwork(artwork, { appreciated, saved }));
+    return appOk(
+      serializeCommunityArtwork(artwork, {
+        appreciated,
+        saved,
+        youFollowAuthor,
+        isSelf: userId === artwork.authorId,
+      })
+    );
   } catch (error) {
     console.error("[app/community id]", error);
     return appError("ARTWORK_UNAVAILABLE", "Could not load this painting.", 500);

@@ -113,6 +113,8 @@ export type CommunityAuthor = {
   name: string;
   username: string | null;
   imageUrl: string | null;
+  youFollow?: boolean;
+  isSelf?: boolean;
 };
 
 export type CommunityArtwork = {
@@ -148,6 +150,10 @@ export type MemberProfile = {
   isArtist: boolean;
   artistVerified: boolean;
   worksCount: number;
+  followersCount?: number;
+  followingCount?: number;
+  youFollow?: boolean;
+  isSelf?: boolean;
   artworks: CommunityArtwork[];
 };
 

@@ -7,23 +7,31 @@ import Link from "next/link";
 
 type SavedRef = { id: string; title: string; slug: string };
 
-export function PublishForm() {
+export function PublishForm({
+  lockedReference,
+}: {
+  lockedReference?: { slug: string; title: string } | null;
+}) {
   const { status } = useSession();
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
-  const [referenceSlug, setReferenceSlug] = useState("");
+  const [referenceSlug, setReferenceSlug] = useState(lockedReference?.slug || "");
   const [saves, setSaves] = useState<SavedRef[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const publishPath = lockedReference
+    ? `/community/publish?reference=${encodeURIComponent(lockedReference.slug)}`
+    : "/community/publish";
+
   useEffect(() => {
     if (status === "unauthenticated") {
-      router.push("/auth/login?callbackUrl=/community/publish");
+      router.push(`/auth/login?callbackUrl=${encodeURIComponent(publishPath)}`);
     }
-  }, [status, router]);
+  }, [status, router, publishPath]);
 
   useEffect(() => {
     if (status !== "authenticated") return;
@@ -73,14 +81,18 @@ export function PublishForm() {
           thumbnailPath: uploadJson.data.thumbnailPath,
           width: uploadJson.data.width,
           height: uploadJson.data.height,
-          referenceId: referenceSlug || undefined,
+          referenceId: lockedReference?.slug || referenceSlug || undefined,
         }),
       });
       const publishJson = await publishRes.json();
       if (!publishRes.ok) {
         throw new Error(publishJson.error?.message || "Could not publish.");
       }
-      router.push(`/community/${publishJson.data.slug}`);
+      router.push(
+        lockedReference
+          ? `/painting-references/${lockedReference.slug}`
+          : `/community/${publishJson.data.slug}`
+      );
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not publish.");
     } finally {
@@ -114,7 +126,9 @@ export function PublishForm() {
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           className="w-full rounded-lg border border-border bg-card px-3 py-2"
-          placeholder="Rainy Street"
+          placeholder={
+            lockedReference ? `Study of ${lockedReference.title}` : "Rainy Street"
+          }
         />
       </label>
 
@@ -129,7 +143,24 @@ export function PublishForm() {
         />
       </label>
 
-      {saves.length > 0 ? (
+      {lockedReference ? (
+        <div className="rounded-2xl border border-warm/30 bg-warm-light p-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-warm mb-1">
+            Painted from this reference
+          </p>
+          <p className="font-semibold text-foreground">{lockedReference.title}</p>
+          <p className="mt-1 text-sm text-muted">
+            Your photo will be resized, stored, and shown on this reference page. Community votes
+            decide which painting sits at the top.
+          </p>
+          <Link
+            href={`/painting-references/${lockedReference.slug}`}
+            className="mt-2 inline-block text-sm text-primary hover:underline"
+          >
+            Open the reference
+          </Link>
+        </div>
+      ) : saves.length > 0 ? (
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium">Linked painting reference (optional)</span>
           <select
@@ -147,10 +178,12 @@ export function PublishForm() {
         </label>
       ) : (
         <p className="text-xs text-muted">
-          Save a painting reference first to link it.{" "}
+          Coming from a reference page? Use <span className="font-medium">I painted this</span> there
+          so the painting is attached automatically. Or{" "}
           <Link href="/painting-references" className="text-primary hover:underline">
-            Browse references
+            browse references
           </Link>
+          .
         </p>
       )}
 

@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { DetailHeader } from "@/components/DetailHeader";
 import { PrimaryButton } from "@/components/PrimaryButton";
@@ -9,19 +9,30 @@ import { Screen } from "@/components/Screen";
 import { ApiError } from "@/src/api/client";
 import { fetchSavedReferences } from "@/src/api/auth";
 import { publishArtwork, uploadCommunityPhoto } from "@/src/api/community";
+import { fetchReference } from "@/src/api/encyclopedia";
 import { useAsync } from "@/hooks/useAsync";
 import type { Reference } from "@/src/api/types";
 import { route } from "@/src/navigation";
 import { colors, fonts, radii, spacing } from "@/theme/tokens";
 
 export default function PublishPaintingScreen() {
+  const params = useLocalSearchParams<{ reference?: string }>();
+  const lockedSlug = Array.isArray(params.reference) ? params.reference[0] : params.reference;
   const { data: saves } = useAsync(() => fetchSavedReferences(), []);
+  const locked = useAsync(
+    () => (lockedSlug ? fetchReference(lockedSlug) : Promise.resolve(null)),
+    [lockedSlug]
+  );
   const [uri, setUri] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
   const [reference, setReference] = useState<Reference | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (locked.data) setReference(locked.data);
+  }, [locked.data]);
 
   async function pick() {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -60,7 +71,13 @@ export default function PublishPaintingScreen() {
         height: uploaded.height,
         referenceId: reference?.slug,
       });
-      router.replace(route(`/community/${created.slug}`));
+      router.replace(
+        route(
+          reference
+            ? `/reference/${reference.slug}`
+            : `/community/${created.slug}`
+        )
+      );
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Could not publish the painting.");
     } finally {
@@ -71,9 +88,13 @@ export default function PublishPaintingScreen() {
   return (
     <Screen edges={["top", "bottom"]}>
       <DetailHeader />
-      <Text style={styles.title}>Share your painting</Text>
+      <Text style={styles.title}>
+        {reference ? `Share your painting of ${reference.title}` : "Share your painting"}
+      </Text>
       <Text style={styles.lead}>
-        Publish a finished watercolor. Studies stay private in Studio until you choose to share.
+        {reference
+          ? "Upload a photo of the finished watercolor. We resize it, keep it with this reference, and the community can vote it to the top."
+          : "Publish a finished watercolor. Studies stay private in Studio until you choose to share."}
       </Text>
 
       <Pressable onPress={pick} style={styles.photo}>
@@ -88,7 +109,7 @@ export default function PublishPaintingScreen() {
       <TextInput
         value={title}
         onChangeText={setTitle}
-        placeholder="Rainy Street"
+        placeholder={reference ? `Study of ${reference.title}` : "Rainy Street"}
         placeholderTextColor={colors.textTertiary}
         style={styles.input}
       />
@@ -103,7 +124,16 @@ export default function PublishPaintingScreen() {
         style={[styles.input, styles.note]}
       />
 
-      {saves && saves.length > 0 ? (
+      {lockedSlug && reference ? (
+        <View style={styles.locked}>
+          <Text style={styles.lockedKicker}>Painted from this reference</Text>
+          <Text style={styles.lockedTitle}>{reference.title}</Text>
+          <Text style={styles.lockedBody}>
+            Your photo will appear on this reference page. Community votes decide which painting sits
+            at the top.
+          </Text>
+        </View>
+      ) : saves && saves.length > 0 ? (
         <>
           <Text style={styles.label}>Reference (optional)</Text>
           <View style={styles.refs}>
@@ -186,6 +216,34 @@ const styles = StyleSheet.create({
   note: {
     minHeight: 96,
     textAlignVertical: "top",
+  },
+  locked: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    marginBottom: spacing.xl,
+  },
+  lockedKicker: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 11,
+    letterSpacing: 0.8,
+    color: colors.gold,
+    textTransform: "uppercase",
+    marginBottom: spacing.sm,
+  },
+  lockedTitle: {
+    fontFamily: fonts.serifSemibold,
+    fontSize: 18,
+    color: colors.textPrimary,
+  },
+  lockedBody: {
+    fontFamily: fonts.sansRegular,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textSecondary,
+    marginTop: spacing.sm,
   },
   refs: {
     flexDirection: "row",

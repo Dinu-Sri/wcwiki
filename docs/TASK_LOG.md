@@ -18,6 +18,7 @@
 
 | Date | Task | Files Changed | Env Vars | DB Migration | Redeploy | Rollback |
 |------|------|--------------|----------|-------------|----------|----------|
+| 2026-08-26 | Follow members + “I painted this” ranked gallery on each reference (web + app, same tables) | prisma CommunityFollow, `/api/v1/app/{members/:username/follow,me/following,references/:id/paintings}`, web ReferencePaintings/FollowButton, mobile reference/community/member | None | Additive CommunityFollow. `prisma migrate deploy` then non-destructive db push fallback | Yes — web image must include follow + paintings APIs before the phone can vote/follow | Revert this commit; after backup drop CommunityFollow |
 | 2026-08-26 | Mobile Studio squint, k-means masses, and crop pan/zoom inside the frame (match web) | mobile/src/studio/{StudioCanvas,StudioViewport,geometry,types,masses}.ts, workspace.tsx | None | None | No web; sideload new APK / Expo to test phone | Revert this commit |
 | 2026-08-26 | Web Studio crop frame, pan/zoom in crop, squint blur, and k-means mass map | src/components/studio/StudioWorkspace.tsx, src/lib/studio.ts | None | None | Yes | Revert this commit |
 | 2026-08-26 | Add web Studio (values, notan, grid, crop, color, flip) matching the mobile study tools | src/lib/studio.ts, src/components/studio/StudioWorkspace.tsx, src/app/[locale]/studio/[slug]/page.tsx, painting-reference and community Study CTAs | None | None | Yes | Revert this commit |

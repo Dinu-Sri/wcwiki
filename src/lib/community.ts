@@ -27,6 +27,20 @@ const artworkInclude = {
   },
 } as const;
 
+export async function followingIdsFor(
+  viewerId: string | null | undefined,
+  authorIds: string[]
+) {
+  if (!viewerId) return new Set<string>();
+  const ids = [...new Set(authorIds.filter((id) => id && id !== viewerId))];
+  if (!ids.length) return new Set<string>();
+  const rows = await db.communityFollow.findMany({
+    where: { followerId: viewerId, followingId: { in: ids } },
+    select: { followingId: true },
+  });
+  return new Set(rows.map((row) => row.followingId));
+}
+
 export function serializeCommunityArtwork(
   artwork: {
     id: string;
@@ -56,7 +70,12 @@ export function serializeCommunityArtwork(
       status: string;
     } | null;
   },
-  extras?: { appreciated?: boolean; saved?: boolean }
+  extras?: {
+    appreciated?: boolean;
+    saved?: boolean;
+    youFollowAuthor?: boolean;
+    isSelf?: boolean;
+  }
 ) {
   const approvedReference =
     artwork.reference && artwork.reference.status === "APPROVED"
@@ -88,6 +107,8 @@ export function serializeCommunityArtwork(
       name: artwork.author.name || "wcWIKI member",
       username: artwork.author.username,
       imageUrl: publicAssetUrl(artwork.author.image),
+      youFollow: extras?.youFollowAuthor ?? false,
+      isSelf: extras?.isSelf ?? false,
     },
     reference: approvedReference,
     appreciated: extras?.appreciated ?? false,
@@ -145,6 +166,40 @@ export function rateLimit(key: string, max: number, windowMs: number) {
   recent.push(now);
   hits.set(key, recent);
   return true;
+}
+
+export function serializeMemberSummary(user: {
+  id: string;
+  name: string | null;
+  username: string | null;
+  image: string | null;
+  bio?: string | null;
+}) {
+  return {
+    id: user.id,
+    name: user.name || "wcWIKI member",
+    username: user.username,
+    imageUrl: publicAssetUrl(user.image),
+    bio: user.bio ?? null,
+  };
+}
+
+export function findMemberByUsername(username: string) {
+  const handle = username.replace(/^@/, "").trim();
+  return db.user.findFirst({
+    where: { username: { equals: handle, mode: "insensitive" } },
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      image: true,
+      bio: true,
+      country: true,
+      specializations: true,
+      isArtist: true,
+      artistVerified: true,
+    },
+  });
 }
 
 export { artworkInclude };

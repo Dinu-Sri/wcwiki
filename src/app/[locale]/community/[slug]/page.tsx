@@ -7,6 +7,7 @@ import { findOwnedOrPublicArtwork, serializeCommunityArtwork } from "@/lib/commu
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { CommunityActions } from "@/components/community/CommunityActions";
+import { FollowButton } from "@/components/community/FollowButton";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +53,27 @@ export default async function CommunityArtworkPage({ params }: Props) {
     saved = Boolean(save);
   }
 
-  const item = serializeCommunityArtwork(artwork, { appreciated, saved });
+  const youFollowAuthor =
+    session?.user?.id && session.user.id !== artwork.authorId
+      ? Boolean(
+          await db.communityFollow.findUnique({
+            where: {
+              followerId_followingId: {
+                followerId: session.user.id,
+                followingId: artwork.authorId,
+              },
+            },
+            select: { id: true },
+          })
+        )
+      : false;
+
+  const item = serializeCommunityArtwork(artwork, {
+    appreciated,
+    saved,
+    youFollowAuthor,
+    isSelf: session?.user?.id === artwork.authorId,
+  });
   const image = item.imageUrl || item.thumbnailUrl;
 
   return (
@@ -67,24 +88,33 @@ export default async function CommunityArtworkPage({ params }: Props) {
           <span className="text-foreground">{item.title}</span>
         </nav>
 
-        {item.author.username ? (
-          <Link href={`/members/${item.author.username}`} className="mb-4 flex items-center gap-3">
-            {item.author.imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={item.author.imageUrl} alt="" className="h-12 w-12 rounded-full object-cover" />
-            ) : (
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-                {item.author.name[0]}
+        <div className="mb-4 flex items-center gap-3">
+          {item.author.username ? (
+            <Link href={`/members/${item.author.username}`} className="flex min-w-0 flex-1 items-center gap-3">
+              {item.author.imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={item.author.imageUrl} alt="" className="h-12 w-12 rounded-full object-cover" />
+              ) : (
+                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  {item.author.name[0]}
+                </span>
+              )}
+              <span>
+                <span className="block font-semibold text-foreground">{item.author.name}</span>
+                <span className="text-sm text-muted">@{item.author.username}</span>
               </span>
-            )}
-            <span>
-              <span className="block font-semibold text-foreground">{item.author.name}</span>
-              <span className="text-sm text-muted">@{item.author.username}</span>
-            </span>
-          </Link>
-        ) : (
-          <p className="mb-4 font-semibold">{item.author.name}</p>
-        )}
+            </Link>
+          ) : (
+            <p className="flex-1 font-semibold">{item.author.name}</p>
+          )}
+          <FollowButton
+            username={item.author.username}
+            initialYouFollow={item.author.youFollow}
+            isSelf={item.author.isSelf}
+            signedIn={Boolean(session?.user?.id)}
+            callbackUrl={`/community/${item.slug}`}
+          />
+        </div>
 
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element

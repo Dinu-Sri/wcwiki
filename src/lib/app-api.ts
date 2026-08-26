@@ -48,6 +48,27 @@ export function appOkPrivate(data: unknown, status = 200) {
   );
 }
 
+export function appOkPrivatePaged(
+  data: unknown,
+  page: {
+    nextCursor: string | null;
+    hasMore: boolean;
+    total?: number;
+    limit?: number;
+    offset?: number;
+  }
+) {
+  return NextResponse.json(
+    { data, page },
+    {
+      headers: {
+        "Cache-Control": "no-store",
+        "Access-Control-Allow-Origin": "*",
+      },
+    }
+  );
+}
+
 export function appOk(
   data: unknown,
   page?: {

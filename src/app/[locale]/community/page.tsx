@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { auth } from "@/lib/auth";
 import { PUBLIC_ARTWORK_WHERE, artworkInclude, serializeCommunityArtwork } from "@/lib/community";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
@@ -28,20 +29,26 @@ export default async function CommunityPage({
 }) {
   const params = await searchParams;
   const tab = getParam(params.tab) || "recent";
-  const where =
-    tab === "featured"
-      ? { ...PUBLIC_ARTWORK_WHERE, featured: true }
-      : PUBLIC_ARTWORK_WHERE;
+  const session = await auth();
+  const viewerId = session?.user?.id || null;
 
-  const artworks =
-    tab === "following"
-      ? []
-      : await db.communityArtwork.findMany({
-          where,
-          orderBy: { publishedAt: "desc" },
-          take: 48,
-          include: artworkInclude,
-        });
+  const followingLocked = tab === "following" && !viewerId;
+  const artworks = followingLocked
+    ? []
+    : await db.communityArtwork.findMany({
+        where:
+          tab === "following" && viewerId
+            ? {
+                ...PUBLIC_ARTWORK_WHERE,
+                author: { followers: { some: { followerId: viewerId } } },
+              }
+            : tab === "featured"
+              ? { ...PUBLIC_ARTWORK_WHERE, featured: true }
+              : PUBLIC_ARTWORK_WHERE,
+        orderBy: { publishedAt: "desc" },
+        take: 48,
+        include: artworkInclude,
+      });
 
   const items = artworks.map((row) => serializeCommunityArtwork(row));
   const tabs = [
@@ -83,10 +90,30 @@ export default async function CommunityPage({
           ))}
         </div>
 
-        {tab === "following" ? (
-          <p className="rounded-2xl border border-border bg-card px-5 py-8 text-sm text-muted">
-            Following comes later. This feed is not filled with fake accounts.
-          </p>
+        {tab === "following" && !viewerId ? (
+          <div className="rounded-2xl border border-border bg-card px-5 py-8">
+            <h2 className="font-semibold text-foreground mb-1">Sign in to follow painters</h2>
+            <p className="text-sm text-muted mb-4">
+              Follow members whose watercolors you like. Their new work will appear here — never
+              fake accounts.
+            </p>
+            <Link
+              href={`/auth/login?callbackUrl=${encodeURIComponent("/community?tab=following")}`}
+              className="text-sm text-primary hover:underline"
+            >
+              Sign in
+            </Link>
+          </div>
+        ) : tab === "following" && items.length === 0 ? (
+          <div className="rounded-2xl border border-border bg-card px-5 py-8">
+            <h2 className="font-semibold text-foreground mb-1">You are not following anyone yet</h2>
+            <p className="text-sm text-muted mb-4">
+              Open a painting, follow the artist, and their new work will land in this feed.
+            </p>
+            <Link href="/community" className="text-sm text-primary hover:underline">
+              Browse recent paintings
+            </Link>
+          </div>
         ) : items.length === 0 ? (
           <div className="rounded-2xl border border-border bg-card px-5 py-8">
             <h2 className="font-semibold text-foreground mb-1">

@@ -679,9 +679,10 @@ Errors:
 | GET | `/paintings/{id_or_slug}` | Single artwork |
 | GET | `/search?q=` | Grouped results: articles, references, artists, paintings |
 | GET | `/suggest?q=` | Past-query auto-suggest (same rules as the website) |
-| GET | `/community?tab=` | Public community paintings. `tab`: `featured`, `recent`, `following` (empty until follow ships) |
-| GET | `/community/{id_or_slug}` | Single published community painting. Includes `appreciated`/`saved` when signed in |
-| GET | `/members/{username}` | Public member profile + published works. Never includes Studio projects |
+| GET | `/community?tab=` | Public community paintings. `tab`: `featured`, `recent`, `following` (paintings by members you follow; empty if unsigned) |
+| GET | `/community/{id_or_slug}` | Single published community painting. Includes `appreciated`/`saved` and author `youFollow` when signed in |
+| GET | `/members/{username}` | Public member profile + published works. Includes `followersCount`, `followingCount`, `youFollow`, `isSelf`. Never includes Studio projects |
+| GET | `/references/{id_or_slug}/paintings` | Community paintings of that approved reference, ranked by `appreciateCount` desc |
 
 ## Auth endpoints (mobile JWT)
 
@@ -706,6 +707,9 @@ These share the same `User` table as the website. They do **not** use NextAuth c
 | POST | `/community/{id}/report` | `{ reason }` (`spam`, `not-watercolor`, `inappropriate`, `copyright`, `other`) |
 | GET | `/me/artworks` | Own published/unlisted paintings |
 | GET | `/me/community-saves` | Saved community paintings |
+| GET | `/me/following` | Members you follow |
+| GET | `/me/followers` | Members who follow you |
+| POST / DELETE | `/members/{username}/follow` | Follow or unfollow a member |
 
 Access tokens last 15 minutes. Refresh tokens last 30 days and are stored hashed.
 

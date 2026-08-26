@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { DetailHeader } from "@/components/DetailHeader";
+import { FollowButton } from "@/components/FollowButton";
 import { Screen } from "@/components/Screen";
 import { StatusBlock } from "@/components/StatusBlock";
 import { useAsync } from "@/hooks/useAsync";
@@ -86,26 +87,33 @@ export default function CommunityArtworkScreen() {
         <StatusBlock loading={loading} error={error} onRetry={reload} />
       ) : (
         <>
-          <Pressable
-            onPress={() =>
-              data.author.username
-                ? router.push(route(`/member/${data.author.username}`))
-                : undefined
-            }
-            style={styles.author}
-          >
-            {data.author.imageUrl ? (
-              <Image source={data.author.imageUrl} style={styles.avatar} contentFit="cover" />
-            ) : (
-              <View style={[styles.avatar, styles.avatarFallback]} />
-            )}
-            <View>
-              <Text style={styles.authorName}>{data.author.name}</Text>
-              {data.author.username ? (
-                <Text style={styles.handle}>@{data.author.username}</Text>
-              ) : null}
-            </View>
-          </Pressable>
+          <View style={styles.authorRow}>
+            <Pressable
+              onPress={() =>
+                data.author.username
+                  ? router.push(route(`/member/${data.author.username}`))
+                  : undefined
+              }
+              style={styles.author}
+            >
+              {data.author.imageUrl ? (
+                <Image source={data.author.imageUrl} style={styles.avatar} contentFit="cover" />
+              ) : (
+                <View style={[styles.avatar, styles.avatarFallback]} />
+              )}
+              <View>
+                <Text style={styles.authorName}>{data.author.name}</Text>
+                {data.author.username ? (
+                  <Text style={styles.handle}>@{data.author.username}</Text>
+                ) : null}
+              </View>
+            </Pressable>
+            <FollowButton
+              username={data.author.username}
+              youFollow={data.author.youFollow}
+              isSelf={data.author.isSelf}
+            />
+          </View>
 
           {data.imageUrl ? (
             <Image source={data.imageUrl} style={styles.hero} contentFit="cover" />
@@ -151,11 +159,18 @@ export default function CommunityArtworkScreen() {
 }
 
 const styles = StyleSheet.create({
-  author: {
+  authorRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
     marginBottom: spacing.lg,
+  },
+  author: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minWidth: 0,
   },
   avatar: {
     width: 44,

@@ -2,11 +2,13 @@ import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { auth } from "@/lib/auth";
 import { PUBLIC_ARTWORK_WHERE, artworkInclude, serializeCommunityArtwork } from "@/lib/community";
 import { publicAssetUrl } from "@/lib/app-api";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { CommunityCard } from "@/components/community/CommunityCard";
+import { FollowButton } from "@/components/community/FollowButton";
 
 export const dynamic = "force-dynamic";
 
@@ -41,14 +43,30 @@ export default async function MemberPage({ params }: Props) {
   });
   if (!user?.username) notFound();
 
-  const artworks = await db.communityArtwork.findMany({
-    where: { ...PUBLIC_ARTWORK_WHERE, authorId: user.id },
-    orderBy: { publishedAt: "desc" },
-    take: 48,
-    include: artworkInclude,
-  });
+  const session = await auth();
+  const viewerId = session?.user?.id || null;
+
+  const [artworks, followersCount, followingCount, youFollow] = await Promise.all([
+    db.communityArtwork.findMany({
+      where: { ...PUBLIC_ARTWORK_WHERE, authorId: user.id },
+      orderBy: { publishedAt: "desc" },
+      take: 48,
+      include: artworkInclude,
+    }),
+    db.communityFollow.count({ where: { followingId: user.id } }),
+    db.communityFollow.count({ where: { followerId: user.id } }),
+    viewerId && viewerId !== user.id
+      ? db.communityFollow.findUnique({
+          where: {
+            followerId_followingId: { followerId: viewerId, followingId: user.id },
+          },
+          select: { id: true },
+        })
+      : Promise.resolve(null),
+  ]);
   const items = artworks.map((row) => serializeCommunityArtwork(row));
   const image = publicAssetUrl(user.image);
+  const isSelf = viewerId === user.id;
 
   return (
     <>
@@ -65,9 +83,20 @@ export default async function MemberPage({ params }: Props) {
               </div>
             )}
           </div>
-          <div>
-            <h1 className="text-2xl font-bold">{user.name || "wcWIKI member"}</h1>
-            <p className="text-muted">@{user.username}</p>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h1 className="text-2xl font-bold">{user.name || "wcWIKI member"}</h1>
+                <p className="text-muted">@{user.username}</p>
+              </div>
+              <FollowButton
+                username={user.username}
+                initialYouFollow={Boolean(youFollow)}
+                isSelf={isSelf}
+                signedIn={Boolean(viewerId)}
+                callbackUrl={`/members/${user.username}`}
+              />
+            </div>
             {user.country ? <p className="text-sm text-muted mt-1">{user.country}</p> : null}
             {user.specializations.length > 0 ? (
               <p className="text-sm text-primary mt-1">{user.specializations.join(" · ")}</p>
@@ -77,6 +106,10 @@ export default async function MemberPage({ params }: Props) {
                 Website
               </a>
             ) : null}
+            <p className="mt-3 text-sm text-muted">
+              {followersCount} {followersCount === 1 ? "follower" : "followers"} · {followingCount}{" "}
+              following · {items.length} {items.length === 1 ? "work" : "works"}
+            </p>
           </div>
         </div>
 

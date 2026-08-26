@@ -4,10 +4,11 @@ import {
   appError,
   appOk,
   appOkPrivate,
+  appOkPrivatePaged,
   listPage,
   parseListParams,
 } from "@/lib/app-api";
-import { requireAppUser, uniqueUsername } from "@/lib/app-auth";
+import { getAppUserId, requireAppUser, uniqueUsername } from "@/lib/app-auth";
 import {
   PUBLIC_ARTWORK_WHERE,
   artworkInclude,
@@ -22,7 +23,28 @@ export async function GET(req: NextRequest) {
     const tab = req.nextUrl.searchParams.get("tab") || "recent";
 
     if (tab === "following") {
-      return appOk([], listPage(0, limit, 0));
+      const userId = await getAppUserId(req);
+      if (!userId) {
+        return appOk([], listPage(0, limit, 0));
+      }
+      const where = {
+        ...PUBLIC_ARTWORK_WHERE,
+        author: { followers: { some: { followerId: userId } } },
+      };
+      const [rows, total] = await Promise.all([
+        db.communityArtwork.findMany({
+          where,
+          orderBy: { publishedAt: "desc" },
+          skip: offset,
+          take: limit,
+          include: artworkInclude,
+        }),
+        db.communityArtwork.count({ where }),
+      ]);
+      return appOkPrivatePaged(
+        rows.map((row) => serializeCommunityArtwork(row)),
+        listPage(offset, limit, total)
+      );
     }
 
     const where =

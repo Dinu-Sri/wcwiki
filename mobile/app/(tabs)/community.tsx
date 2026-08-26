@@ -10,17 +10,19 @@ import { Screen } from "@/components/Screen";
 import { StatusBlock } from "@/components/StatusBlock";
 import { usePagedList } from "@/hooks/usePagedList";
 import { fetchCommunityPage } from "@/src/api/community";
+import { useAuth } from "@/src/auth/AuthProvider";
 import { route } from "@/src/navigation";
 import { colors, fonts, spacing } from "@/theme/tokens";
 
 const FEEDS = ["Featured", "Following", "Recent"] as const;
 
 export default function CommunityScreen() {
+  const { user } = useAuth();
   const [feed, setFeed] = useState<(typeof FEEDS)[number]>("Recent");
   const tab = feed.toLowerCase() as "featured" | "following" | "recent";
   const { items, error, loading, loadingMore, hasMore, reload, loadMore } = usePagedList(
     (offset) => fetchCommunityPage({ tab, limit: 12, offset }),
-    [tab]
+    [tab, user?.id]
   );
 
   return (
@@ -52,23 +54,37 @@ export default function CommunityScreen() {
         })}
       </View>
 
-      {feed === "Following" ? (
+      {feed === "Following" && !user ? (
         <EmptyState
-          title="Following comes later"
-          body="This feed will show artists you follow. It is not filled with fake accounts."
+          title="Sign in to follow painters"
+          body="Follow members whose watercolors you like. Their new work will appear here — never fake accounts."
+          actionLabel="Sign in"
+          onAction={() => router.push(route("/auth/login"))}
         />
       ) : loading || error ? (
         <StatusBlock loading={loading} error={error} onRetry={reload} />
       ) : items.length === 0 ? (
         <EmptyState
-          title={feed === "Featured" ? "Nothing featured yet" : "Be the first to share"}
-          body={
-            feed === "Featured"
-              ? "Featured paintings are chosen from published community work. Recent stays open in the meantime."
-              : "Share a finished watercolor. Other artists will see it here — not encyclopedia catalog paintings."
+          title={
+            feed === "Following"
+              ? "You are not following anyone yet"
+              : feed === "Featured"
+                ? "Nothing featured yet"
+                : "Be the first to share"
           }
-          actionLabel="Share a painting"
-          onAction={() => router.push(route("/community/publish"))}
+          body={
+            feed === "Following"
+              ? "Open a painting, follow the artist, and their new work will land in this feed."
+              : feed === "Featured"
+                ? "Featured paintings are chosen from published community work. Recent stays open in the meantime."
+                : "Share a finished watercolor. Other artists will see it here — not encyclopedia catalog paintings."
+          }
+          actionLabel={feed === "Following" ? "Browse recent paintings" : "Share a painting"}
+          onAction={() =>
+            feed === "Following"
+              ? setFeed("Recent")
+              : router.push(route("/community/publish"))
+          }
         />
       ) : (
         <>

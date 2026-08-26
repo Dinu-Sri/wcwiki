@@ -8,10 +8,17 @@ import { Footer } from "@/components/layout/Footer";
 import { ReferenceAttributionCopy } from "@/components/references/ReferenceAttributionCopy";
 import { ReferenceImageLightbox } from "@/components/references/ReferenceImageLightbox";
 import { ReferenceSaveButton } from "@/components/references/ReferenceSaveButton";
+import { ReferencePaintings } from "@/components/community/ReferencePaintings";
 import {
   generateBreadcrumbSchema,
   generatePaintingReferenceImageSchema,
 } from "@/lib/schema";
+import {
+  PUBLIC_ARTWORK_WHERE,
+  artworkInclude,
+  followingIdsFor,
+  serializeCommunityArtwork,
+} from "@/lib/community";
 
 export const dynamic = "force-dynamic";
 
@@ -101,6 +108,35 @@ export default async function PaintingReferencePage({ params }: Props) {
     take: 6,
   });
 
+  const submissions = await db.communityArtwork.findMany({
+    where: { ...PUBLIC_ARTWORK_WHERE, referenceId: reference.id },
+    orderBy: [{ appreciateCount: "desc" }, { publishedAt: "desc" }],
+    take: 48,
+    include: artworkInclude,
+  });
+
+  const viewerId = session?.user?.id || null;
+  const [followSet, appreciatedRows] = await Promise.all([
+    followingIdsFor(
+      viewerId,
+      submissions.map((row) => row.authorId)
+    ),
+    viewerId && submissions.length
+      ? db.communityAppreciate.findMany({
+          where: { userId: viewerId, artworkId: { in: submissions.map((row) => row.id) } },
+          select: { artworkId: true },
+        })
+      : Promise.resolve([] as { artworkId: string }[]),
+  ]);
+  const appreciatedIds = new Set(appreciatedRows.map((row) => row.artworkId));
+  const paintedFromThis = submissions.map((row) =>
+    serializeCommunityArtwork(row, {
+      appreciated: appreciatedIds.has(row.id),
+      youFollowAuthor: followSet.has(row.authorId),
+      isSelf: viewerId === row.authorId,
+    })
+  );
+
   const shortCode = reference.shortCode || reference.id.slice(0, 7);
   const shortUrl = `${baseUrl}/r/${shortCode}`;
   const downloadUrl = reference.fullImageUrl || reference.previewUrl;
@@ -181,6 +217,12 @@ export default async function PaintingReferencePage({ params }: Props) {
                   className="rounded-xl bg-primary px-4 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-primary/90"
                 >
                   Study this Reference
+                </Link>
+                <Link
+                  href={`/community/publish?reference=${encodeURIComponent(reference.slug)}`}
+                  className="rounded-xl bg-warm px-4 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-warm/90"
+                >
+                  I painted this
                 </Link>
                 <ReferenceSaveButton
                   referenceId={reference.id}
@@ -288,6 +330,13 @@ export default async function PaintingReferencePage({ params }: Props) {
             </div>
           </aside>
         </div>
+
+        <ReferencePaintings
+          referenceSlug={reference.slug}
+          referenceTitle={reference.title}
+          paintings={paintedFromThis}
+          signedIn={Boolean(session?.user?.id)}
+        />
 
         {related.length > 0 && (
           <section className="mt-12">

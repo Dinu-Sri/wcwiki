@@ -1,9 +1,11 @@
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { CommunityArtworkCard } from "@/components/cards/CommunityArtworkCard";
 import { DetailHeader } from "@/components/DetailHeader";
 import { EmptyState } from "@/components/EmptyState";
+import { FollowButton } from "@/components/FollowButton";
 import { Screen } from "@/components/Screen";
 import { StatusBlock } from "@/components/StatusBlock";
 import { useAsync } from "@/hooks/useAsync";
@@ -16,6 +18,11 @@ export default function MemberProfileScreen() {
   const { username } = useLocalSearchParams<{ username: string }>();
   const handle = asSlug(username);
   const { data, error, loading, reload } = useAsync(() => fetchMember(handle), [handle]);
+  const [followersCount, setFollowersCount] = useState(0);
+
+  useEffect(() => {
+    setFollowersCount(data?.followersCount ?? 0);
+  }, [data?.followersCount]);
 
   return (
     <Screen edges={["top", "bottom"]}>
@@ -37,9 +44,21 @@ export default function MemberProfileScreen() {
                 <Text style={styles.meta}>{data.specializations.join(" · ")}</Text>
               ) : null}
             </View>
+            <FollowButton
+              username={data.username}
+              youFollow={data.youFollow}
+              isSelf={data.isSelf}
+              onChange={(youFollow) =>
+                setFollowersCount((count) => Math.max(0, count + (youFollow ? 1 : -1)))
+              }
+            />
           </View>
           {data.bio ? <Text style={styles.bio}>{data.bio}</Text> : null}
-          <Text style={styles.stat}>{data.worksCount} {data.worksCount === 1 ? "work" : "works"}</Text>
+          <Text style={styles.stat}>
+            {followersCount} {followersCount === 1 ? "follower" : "followers"}
+            {typeof data.followingCount === "number" ? ` · ${data.followingCount} following` : ""}
+            {` · ${data.worksCount} ${data.worksCount === 1 ? "work" : "works"}`}
+          </Text>
 
           <Text style={styles.section}>Works</Text>
           {data.artworks.length === 0 ? (
@@ -67,7 +86,7 @@ export default function MemberProfileScreen() {
 const styles = StyleSheet.create({
   profile: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: spacing.lg,
     marginBottom: spacing.lg,
   },
@@ -82,6 +101,7 @@ const styles = StyleSheet.create({
   },
   profileText: {
     flex: 1,
+    minWidth: 0,
   },
   name: {
     fontFamily: fonts.serifSemibold,

@@ -97,6 +97,8 @@ model User {
   communityAppreciates CommunityAppreciate[]
   communitySaves       CommunitySave[]
   communityReports     CommunityReport[]
+  following            CommunityFollow[]     @relation("UserFollowing")
+  followers            CommunityFollow[]     @relation("UserFollowers")
 
   @@index([username])
 }
@@ -413,6 +415,21 @@ model CommunityReport {
 
   @@index([artworkId, createdAt])
   @@index([userId])
+}
+
+model CommunityFollow {
+  id          String @id @default(cuid())
+  followerId  String
+  followingId String
+
+  follower  User @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([followerId, followingId])
+  @@index([followingId, createdAt])
+  @@index([followerId, createdAt])
 }
 
 // ─── Artist Claim ──────────────────────────────────────────────────────────
