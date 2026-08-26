@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { Screen } from "@/components/Screen";
@@ -11,7 +12,7 @@ import { route } from "@/src/navigation";
 import { colors, fonts, radii, spacing } from "@/theme/tokens";
 
 export default function LoginScreen() {
-  const { signIn, user } = useAuth();
+  const { signIn } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -19,16 +20,11 @@ export default function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
   const google = useGoogleSignIn(setError);
 
-  useEffect(() => {
-    if (user) router.replace(route("/you"));
-  }, [user]);
-
   async function onSubmit() {
     setBusy(true);
     setError(null);
     try {
       await signIn(email.trim(), password);
-      router.replace(route("/you"));
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Could not sign in.");
     } finally {
@@ -37,13 +33,20 @@ export default function LoginScreen() {
   }
 
   return (
-    <Screen>
-      <Pressable onPress={() => router.back()} style={styles.back}>
-        <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
-        <Text style={styles.backLabel}>Back</Text>
-      </Pressable>
-      <Text style={styles.wordmark}>wcWIKI</Text>
-      <Text style={styles.title}>Welcome back</Text>
+    <Screen edges={["top", "bottom"]}>
+      <View style={styles.brand}>
+        <Image
+          source={require("../../assets/images/logo.webp")}
+          style={styles.logo}
+          contentFit="contain"
+        />
+        <Text style={styles.wordmark}>wcWIKI</Text>
+        <Text style={styles.tagline}>The Watercolor Art Encyclopedia</Text>
+      </View>
+      <Text style={styles.title}>Sign in to continue</Text>
+      <Text style={styles.lead}>
+        Create an account or log in so studio studies, saved references, and your profile stay in sync.
+      </Text>
 
       <Text style={styles.label}>Email</Text>
       <TextInput
@@ -52,6 +55,8 @@ export default function LoginScreen() {
         autoCapitalize="none"
         keyboardType="email-address"
         autoComplete="email"
+        autoCorrect={false}
+        returnKeyType="next"
         style={styles.input}
       />
 
@@ -62,6 +67,8 @@ export default function LoginScreen() {
           onChangeText={setPassword}
           secureTextEntry={!showPassword}
           autoComplete="password"
+          returnKeyType="done"
+          onSubmitEditing={onSubmit}
           style={[styles.input, styles.passwordInput]}
         />
         <Pressable onPress={() => setShowPassword((value) => !value)} style={styles.eye}>
@@ -94,28 +101,42 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  back: {
-    flexDirection: "row",
+  brand: {
     alignItems: "center",
-    marginTop: spacing.sm,
+    marginTop: spacing.xxl,
     marginBottom: spacing.xl,
   },
-  backLabel: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 16,
-    color: colors.textPrimary,
+  logo: {
+    width: 72,
+    height: 72,
+    marginBottom: spacing.md,
   },
   wordmark: {
     fontFamily: fonts.serifSemibold,
-    fontSize: 22,
+    fontSize: 28,
     color: colors.textPrimary,
+    letterSpacing: -0.4,
+  },
+  tagline: {
+    fontFamily: fonts.sansRegular,
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 4,
   },
   title: {
     fontFamily: fonts.serifBold,
-    fontSize: 32,
+    fontSize: 28,
     color: colors.textPrimary,
+    marginBottom: spacing.sm,
+    textAlign: "center",
+  },
+  lead: {
+    fontFamily: fonts.sansRegular,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.textSecondary,
+    textAlign: "center",
     marginBottom: spacing.xxl,
-    marginTop: spacing.sm,
   },
   label: {
     fontFamily: fonts.sansMedium,
@@ -158,6 +179,7 @@ const styles = StyleSheet.create({
   linkWrap: {
     marginTop: spacing.xl,
     alignItems: "center",
+    paddingBottom: spacing.xxl,
   },
   link: {
     fontFamily: fonts.sansSemibold,

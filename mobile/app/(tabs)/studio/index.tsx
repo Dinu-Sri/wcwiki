@@ -5,16 +5,18 @@ import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Screen } from "@/components/Screen";
 import { route } from "@/src/navigation";
-import { listStudies } from "@/src/studio/storage";
-import type { SavedStudy } from "@/src/studio/types";
+import { listProjects, listStudies } from "@/src/studio/storage";
+import type { PaintingProject, SavedStudy } from "@/src/studio/types";
 import { colors, fonts, radii, spacing } from "@/theme/tokens";
 
 export default function StudioLanding() {
   const [studies, setStudies] = useState<SavedStudy[]>([]);
+  const [projects, setProjects] = useState<PaintingProject[]>([]);
 
   useFocusEffect(
     useCallback(() => {
       listStudies().then(setStudies).catch(() => setStudies([]));
+      listProjects().then(setProjects).catch(() => setProjects([]));
     }, [])
   );
 
@@ -52,10 +54,14 @@ export default function StudioLanding() {
         <Text style={styles.rowTitle}>wcWIKI reference</Text>
         <Text style={styles.rowMeta}>Approved painting references</Text>
       </Pressable>
-      <View style={[styles.row, styles.rowMuted]}>
+      <Pressable onPress={() => router.push(route("/studio/projects"))} style={styles.row}>
         <Text style={styles.rowTitle}>Existing project</Text>
-        <Text style={styles.rowMeta}>Painting projects ship in the next studio slice.</Text>
-      </View>
+        <Text style={styles.rowMeta}>
+          {projects.length > 0
+            ? `${projects.length} ${projects.length === 1 ? "project" : "projects"} on this device`
+            : "Group studies for one painting"}
+        </Text>
+      </Pressable>
 
       {studies.length > 0 ? (
         <>

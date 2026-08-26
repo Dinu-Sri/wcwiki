@@ -1,9 +1,14 @@
 import { db } from "@/lib/db";
 import { appError, appOk, serializeArticle, serializePainting, serializeReference } from "@/lib/app-api";
+import {
+  PUBLIC_ARTWORK_WHERE,
+  artworkInclude,
+  serializeCommunityArtwork,
+} from "@/lib/community";
 
 export async function GET() {
   try {
-    const [stats, featuredReference, learn, artworks] = await Promise.all([
+    const [stats, featuredReference, learn, artworks, community] = await Promise.all([
       Promise.all([
         db.artist.count(),
         db.painting.count(),
@@ -26,6 +31,12 @@ export async function GET() {
         take: 2,
         include: { artist: { select: { id: true, name: true, slug: true, image: true } } },
       }),
+      db.communityArtwork.findMany({
+        where: PUBLIC_ARTWORK_WHERE,
+        orderBy: { publishedAt: "desc" },
+        take: 2,
+        include: artworkInclude,
+      }),
     ]);
 
     const [artists, paintings, articles, references] = stats;
@@ -35,6 +46,7 @@ export async function GET() {
       featuredReference: featuredReference ? serializeReference(featuredReference) : null,
       learn: learn.map((article) => serializeArticle(article)),
       artworks: artworks.map((painting) => serializePainting(painting)),
+      community: community.map((row) => serializeCommunityArtwork(row)),
     });
   } catch (error) {
     console.error("[app/home]", error);

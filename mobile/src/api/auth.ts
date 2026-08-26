@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost } from "@/src/api/client";
+import { apiDelete, apiGet, apiPatch, apiPost } from "@/src/api/client";
 import type { AuthSession, MeUser, Reference } from "@/src/api/types";
 
 export function loginWithPassword(email: string, password: string) {
@@ -46,4 +46,14 @@ export function unsaveReference(idOrSlug: string) {
   return apiDelete<{ saved: boolean }>(
     `/api/v1/app/references/${encodeURIComponent(idOrSlug)}/save`
   );
+}
+
+export function updateProfile(input: {
+  name?: string;
+  username?: string;
+  bio?: string | null;
+  country?: string | null;
+  specializations?: string[];
+}) {
+  return apiPatch<MeUser>("/api/v1/app/me", input);
 }

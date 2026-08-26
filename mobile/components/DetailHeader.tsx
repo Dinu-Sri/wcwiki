@@ -1,13 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, fonts, spacing } from "@/theme/tokens";
 
 type Props = {
   title?: string;
+  actions?: ReactNode;
 };
 
-export function DetailHeader({ title }: Props) {
+export function DetailHeader({ title, actions }: Props) {
   return (
     <View style={styles.row}>
       <Pressable
@@ -25,8 +27,9 @@ export function DetailHeader({ title }: Props) {
           {title}
         </Text>
       ) : (
-        <View />
+        <View style={styles.spacer} />
       )}
+      {actions ? <View style={styles.actions}>{actions}</View> : null}
     </View>
   );
 }
@@ -53,6 +56,12 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansMedium,
     fontSize: 13,
     color: colors.textTertiary,
+    marginLeft: spacing.md,
+  },
+  spacer: {
+    flex: 1,
+  },
+  actions: {
     marginLeft: spacing.md,
   },
 });

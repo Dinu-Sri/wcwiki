@@ -93,6 +93,10 @@ model User {
   referenceReviews     PaintingReference[] @relation("ReferenceReviewedBy")
   referenceSaves       ReferenceSave[]
   refreshTokens        RefreshToken[]
+  communityArtworks    CommunityArtwork[]
+  communityAppreciates CommunityAppreciate[]
+  communitySaves       CommunitySave[]
+  communityReports     CommunityReport[]
 
   @@index([username])
 }
@@ -281,7 +285,8 @@ model PaintingReference {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  saves ReferenceSave[]
+  saves              ReferenceSave[]
+  communityArtworks  CommunityArtwork[]
 
   @@index([status])
   @@index([categoryId])
@@ -310,6 +315,104 @@ enum ReferenceStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+// ─── Community artwork (member paintings, not encyclopedia catalog) ─────────
+
+enum CommunityVisibility {
+  PUBLIC
+  UNLISTED
+  PRIVATE
+}
+
+enum CommunityArtworkStatus {
+  PUBLISHED
+  HIDDEN
+}
+
+model CommunityArtwork {
+  id     String @id @default(cuid())
+  slug   String @unique
+  title  String
+  note   String? @db.Text
+
+  imageUrl     String
+  thumbnailUrl String
+  width        Int?
+  height       Int?
+
+  techniques String[] @default([])
+
+  visibility CommunityVisibility     @default(PUBLIC)
+  status     CommunityArtworkStatus  @default(PUBLISHED)
+  featured   Boolean                 @default(false)
+
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  referenceId String?
+  reference   PaintingReference? @relation(fields: [referenceId], references: [id], onDelete: SetNull)
+
+  appreciateCount Int @default(0)
+  saveCount       Int @default(0)
+
+  publishedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  appreciates CommunityAppreciate[]
+  saves       CommunitySave[]
+  reports     CommunityReport[]
+
+  @@index([status, visibility, publishedAt])
+  @@index([authorId, publishedAt])
+  @@index([featured, publishedAt])
+  @@index([referenceId])
+}
+
+model CommunityAppreciate {
+  id        String @id @default(cuid())
+  userId    String
+  artworkId String
+
+  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artwork CommunityArtwork  @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, artworkId])
+  @@index([artworkId])
+}
+
+model CommunitySave {
+  id        String @id @default(cuid())
+  userId    String
+  artworkId String
+
+  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artwork CommunityArtwork  @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, artworkId])
+  @@index([userId])
+  @@index([artworkId])
+}
+
+model CommunityReport {
+  id        String  @id @default(cuid())
+  userId    String
+  artworkId String
+  reason    String
+  details   String? @db.Text
+
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artwork CommunityArtwork @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([artworkId, createdAt])
+  @@index([userId])
 }
 
 // ─── Artist Claim ──────────────────────────────────────────────────────────

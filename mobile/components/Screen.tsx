@@ -1,6 +1,13 @@
 import { ReactNode } from "react";
-import { ScrollView, StyleSheet, View, ViewStyle } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+  ViewStyle,
+} from "react-native";
+import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { colors, spacing } from "@/theme/tokens";
 
 type Props = {
@@ -8,13 +15,24 @@ type Props = {
   scroll?: boolean;
   style?: ViewStyle;
   contentStyle?: ViewStyle;
+  /** Tab screens should keep the default (top only); stack screens need bottom. */
+  edges?: readonly Edge[];
 };
 
-export function Screen({ children, scroll = true, style, contentStyle }: Props) {
+export function Screen({
+  children,
+  scroll = true,
+  style,
+  contentStyle,
+  edges = ["top"],
+}: Props) {
   const body = scroll ? (
     <ScrollView
       contentContainerStyle={[styles.content, contentStyle]}
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
     >
       {children}
     </ScrollView>
@@ -23,8 +41,14 @@ export function Screen({ children, scroll = true, style, contentStyle }: Props) 
   );
 
   return (
-    <SafeAreaView style={[styles.safe, style]} edges={["top"]}>
-      {body}
+    <SafeAreaView style={[styles.safe, style]} edges={edges}>
+      <KeyboardAvoidingView
+        style={styles.fill}
+        behavior="padding"
+        keyboardVerticalOffset={Platform.OS === "ios" ? 8 : 0}
+      >
+        {body}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

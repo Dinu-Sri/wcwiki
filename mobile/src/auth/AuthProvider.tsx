@@ -10,6 +10,7 @@ type AuthContextValue = {
   signIn: (email: string, password: string) => Promise<void>;
   register: (input: { name: string; email: string; password: string; username?: string }) => Promise<void>;
   signInWithGoogleToken: (idToken: string) => Promise<void>;
+  setUserProfile: (user: MeUser) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -104,6 +105,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       signInWithGoogleToken: async (idToken) => {
         await persist(await loginWithGoogle(idToken));
+      },
+      setUserProfile: async (next) => {
+        setUser(next);
+        if (accessTokenRef.current && refreshTokenRef.current) {
+          await writeSession({
+            accessToken: accessTokenRef.current,
+            refreshToken: refreshTokenRef.current,
+            user: next,
+          });
+        }
       },
       signOut,
     }),

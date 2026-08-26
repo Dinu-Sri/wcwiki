@@ -45,7 +45,7 @@ export default function ReferenceDetailScreen() {
   }
 
   return (
-    <Screen>
+    <Screen edges={["top", "bottom"]}>
       <DetailHeader />
       {loading || error || !data ? (
         <StatusBlock loading={loading} error={error} onRetry={reload} />

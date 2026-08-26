@@ -135,6 +135,66 @@ export async function uploadReferenceImage(
 }
 
 /**
+ * Community painting: a display image plus a list thumbnail.
+ */
+export async function uploadCommunityImage(
+  buffer: Buffer,
+  filename: string
+): Promise<ReferenceUploadResult> {
+  const timestamp = Date.now();
+  const safeName = getSafeBaseName(filename);
+  const dir = path.join(UPLOAD_DIR, "community");
+  const thumbDir = path.join(dir, "thumbs");
+  await fs.mkdir(dir, { recursive: true });
+  await fs.mkdir(thumbDir, { recursive: true });
+
+  const imageName = `${safeName}_${timestamp}.webp`;
+  const thumbName = `${safeName}_${timestamp}_thumb.webp`;
+
+  const image = await sharp(buffer)
+    .rotate()
+    .resize({
+      width: MAX_WIDTH,
+      height: MAX_WIDTH,
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .webp({ quality: QUALITY, effort: 6, smartSubsample: true })
+    .toBuffer({ resolveWithObject: true });
+
+  const thumbnail = await sharp(buffer)
+    .rotate()
+    .resize({
+      width: 720,
+      height: 720,
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .webp({ quality: 70, effort: 6, smartSubsample: true })
+    .toBuffer({ resolveWithObject: true });
+
+  await fs.writeFile(path.join(dir, imageName), image.data);
+  await fs.writeFile(path.join(thumbDir, thumbName), thumbnail.data);
+
+  return {
+    preview: {
+      url: `/uploads/community/${imageName}`,
+      width: image.info.width,
+      height: image.info.height,
+      size: image.info.size,
+      format: "webp",
+    },
+    thumbnail: {
+      url: `/uploads/community/thumbs/${thumbName}`,
+      width: thumbnail.info.width,
+      height: thumbnail.info.height,
+      size: thumbnail.info.size,
+      format: "webp",
+    },
+  };
+}
+
+/**
  * Replace an existing uploaded file with a new optimized version.
  * Keeps the same URL path so all references stay valid.
  */

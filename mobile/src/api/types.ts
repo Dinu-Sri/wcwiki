@@ -108,6 +108,49 @@ export type AuthSession = {
   expiresIn: number;
 };
 
+export type CommunityAuthor = {
+  id: string;
+  name: string;
+  username: string | null;
+  imageUrl: string | null;
+};
+
+export type CommunityArtwork = {
+  id: string;
+  type: "communityArtwork";
+  slug: string;
+  title: string;
+  note: string | null;
+  imageUrl: string | null;
+  thumbnailUrl: string | null;
+  width: number | null;
+  height: number | null;
+  techniques: string[];
+  featured: boolean;
+  appreciateCount: number;
+  saveCount: number;
+  publishedAt: string;
+  createdAt: string;
+  author: CommunityAuthor;
+  reference: { id: string; title: string; slug: string } | null;
+  appreciated?: boolean;
+  saved?: boolean;
+};
+
+export type MemberProfile = {
+  id: string;
+  name: string;
+  username: string;
+  imageUrl: string | null;
+  bio: string | null;
+  country: string | null;
+  specializations: string[];
+  isArtist: boolean;
+  artistVerified: boolean;
+  worksCount: number;
+  artworks: CommunityArtwork[];
+};
+
 export type HomeFeed = {
   stats: {
     artists: number;
@@ -118,6 +161,7 @@ export type HomeFeed = {
   featuredReference: Reference | null;
   learn: Article[];
   artworks: Painting[];
+  community?: CommunityArtwork[];
 };
 
 export type SearchResults = {

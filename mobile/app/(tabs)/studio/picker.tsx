@@ -5,10 +5,11 @@ import { DetailHeader } from "@/components/DetailHeader";
 import { FilterChip } from "@/components/FilterChip";
 import { ReferenceCard } from "@/components/cards/ReferenceCard";
 import { Screen } from "@/components/Screen";
+import { LoadMore } from "@/components/LoadMore";
 import { StatusBlock } from "@/components/StatusBlock";
-import { useAsync } from "@/hooks/useAsync";
 import { fetchSavedReferences } from "@/src/api/auth";
-import { fetchReferences } from "@/src/api/encyclopedia";
+import { fetchReferencesPage } from "@/src/api/encyclopedia";
+import { usePagedList } from "@/hooks/usePagedList";
 import { useAuth } from "@/src/auth/AuthProvider";
 import { route } from "@/src/navigation";
 import type { Reference } from "@/src/api/types";
@@ -19,8 +20,14 @@ type Source = "Browse" | "Saved";
 export default function StudioPicker() {
   const { user } = useAuth();
   const [source, setSource] = useState<Source>("Browse");
-  const { data, error, loading, reload } = useAsync(
-    () => (source === "Saved" && user ? fetchSavedReferences() : fetchReferences({ limit: 30 })),
+  const { items, error, loading, loadingMore, hasMore, reload, loadMore } = usePagedList(
+    async (offset) => {
+      if (source === "Saved" && user) {
+        const saved = await fetchSavedReferences();
+        return { data: saved, page: { hasMore: false, nextCursor: null } };
+      }
+      return fetchReferencesPage({ limit: 30, offset });
+    },
     [source, user?.id]
   );
 
@@ -34,7 +41,7 @@ export default function StudioPicker() {
     );
   }
 
-  const list = data ?? [];
+  const list = items;
 
   return (
     <Screen>
@@ -69,6 +76,7 @@ export default function StudioPicker() {
               {row.length === 1 ? <View style={styles.gridSpacer} /> : null}
             </View>
           ))}
+          <LoadMore visible={hasMore && source === "Browse"} loading={loadingMore} onPress={loadMore} />
         </View>
       )}
     </Screen>

@@ -1,8 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import Slider from "@react-native-community/slider";
-import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
-import { router, useLocalSearchParams } from "expo-router";
-import { useMemo, useState } from "react";
+import { FlipType, manipulateAsync, SaveFormat } from "expo-image-manipulator";
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Image as RNImage,
@@ -10,36 +10,101 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { StudioCanvas } from "@/src/studio/StudioCanvas";
-import { saveStudy } from "@/src/studio/storage";
-import { defaultStudioState, type StudioMode, type StudioState } from "@/src/studio/types";
-import { colors, fonts, radii, spacing } from "@/theme/tokens";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { ProjectPicker } from "@/src/studio/ProjectPicker";
+import { cropToImagePixels, stagePointToImagePixel } from "@/src/studio/geometry";
+import { sampleColorAt } from "@/src/studio/sampleColor";
+import { addStudyToProject, saveStudy } from "@/src/studio/storage";
+import {
+  StudioViewport,
+  type StudioViewportHandle,
+} from "@/src/studio/StudioViewport";
+import {
+  defaultStudioState,
+  type SampledColor,
+  type SavedStudy,
+  type StudioMode,
+  type StudioState,
+} from "@/src/studio/types";
+import { colors, fonts, makeTabBarStyle, radii, spacing } from "@/theme/tokens";
 
 type Tool = "none" | "grid" | "crop" | "color";
 
+const ASPECTS: { label: string; value: number }[] = [
+  { label: "Free", value: 0 },
+  { label: "1:1", value: 1 },
+  { label: "4:3", value: 4 / 3 },
+  { label: "3:2", value: 3 / 2 },
+  { label: "16:9", value: 16 / 9 },
+];
+
 export default function StudioWorkspace() {
   const params = useLocalSearchParams<{ uri?: string; title?: string; slug?: string }>();
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const uri = Array.isArray(params.uri) ? params.uri[0] : params.uri;
   const title = Array.isArray(params.title) ? params.title[0] : params.title;
   const slug = Array.isArray(params.slug) ? params.slug[0] : params.slug;
-  const { width } = useWindowDimensions();
   const [state, setState] = useState<StudioState | null>(
     uri ? defaultStudioState(decodeURIComponent(uri), decodeURIComponent(title || "Study"), slug) : null
   );
   const [tool, setTool] = useState<Tool>("none");
+  const [cropAspect, setCropAspect] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [sampled, setSampled] = useState<string | null>(null);
+  const [sampled, setSampled] = useState<SampledColor | null>(null);
+  const [palette, setPalette] = useState<SampledColor[]>([]);
+  const [stage, setStage] = useState({ w: 0, h: 0 });
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+  const [undo, setUndo] = useState<{ uri: string; flipped: boolean } | null>(null);
+  const [lastStudy, setLastStudy] = useState<SavedStudy | null>(null);
+  const [projectOpen, setProjectOpen] = useState(false);
+  const [modeBeforeColor, setModeBeforeColor] = useState<StudioMode>("values");
+  const viewportRef = useRef<StudioViewportHandle>(null);
+  const cropMode = tool === "crop";
+  const colorMode = tool === "color";
 
-  const canvasSize = useMemo(() => {
-    const w = width - spacing.xl * 2;
-    return { width: w, height: Math.round(w * 0.72) };
-  }, [width]);
+  useFocusEffect(
+    useCallback(() => {
+      let parent = navigation.getParent();
+      while (parent && parent.getState()?.type !== "tab") {
+        parent = parent.getParent();
+      }
+      parent?.setOptions({ tabBarStyle: { display: "none" } });
+      return () => {
+        parent?.setOptions({
+          tabBarStyle: makeTabBarStyle(insets.bottom),
+        });
+      };
+    }, [insets.bottom, navigation])
+  );
 
-  if (!state) {
+  useEffect(() => {
+    if (!state?.uri) return;
+    let cancelled = false;
+    RNImage.getSize(
+      state.uri,
+      (w, h) => {
+        if (!cancelled) setNatural({ w, h });
+      },
+      () => {
+        if (!cancelled) setNatural(null);
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [state?.uri]);
+
+  const viewState = useMemo(() => {
+    if (!state) return state;
+    if (cropMode) return { ...state, grid: 0 as const };
+    if (colorMode) return { ...state, mode: "original" as const, grid: 0 as const };
+    return state;
+  }, [colorMode, cropMode, state]);
+
+  if (!state || !viewState) {
     return (
       <SafeAreaView style={styles.safe}>
         <Text style={styles.missing}>No image selected.</Text>
@@ -49,149 +114,356 @@ export default function StudioWorkspace() {
 
   const showLevels = state.mode !== "original";
 
-  async function flip() {
+  function flip() {
     setState((current) => (current ? { ...current, flipped: !current.flipped } : current));
   }
 
-  async function applyCrop(ratio: number | null) {
-    if (!state || ratio == null) {
-      setTool("none");
+  function onAspect(value: number) {
+    setCropAspect(value);
+    viewportRef.current?.applyAspect(value);
+  }
+
+  function exitCrop() {
+    setTool("none");
+  }
+
+  function enterColor() {
+    if (!state) return;
+    setModeBeforeColor(state.mode);
+    setTool("color");
+  }
+
+  function exitColor() {
+    setTool("none");
+    setState((current) => (current ? { ...current, mode: modeBeforeColor } : current));
+  }
+
+  async function onSamplePoint(sx: number, sy: number) {
+    if (!state || !natural) return;
+    const transform = viewportRef.current?.getTransform() ?? { scale: 1, tx: 0, ty: 0 };
+    const pixel = stagePointToImagePixel({
+      sx,
+      sy,
+      stageW: stage.w,
+      stageH: stage.h,
+      imgW: natural.w,
+      imgH: natural.h,
+      scale: transform.scale,
+      tx: transform.tx,
+      ty: transform.ty,
+      flipped: state.flipped,
+    });
+    if (!pixel) return;
+    try {
+      const color = await sampleColorAt(state.uri, pixel.x, pixel.y, natural.w, natural.h);
+      if (!color) return;
+      setSampled(color);
+      setPalette((current) => [color, ...current.filter((item) => item.hex !== color.hex)].slice(0, 6));
+    } catch {
+      Alert.alert("Color", "Could not sample that spot.");
+    }
+  }
+
+  async function rotate() {
+    if (!state) return;
+    setBusy(true);
+    try {
+      const saved = await manipulateAsync(state.uri, [{ rotate: 90 }], {
+        compress: 0.92,
+        format: SaveFormat.JPEG,
+      });
+      setUndo({ uri: state.uri, flipped: state.flipped });
+      setState({ ...state, uri: saved.uri });
+      viewportRef.current?.resetView();
+    } catch {
+      Alert.alert("Rotate", "Could not rotate this image.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function applyCrop() {
+    if (!state || !natural || stage.w < 8 || stage.h < 8) return;
+    const transform = viewportRef.current?.getTransform() ?? { scale: 1, tx: 0, ty: 0 };
+    const crop = viewportRef.current?.getCropBox();
+    if (!crop) return;
+    const pixels = cropToImagePixels({
+      crop,
+      stageW: stage.w,
+      stageH: stage.h,
+      imgW: natural.w,
+      imgH: natural.h,
+      scale: transform.scale,
+      tx: transform.tx,
+      ty: transform.ty,
+      flipped: state.flipped,
+    });
+    if (!pixels) {
+      Alert.alert("Crop", "Move the frame onto the picture, then try again.");
       return;
     }
     setBusy(true);
     try {
-      const size = await new Promise<{ w: number; h: number }>((resolve, reject) => {
-        RNImage.getSize(state.uri, (w, h) => resolve({ w, h }), reject);
-      });
-      const current = size.w / size.h;
-      let cropW = size.w;
-      let cropH = size.h;
-      if (current > ratio) {
-        cropW = Math.round(size.h * ratio);
-      } else {
-        cropH = Math.round(size.w / ratio);
+      const actions: Parameters<typeof manipulateAsync>[1] = [
+        { crop: { originX: pixels.originX, originY: pixels.originY, width: pixels.width, height: pixels.height } },
+      ];
+      if (state.flipped) {
+        actions.push({ flip: FlipType.Horizontal });
       }
-      const originX = Math.round((size.w - cropW) / 2);
-      const originY = Math.round((size.h - cropH) / 2);
-      const saved = await manipulateAsync(
-        state.uri,
-        [{ crop: { originX, originY, width: cropW, height: cropH } }],
-        { compress: 0.9, format: SaveFormat.JPEG }
-      );
-      setState({ ...state, uri: saved.uri });
+      const saved = await manipulateAsync(state.uri, actions, {
+        compress: 0.92,
+        format: SaveFormat.JPEG,
+      });
+      setUndo({ uri: state.uri, flipped: state.flipped });
+      setState({ ...state, uri: saved.uri, flipped: false });
+      viewportRef.current?.resetView();
+      setTool("none");
     } catch {
       Alert.alert("Crop", "Could not crop this image.");
     } finally {
       setBusy(false);
-      setTool("none");
     }
+  }
+
+  function restoreUndo() {
+    if (!state || !undo) return;
+    setState({ ...state, uri: undo.uri, flipped: undo.flipped });
+    setUndo(null);
+    viewportRef.current?.resetView();
   }
 
   async function onSave() {
     if (!state) return;
     setBusy(true);
     try {
-      await saveStudy(state, state.uri);
+      const study = await saveStudy(state, state.uri);
+      setLastStudy(study);
       Alert.alert("Study saved", "Saved on this device. Open Studio to see recent studies.");
+      return study;
     } catch {
       Alert.alert("Save failed", "Could not save this study on the device.");
+      return null;
     } finally {
       setBusy(false);
     }
   }
 
+  async function openProjects() {
+    if (!lastStudy) {
+      const study = await onSave();
+      if (!study) return;
+      setLastStudy(study);
+    }
+    setProjectOpen(true);
+  }
+
   return (
-    <SafeAreaView style={styles.safe} edges={["top"]}>
+    <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <View style={styles.top}>
-        <Pressable onPress={() => router.back()} style={styles.back} accessibilityLabel="Back">
-          <Ionicons name="chevron-back" size={22} color="#F8F7F2" />
-        </Pressable>
+        {cropMode || colorMode ? (
+          <Pressable
+            onPress={cropMode ? exitCrop : exitColor}
+            style={styles.back}
+            accessibilityLabel={cropMode ? "Cancel crop" : "Done sampling"}
+          >
+            <Text style={styles.topAction}>{colorMode ? "Done" : "Cancel"}</Text>
+          </Pressable>
+        ) : (
+          <Pressable onPress={() => router.back()} style={styles.back} accessibilityLabel="Back">
+            <Ionicons name="chevron-back" size={22} color="#F8F7F2" />
+          </Pressable>
+        )}
         <Text style={styles.topTitle} numberOfLines={1}>
-          {state.title}
+          {cropMode ? "Crop & resize" : colorMode ? "Sample color" : state.title}
         </Text>
-        <View style={{ width: 32 }} />
+        {cropMode ? (
+          <Pressable
+            onPress={applyCrop}
+            disabled={busy}
+            style={styles.back}
+            accessibilityLabel="Apply crop"
+          >
+            <Text style={[styles.topAction, styles.topActionStrong]}>{busy ? "…" : "Apply"}</Text>
+          </Pressable>
+        ) : undo ? (
+          <Pressable onPress={restoreUndo} style={styles.back} accessibilityLabel="Undo crop">
+            <Ionicons name="arrow-undo-outline" size={20} color="#F8F7F2" />
+          </Pressable>
+        ) : (
+          <View style={{ width: 32 }} />
+        )}
       </View>
 
-      <View style={styles.stage}>
-        <StudioCanvas state={state} width={canvasSize.width} height={canvasSize.height} />
-      </View>
-
-      <View style={styles.panel}>
-        <Segment
-          options={[
-            { key: "original", label: "Original" },
-            { key: "values", label: "Values" },
-            { key: "notan", label: "Notan" },
-          ]}
-          value={state.mode}
-          onChange={(mode) =>
-            setState({
-              ...state,
-              mode: mode as StudioMode,
-              levels: mode === "notan" ? 2 : state.levels === 2 ? 3 : state.levels,
-            })
+      <View
+        style={styles.stage}
+        onLayout={(event) => {
+          const { width, height } = event.nativeEvent.layout;
+          if (width !== stage.w || height !== stage.h) {
+            setStage({ w: width, h: height });
           }
+        }}
+      >
+        <StudioViewport
+          ref={viewportRef}
+          state={viewState}
+          width={stage.w}
+          height={stage.h}
+          cropMode={cropMode}
+          cropAspect={cropAspect}
+          colorMode={colorMode}
+          onSamplePoint={onSamplePoint}
         />
+      </View>
 
-        {showLevels && state.mode === "values" ? (
+      {colorMode ? (
+        <View style={styles.cropPanel}>
+          <Text style={styles.hint}>Tap the picture to sample a local color from the original</Text>
+          {sampled ? (
+            <View style={styles.swatchRow}>
+              <View style={[styles.swatch, { backgroundColor: sampled.hex }]} />
+              <View>
+                <Text style={styles.hex}>{sampled.hex}</Text>
+                <Text style={styles.rgb}>
+                  R {sampled.r} · G {sampled.g} · B {sampled.b}
+                </Text>
+              </View>
+            </View>
+          ) : (
+            <Text style={styles.rgb}>No sample yet</Text>
+          )}
+          {palette.length > 0 ? (
+            <View style={styles.palette}>
+              {palette.map((color) => (
+                <Pressable
+                  key={color.hex}
+                  onPress={() => setSampled(color)}
+                  style={[styles.paletteDot, { backgroundColor: color.hex }]}
+                />
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ) : cropMode ? (
+        <View style={styles.cropPanel}>
+          <Text style={styles.hint}>Pinch to resize · drag corners to crop · drag inside to move</Text>
+          <View style={styles.sheetRow}>
+            {ASPECTS.map((item) => {
+              const on = cropAspect === item.value;
+              return (
+                <Pressable
+                  key={item.label}
+                  onPress={() => onAspect(item.value)}
+                  style={[styles.chip, on && styles.chipOn]}
+                >
+                  <Text style={[styles.chipLabel, on && styles.chipLabelOn]}>{item.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={styles.cropActions}>
+            <Pressable
+              onPress={() => viewportRef.current?.resetView()}
+              style={styles.resetBtn}
+              accessibilityLabel="Reset image size"
+            >
+              <Ionicons name="scan-outline" size={16} color="#D9D6CF" />
+              <Text style={styles.resetLabel}>Reset size</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+        <View style={styles.panel}>
+          <Text style={styles.hint}>Pinch to zoom · drag to pan · double-tap to reset</Text>
           <Segment
             options={[
-              { key: "2", label: "2" },
-              { key: "3", label: "3" },
-              { key: "5", label: "5" },
-              { key: "7", label: "7" },
+              { key: "original", label: "Original" },
+              { key: "values", label: "Values" },
+              { key: "notan", label: "Notan" },
             ]}
-            value={String(state.levels)}
-            onChange={(key) => setState({ ...state, levels: Number(key) as 2 | 3 | 5 | 7 })}
+            value={state.mode}
+            onChange={(mode) =>
+              setState({
+                ...state,
+                mode: mode as StudioMode,
+                levels: mode === "notan" ? 2 : state.levels === 2 ? 3 : state.levels,
+              })
+            }
           />
-        ) : null}
 
-        {showLevels ? (
-          <View style={styles.sliderRow}>
-            <Text style={styles.sliderLabel}>Threshold</Text>
-            <Slider
-              style={styles.slider}
-              minimumValue={0.15}
-              maximumValue={0.85}
-              value={state.threshold}
-              minimumTrackTintColor={colors.teal}
-              maximumTrackTintColor="#4a5056"
-              thumbTintColor="#F8F7F2"
-              onValueChange={(threshold) => setState({ ...state, threshold })}
+          {showLevels && state.mode === "values" ? (
+            <Segment
+              options={[
+                { key: "2", label: "2" },
+                { key: "3", label: "3" },
+                { key: "5", label: "5" },
+                { key: "7", label: "7" },
+              ]}
+              value={String(state.levels)}
+              onChange={(key) => setState({ ...state, levels: Number(key) as 2 | 3 | 5 | 7 })}
             />
-            <Text style={styles.sliderValue}>{Math.round(state.threshold * 100)}%</Text>
+          ) : null}
+
+          {showLevels ? (
+            <View style={styles.sliderRow}>
+              <Text style={styles.sliderLabel}>Threshold</Text>
+              <Slider
+                style={styles.slider}
+                minimumValue={0.15}
+                maximumValue={0.85}
+                value={state.threshold}
+                minimumTrackTintColor={colors.teal}
+                maximumTrackTintColor="#4a5056"
+                thumbTintColor="#F8F7F2"
+                onValueChange={(threshold) => setState({ ...state, threshold })}
+              />
+              <Text style={styles.sliderValue}>{Math.round(state.threshold * 100)}%</Text>
+            </View>
+          ) : null}
+
+          <View style={styles.tools}>
+            <ToolButton
+              icon="crop-outline"
+              label="Crop"
+              onPress={() => {
+                setCropAspect(0);
+                setTool("crop");
+              }}
+            />
+            <ToolButton icon="grid-outline" label="Grid" onPress={() => setTool("grid")} />
+            <ToolButton icon="color-palette-outline" label="Color" onPress={enterColor} />
+            <ToolButton icon="swap-horizontal-outline" label="Flip" onPress={flip} />
+            <ToolButton icon="refresh-outline" label="Rotate" onPress={rotate} />
           </View>
-        ) : null}
 
-        <View style={styles.tools}>
-          <ToolButton icon="crop-outline" label="Crop" onPress={() => setTool("crop")} />
-          <ToolButton icon="grid-outline" label="Grid" onPress={() => setTool("grid")} />
-          <ToolButton
-            icon="color-palette-outline"
-            label="Color"
-            onPress={() => setTool("color")}
-          />
-          <ToolButton icon="swap-horizontal-outline" label="Flip" onPress={flip} />
+          <Pressable onPress={onSave} style={[styles.primary, busy && styles.disabled]}>
+            <Ionicons name="download-outline" size={18} color="#fff" />
+            <Text style={styles.primaryLabel}>{busy ? "Saving…" : "Save study"}</Text>
+          </Pressable>
+          <Pressable onPress={openProjects} style={styles.secondary}>
+            <Text style={styles.secondaryLabel}>+ Add to project</Text>
+          </Pressable>
         </View>
+      )}
 
-        <Pressable onPress={onSave} style={[styles.primary, busy && styles.disabled]}>
-          <Ionicons name="download-outline" size={18} color="#fff" />
-          <Text style={styles.primaryLabel}>{busy ? "Saving…" : "Save study"}</Text>
-        </Pressable>
-        <Pressable
-          onPress={() =>
-            Alert.alert(
-              "Add to project",
-              "Painting projects ship next. Your study can still be saved on this device."
-            )
-          }
-          style={styles.secondary}
-        >
-          <Text style={styles.secondaryLabel}>+ Add to project</Text>
-        </Pressable>
-      </View>
+      <ProjectPicker
+        visible={projectOpen}
+        study={lastStudy}
+        onClose={() => setProjectOpen(false)}
+        onAdded={(project) =>
+          Alert.alert("Added to project", `"${project.title}" is on this device.`)
+        }
+        onAddToProject={async (projectId) => {
+          if (!lastStudy) return null;
+          return addStudyToProject(projectId, lastStudy);
+        }}
+      />
 
-      <Modal visible={tool !== "none"} transparent animationType="slide" onRequestClose={() => setTool("none")}>
+      <Modal
+        visible={tool === "grid"}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setTool("none")}
+      >
         <Pressable style={styles.sheetScrim} onPress={() => setTool("none")} />
         <View style={styles.sheet}>
           {tool === "grid" ? (
@@ -218,35 +490,6 @@ export default function StudioWorkspace() {
                 minimumTrackTintColor={colors.teal}
                 onValueChange={(gridOpacity) => setState({ ...state, gridOpacity })}
               />
-            </>
-          ) : null}
-          {tool === "crop" ? (
-            <>
-              <Text style={styles.sheetTitle}>Crop</Text>
-              <View style={styles.sheetRow}>
-                <Pressable onPress={() => applyCrop(1)} style={styles.chip}>
-                  <Text style={styles.chipLabel}>1:1</Text>
-                </Pressable>
-                <Pressable onPress={() => applyCrop(4 / 3)} style={styles.chip}>
-                  <Text style={styles.chipLabel}>4:3</Text>
-                </Pressable>
-                <Pressable onPress={() => applyCrop(3 / 2)} style={styles.chip}>
-                  <Text style={styles.chipLabel}>3:2</Text>
-                </Pressable>
-                <Pressable onPress={() => applyCrop(16 / 9)} style={styles.chip}>
-                  <Text style={styles.chipLabel}>16:9</Text>
-                </Pressable>
-              </View>
-            </>
-          ) : null}
-          {tool === "color" ? (
-            <>
-              <Text style={styles.sheetTitle}>Color</Text>
-              <Text style={styles.sheetBody}>
-                {sampled
-                  ? `Last sampled ${sampled}`
-                  : "Color sampling from a tap ships with the next studio pass. Use Values and Notan to judge light first."}
-              </Text>
             </>
           ) : null}
           <Pressable onPress={() => setTool("none")} style={styles.sheetClose}>
@@ -318,9 +561,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
+    minHeight: 44,
   },
   back: {
-    width: 32,
+    minWidth: 56,
     height: 32,
     justifyContent: "center",
   },
@@ -331,16 +575,52 @@ const styles = StyleSheet.create({
     fontFamily: fonts.serifSemibold,
     fontSize: 16,
   },
+  topAction: {
+    color: "#D9D6CF",
+    fontFamily: fonts.sansMedium,
+    fontSize: 15,
+  },
+  topActionStrong: {
+    color: colors.canvas,
+    fontFamily: fonts.sansSemibold,
+    textAlign: "right",
+  },
   stage: {
-    alignItems: "center",
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
+    flex: 1,
+    marginHorizontal: spacing.md,
   },
   panel: {
-    flex: 1,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
     gap: spacing.md,
+  },
+  cropPanel: {
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+    gap: spacing.md,
+  },
+  hint: {
+    fontFamily: fonts.sansRegular,
+    fontSize: 12,
+    color: "#8A877E",
+    textAlign: "center",
+  },
+  cropActions: {
+    alignItems: "center",
+  },
+  resetBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  resetLabel: {
+    color: "#D9D6CF",
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
   },
   segment: {
     flexDirection: "row",
@@ -387,12 +667,50 @@ const styles = StyleSheet.create({
     width: 40,
     textAlign: "right",
   },
+  swatchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.lg,
+  },
+  swatch: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: "#F8F7F2",
+  },
+  hex: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 20,
+    color: "#F8F7F2",
+  },
+  rgb: {
+    fontFamily: fonts.sansRegular,
+    fontSize: 13,
+    color: "#C5C1B8",
+    marginTop: 4,
+    textAlign: "center",
+  },
+  palette: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    justifyContent: "center",
+  },
+  paletteDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#F8F7F2",
+  },
   tools: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: spacing.sm,
   },
   tool: {
-    flex: 1,
+    width: "18%",
+    flexGrow: 1,
     alignItems: "center",
     backgroundColor: "#1f2327",
     borderRadius: 14,
@@ -459,7 +777,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.sm,
+    justifyContent: "center",
   },
   chip: {
     borderRadius: radii.pill,

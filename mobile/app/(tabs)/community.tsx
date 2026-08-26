@@ -2,24 +2,38 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { BrandHeader } from "@/components/BrandHeader";
-import { ArtworkCard } from "@/components/cards/ArtworkCard";
+import { CommunityArtworkCard } from "@/components/cards/CommunityArtworkCard";
 import { EmptyState } from "@/components/EmptyState";
+import { IconButton } from "@/components/IconButton";
+import { LoadMore } from "@/components/LoadMore";
 import { Screen } from "@/components/Screen";
 import { StatusBlock } from "@/components/StatusBlock";
-import { useAsync } from "@/hooks/useAsync";
-import { fetchPaintings } from "@/src/api/encyclopedia";
+import { usePagedList } from "@/hooks/usePagedList";
+import { fetchCommunityPage } from "@/src/api/community";
 import { route } from "@/src/navigation";
 import { colors, fonts, spacing } from "@/theme/tokens";
 
 const FEEDS = ["Featured", "Following", "Recent"] as const;
 
 export default function CommunityScreen() {
-  const [feed, setFeed] = useState<(typeof FEEDS)[number]>("Featured");
-  const { data, error, loading, reload } = useAsync(() => fetchPaintings({ limit: 12 }), []);
+  const [feed, setFeed] = useState<(typeof FEEDS)[number]>("Recent");
+  const tab = feed.toLowerCase() as "featured" | "following" | "recent";
+  const { items, error, loading, loadingMore, hasMore, reload, loadMore } = usePagedList(
+    (offset) => fetchCommunityPage({ tab, limit: 12, offset }),
+    [tab]
+  );
 
   return (
     <Screen>
-      <BrandHeader />
+      <BrandHeader
+        actions={
+          <IconButton
+            name="add-outline"
+            accessibilityLabel="Share a painting"
+            onPress={() => router.push(route("/community/publish"))}
+          />
+        }
+      />
       <Text style={styles.title}>Community</Text>
       <View style={styles.tabs}>
         {FEEDS.map((item) => {
@@ -45,27 +59,29 @@ export default function CommunityScreen() {
         />
       ) : loading || error ? (
         <StatusBlock loading={loading} error={error} onRetry={reload} />
-      ) : !data || data.length === 0 ? (
+      ) : items.length === 0 ? (
         <EmptyState
-          title="Encyclopedia artworks"
-          body="Catalog paintings from wcwiki.org will appear here until community publishing ships."
-          actionLabel="Explore Discover"
-          onAction={() => router.push("/discover")}
+          title={feed === "Featured" ? "Nothing featured yet" : "Be the first to share"}
+          body={
+            feed === "Featured"
+              ? "Featured paintings are chosen from published community work. Recent stays open in the meantime."
+              : "Share a finished watercolor. Other artists will see it here — not encyclopedia catalog paintings."
+          }
+          actionLabel="Share a painting"
+          onAction={() => router.push(route("/community/publish"))}
         />
       ) : (
         <>
-          <Text style={styles.note}>
-            Featured catalog artworks from the encyclopedia. Artist publishing comes next.
-          </Text>
           <View style={styles.list}>
-            {data.map((painting) => (
-              <ArtworkCard
-                key={painting.id}
-                painting={painting}
-                onPress={() => router.push(route(`/painting/${painting.slug}`))}
+            {items.map((artwork) => (
+              <CommunityArtworkCard
+                key={artwork.id}
+                artwork={artwork}
+                onPress={() => router.push(route(`/community/${artwork.slug}`))}
               />
             ))}
           </View>
+          <LoadMore visible={hasMore} loading={loadingMore} onPress={loadMore} />
         </>
       )}
     </Screen>
@@ -104,14 +120,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     fontFamily: fonts.sansSemibold,
   },
-  note: {
-    fontFamily: fonts.sansRegular,
-    fontSize: 14,
-    color: colors.textSecondary,
-    marginBottom: spacing.lg,
-    lineHeight: 20,
-  },
   list: {
-    gap: spacing.md,
+    gap: spacing.lg,
   },
 });

@@ -26,6 +26,21 @@ export type SavedStudy = {
   referenceSlug?: string;
 };
 
+export type PaintingProject = {
+  id: string;
+  title: string;
+  createdAt: string;
+  studyIds: string[];
+  coverUri?: string;
+};
+
+export type SampledColor = {
+  hex: string;
+  r: number;
+  g: number;
+  b: number;
+};
+
 export const defaultStudioState = (
   uri: string,
   title: string,

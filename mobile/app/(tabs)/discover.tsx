@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BrandHeader } from "@/components/BrandHeader";
 import { ArticleCard } from "@/components/cards/ArticleCard";
@@ -10,13 +10,15 @@ import { FilterChip } from "@/components/FilterChip";
 import { Screen } from "@/components/Screen";
 import { SearchField } from "@/components/SearchField";
 import { SearchSuggestions, type Suggestion } from "@/components/SearchSuggestions";
+import { LoadMore } from "@/components/LoadMore";
 import { StatusBlock } from "@/components/StatusBlock";
 import { useAsync } from "@/hooks/useAsync";
+import { usePagedList } from "@/hooks/usePagedList";
 import {
-  fetchArticles,
-  fetchArtists,
-  fetchPaintings,
-  fetchReferences,
+  fetchArticlesPage,
+  fetchArtistsPage,
+  fetchPaintingsPage,
+  fetchReferencesPage,
   fetchSearch,
   fetchSuggest,
 } from "@/src/api/encyclopedia";
@@ -67,28 +69,37 @@ export default function DiscoverScreen() {
     setFocused(false);
   }
 
-  const listLoader = useMemo((): (() => Promise<DiscoverData>) => {
-    if (searching) {
-      return () => fetchSearch(submittedQuery);
-    }
-    if (category === "Learn") return () => fetchArticles({ limit: 20 });
-    if (category === "Artists") return () => fetchArtists({ limit: 20 });
-    if (category === "Artworks") return () => fetchPaintings({ limit: 20 });
-    return () => fetchReferences({ chip, limit: 20 });
-  }, [searching, submittedQuery, category, chip]);
+  const { data, error, loading, reload } = useAsync<DiscoverData>(
+    () => (searching ? fetchSearch(submittedQuery) : Promise.resolve({ articles: [], references: [], artists: [], paintings: [] })),
+    [searching, submittedQuery]
+  );
 
-  const { data, error, loading, reload } = useAsync<DiscoverData>(listLoader, [
-    searching,
-    submittedQuery,
-    category,
-    chip,
-  ]);
+  const paged = usePagedList<Article | Artist | Painting | Reference>(
+    async (offset) => {
+      const json =
+        category === "Learn"
+          ? await fetchArticlesPage({ limit: 20, offset })
+          : category === "Artists"
+            ? await fetchArtistsPage({ limit: 20, offset })
+            : category === "Artworks"
+              ? await fetchPaintingsPage({ limit: 20, offset })
+              : await fetchReferencesPage({ chip, limit: 20, offset });
+      return {
+        data: json.data as (Article | Artist | Painting | Reference)[],
+        page: json.page,
+      };
+    },
+    [category, chip]
+  );
 
-  const search = isSearchResults(data) ? data : null;
-  const references = !searching && category === "References" && isList(data) ? (data as Reference[]) : [];
-  const articles = !searching && category === "Learn" && isList(data) ? (data as Article[]) : [];
-  const artists = !searching && category === "Artists" && isList(data) ? (data as Artist[]) : [];
-  const paintings = !searching && category === "Artworks" && isList(data) ? (data as Painting[]) : [];
+  const search = searching && isSearchResults(data) ? data : null;
+  const references = !searching && category === "References" ? (paged.items as Reference[]) : [];
+  const articles = !searching && category === "Learn" ? (paged.items as Article[]) : [];
+  const artists = !searching && category === "Artists" ? (paged.items as Artist[]) : [];
+  const paintings = !searching && category === "Artworks" ? (paged.items as Painting[]) : [];
+  const listLoading = searching ? loading : paged.loading;
+  const listError = searching ? error : paged.error;
+  const listReload = searching ? reload : paged.reload;
 
   return (
     <Screen>
@@ -162,9 +173,9 @@ export default function DiscoverScreen() {
         </>
       ) : null}
 
-      {loading || error ? (
+      {listLoading || listError ? (
         <View style={styles.status}>
-          <StatusBlock loading={loading} error={error} onRetry={reload} />
+          <StatusBlock loading={listLoading} error={listError} onRetry={listReload} />
         </View>
       ) : searching && search ? (
         <SearchBlocks results={search} />
@@ -190,6 +201,7 @@ export default function DiscoverScreen() {
               </View>
             ))
           )}
+          <LoadMore visible={paged.hasMore} loading={paged.loadingMore} onPress={paged.loadMore} />
         </Grid>
       ) : category === "Learn" ? (
         <View style={styles.list}>
@@ -204,6 +216,7 @@ export default function DiscoverScreen() {
               />
             ))
           )}
+          <LoadMore visible={paged.hasMore} loading={paged.loadingMore} onPress={paged.loadMore} />
         </View>
       ) : category === "Artists" ? (
         <View style={styles.list}>
@@ -218,6 +231,7 @@ export default function DiscoverScreen() {
               />
             ))
           )}
+          <LoadMore visible={paged.hasMore} loading={paged.loadingMore} onPress={paged.loadMore} />
         </View>
       ) : (
         <Grid>
@@ -237,6 +251,7 @@ export default function DiscoverScreen() {
               </View>
             ))
           )}
+          <LoadMore visible={paged.hasMore} loading={paged.loadingMore} onPress={paged.loadMore} />
         </Grid>
       )}
     </Screen>
@@ -325,10 +340,6 @@ function SearchBlocks({ results }: { results: SearchResults }) {
 
 function isSearchResults(data: DiscoverData | null): data is SearchResults {
   return Boolean(data && !Array.isArray(data) && Array.isArray((data as SearchResults).articles));
-}
-
-function isList(data: DiscoverData | null): data is Article[] | Artist[] | Painting[] | Reference[] {
-  return Array.isArray(data);
 }
 
 function Grid({ children }: { children: ReactNode }) {

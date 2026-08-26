@@ -1,0 +1,150 @@
+import { randomBytes } from "crypto";
+import { db } from "@/lib/db";
+import { publicAssetUrl } from "@/lib/app-api";
+import { slugify } from "@/lib/utils";
+
+export const PUBLIC_ARTWORK_WHERE = {
+  status: "PUBLISHED" as const,
+  visibility: "PUBLIC" as const,
+};
+
+const artworkInclude = {
+  author: {
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      image: true,
+    },
+  },
+  reference: {
+    select: {
+      id: true,
+      title: true,
+      slug: true,
+      status: true,
+    },
+  },
+} as const;
+
+export function serializeCommunityArtwork(
+  artwork: {
+    id: string;
+    slug: string;
+    title: string;
+    note: string | null;
+    imageUrl: string;
+    thumbnailUrl: string;
+    width: number | null;
+    height: number | null;
+    techniques: string[];
+    featured: boolean;
+    appreciateCount: number;
+    saveCount: number;
+    publishedAt: Date;
+    createdAt: Date;
+    author: {
+      id: string;
+      name: string | null;
+      username: string | null;
+      image: string | null;
+    };
+    reference?: {
+      id: string;
+      title: string;
+      slug: string;
+      status: string;
+    } | null;
+  },
+  extras?: { appreciated?: boolean; saved?: boolean }
+) {
+  const approvedReference =
+    artwork.reference && artwork.reference.status === "APPROVED"
+      ? {
+          id: artwork.reference.id,
+          title: artwork.reference.title,
+          slug: artwork.reference.slug,
+        }
+      : null;
+
+  return {
+    id: artwork.id,
+    type: "communityArtwork" as const,
+    slug: artwork.slug,
+    title: artwork.title,
+    note: artwork.note,
+    imageUrl: publicAssetUrl(artwork.imageUrl),
+    thumbnailUrl: publicAssetUrl(artwork.thumbnailUrl),
+    width: artwork.width,
+    height: artwork.height,
+    techniques: artwork.techniques,
+    featured: artwork.featured,
+    appreciateCount: artwork.appreciateCount,
+    saveCount: artwork.saveCount,
+    publishedAt: artwork.publishedAt.toISOString(),
+    createdAt: artwork.createdAt.toISOString(),
+    author: {
+      id: artwork.author.id,
+      name: artwork.author.name || "wcWIKI member",
+      username: artwork.author.username,
+      imageUrl: publicAssetUrl(artwork.author.image),
+    },
+    reference: approvedReference,
+    appreciated: extras?.appreciated ?? false,
+    saved: extras?.saved ?? false,
+  };
+}
+
+export async function uniqueArtworkSlug(title: string) {
+  const base = slugify(title).slice(0, 40) || "painting";
+  for (let i = 0; i < 8; i += 1) {
+    const suffix = randomBytes(3).toString("hex");
+    const slug = `${base}-${suffix}`;
+    const exists = await db.communityArtwork.findUnique({
+      where: { slug },
+      select: { id: true },
+    });
+    if (!exists) return slug;
+  }
+  return `${base}-${Date.now().toString(36)}`;
+}
+
+export function findPublicArtwork(idOrSlug: string) {
+  return db.communityArtwork.findFirst({
+    where: {
+      ...PUBLIC_ARTWORK_WHERE,
+      OR: [{ id: idOrSlug }, { slug: idOrSlug }],
+    },
+    include: artworkInclude,
+  });
+}
+
+export function findOwnedOrPublicArtwork(idOrSlug: string, userId?: string | null) {
+  return db.communityArtwork.findFirst({
+    where: {
+      OR: [{ id: idOrSlug }, { slug: idOrSlug }],
+      AND: userId
+        ? {
+            OR: [
+              PUBLIC_ARTWORK_WHERE,
+              { authorId: userId, status: { not: "HIDDEN" } },
+            ],
+          }
+        : PUBLIC_ARTWORK_WHERE,
+    },
+    include: artworkInclude,
+  });
+}
+
+const hits = new Map<string, number[]>();
+
+export function rateLimit(key: string, max: number, windowMs: number) {
+  const now = Date.now();
+  const recent = (hits.get(key) || []).filter((t) => now - t < windowMs);
+  if (recent.length >= max) return false;
+  recent.push(now);
+  hits.set(key, recent);
+  return true;
+}
+
+export { artworkInclude };

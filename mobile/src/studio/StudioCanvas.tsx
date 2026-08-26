@@ -31,7 +31,7 @@ half4 main(float2 xy) {
 }
 `;
 
-const effect = Skia.RuntimeEffect.Make(SKSL);
+const effect = Skia?.RuntimeEffect?.Make(SKSL) ?? null;
 
 type Props = {
   state: StudioState;
@@ -118,7 +118,7 @@ function GridOverlay({ cols, opacity }: { cols: number; opacity: number }) {
 
 const styles = StyleSheet.create({
   fallback: {
-    backgroundColor: "#1a1d20",
+    backgroundColor: "transparent",
   },
   vLine: {
     position: "absolute",

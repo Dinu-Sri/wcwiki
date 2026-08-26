@@ -34,7 +34,9 @@ async function parseJson(response: Response) {
 async function rawFetch(path: string, init: RequestInit, token: string | null) {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
-  if (init.body && !headers.has("Content-Type")) {
+  const isForm =
+    typeof FormData !== "undefined" && init.body instanceof FormData;
+  if (init.body && !headers.has("Content-Type") && !isForm) {
     headers.set("Content-Type", "application/json");
   }
   if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -94,5 +96,12 @@ export function apiDelete<T>(path: string, body?: unknown) {
   return apiRequest<T>(path, {
     method: "DELETE",
     body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+export function apiUpload<T>(path: string, form: FormData) {
+  return apiRequest<T>(path, {
+    method: "POST",
+    body: form,
   });
 }

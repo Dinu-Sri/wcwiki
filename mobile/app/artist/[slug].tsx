@@ -21,7 +21,7 @@ export default function ArtistDetailScreen() {
         : "";
 
   return (
-    <Screen>
+    <Screen edges={["top", "bottom"]}>
       <DetailHeader />
       {loading || error || !data ? (
         <StatusBlock loading={loading} error={error} onRetry={reload} />

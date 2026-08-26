@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { Platform } from "react-native";
-import { colors, fonts } from "@/theme/tokens";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { colors, fonts, makeTabBarStyle } from "@/theme/tokens";
 
 const tabs: {
   name: string;
@@ -27,22 +27,19 @@ const tabs: {
 ];
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.teal,
         tabBarInactiveTintColor: colors.tabInactive,
+        tabBarHideOnKeyboard: true,
         tabBarLabelStyle: {
           fontFamily: fonts.sansMedium,
           fontSize: 11,
         },
-        tabBarStyle: {
-          backgroundColor: colors.card,
-          borderTopColor: colors.border,
-          height: Platform.OS === "ios" ? 84 : 64,
-          paddingTop: 6,
-        },
+        tabBarStyle: makeTabBarStyle(insets.bottom),
       }}
     >
       {tabs.map((tab) => (

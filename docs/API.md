@@ -667,7 +667,7 @@ Errors:
 
 | Method | Path | Notes |
 |--------|------|-------|
-| GET | `/home` | Stats, featured approved reference, 2 articles, 2 catalog paintings |
+| GET | `/home` | Stats, featured approved reference, 2 articles, 2 catalog paintings, 2 community paintings |
 | GET | `/references` | Approved painting references. Query: `limit`, `cursor`, `q`, `chip` (`For You`, `Landscape`, `Urban`, `Flowers`, `Portrait`) |
 | GET | `/references/{id_or_slug}` | Single approved reference |
 | GET | `/articles` | Approved articles |
@@ -678,6 +678,9 @@ Errors:
 | GET | `/paintings/{id_or_slug}` | Single artwork |
 | GET | `/search?q=` | Grouped results: articles, references, artists, paintings |
 | GET | `/suggest?q=` | Past-query auto-suggest (same rules as the website) |
+| GET | `/community?tab=` | Public community paintings. `tab`: `featured`, `recent`, `following` (empty until follow ships) |
+| GET | `/community/{id_or_slug}` | Single published community painting. Includes `appreciated`/`saved` when signed in |
+| GET | `/members/{username}` | Public member profile + published works. Never includes Studio projects |
 
 ## Auth endpoints (mobile JWT)
 
@@ -695,6 +698,13 @@ These share the same `User` table as the website. They do **not** use NextAuth c
 | GET | `/me/saves` | Saved approved painting references |
 | POST | `/references/{id_or_slug}/save` | Save |
 | DELETE | `/references/{id_or_slug}/save` | Unsave |
+| POST | `/media` | Multipart `file`. Stores under `/uploads/community/`. 10/hour |
+| POST | `/community` | Publish `{ title, note?, imagePath, thumbnailPath?, referenceId?, techniques? }` |
+| POST / DELETE | `/community/{id}/appreciate` | Appreciate |
+| POST / DELETE | `/community/{id}/save` | Save community painting |
+| POST | `/community/{id}/report` | `{ reason }` (`spam`, `not-watercolor`, `inappropriate`, `copyright`, `other`) |
+| GET | `/me/artworks` | Own published/unlisted paintings |
+| GET | `/me/community-saves` | Saved community paintings |
 
 Access tokens last 15 minutes. Refresh tokens last 30 days and are stored hashed.
 

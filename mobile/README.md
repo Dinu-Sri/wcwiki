@@ -15,6 +15,16 @@ Press `a` for Android. Use Expo Go or an emulator.
 
 API host defaults to `https://wcwiki.org`. Override later with `EXPO_PUBLIC_API_BASE_URL` when local backend work starts.
 
+## Android APK (preview)
+
+```bash
+cd mobile
+npx eas-cli login
+npx eas-cli build --platform android --profile preview
+```
+
+That profile writes an installable APK (not a Play Store AAB). Install it on a phone with “unknown sources” allowed.
+
 ## First launch scope
 
-Encyclopedia loop: Home, Discover, article/artist/painting/reference details. Studio and Community tabs stay honest limited surfaces until those products exist.
+Encyclopedia loop plus on-device Studio (values, notan, crop, color, projects). Community publishes finished watercolors to `/api/v1/app/community` (no fake posts). Studio studies stay on-device until the artist publishes.

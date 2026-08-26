@@ -15,7 +15,7 @@ const LINKS = [
 export default function SettingsScreen() {
   const { user, signOut } = useAuth();
   return (
-    <Screen>
+    <Screen edges={["top", "bottom"]}>
       <Pressable
         onPress={() => router.back()}
         style={styles.back}
@@ -32,7 +32,7 @@ export default function SettingsScreen() {
           <Pressable
             onPress={async () => {
               await signOut();
-              router.replace(route("/you"));
+              router.replace(route("/auth/login"));
             }}
             style={styles.row}
           >
@@ -53,7 +53,7 @@ export default function SettingsScreen() {
       ))}
       <View style={styles.meta}>
         <Text style={styles.metaText}>wcWIKI for Android</Text>
-        <Text style={styles.metaText}>Version 0.1.0 · encyclopedia preview</Text>
+        <Text style={styles.metaText}>Version 0.1.1 · encyclopedia preview</Text>
       </View>
     </Screen>
   );

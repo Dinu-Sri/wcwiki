@@ -3,6 +3,7 @@ import { useLocalSearchParams } from "expo-router";
 import { StyleSheet, Text } from "react-native";
 import { DetailHeader } from "@/components/DetailHeader";
 import { Screen } from "@/components/Screen";
+import { HtmlContent } from "@/components/HtmlContent";
 import { StatusBlock } from "@/components/StatusBlock";
 import { useAsync } from "@/hooks/useAsync";
 import { asSlug, fetchArticle } from "@/src/api/encyclopedia";
@@ -13,7 +14,7 @@ export default function ArticleDetailScreen() {
   const { data, error, loading, reload } = useAsync(() => fetchArticle(asSlug(slug)), [slug]);
 
   return (
-    <Screen>
+    <Screen edges={["top", "bottom"]}>
       <DetailHeader />
       {loading || error || !data ? (
         <StatusBlock loading={loading} error={error} onRetry={reload} />
@@ -27,7 +28,7 @@ export default function ArticleDetailScreen() {
           <Text style={styles.meta}>
             {[data.authorName, data.tags[0]].filter(Boolean).join(" · ")}
           </Text>
-          <Text style={styles.body}>{data.bodyText || data.excerpt}</Text>
+          <HtmlContent html={data.bodyHtml || ""} fallback={data.bodyText || data.excerpt || ""} />
         </>
       )}
     </Screen>
@@ -61,11 +62,5 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: spacing.sm,
     marginBottom: spacing.xl,
-  },
-  body: {
-    fontFamily: fonts.sansRegular,
-    fontSize: 16,
-    lineHeight: 26,
-    color: colors.textPrimary,
   },
 });

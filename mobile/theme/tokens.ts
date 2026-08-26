@@ -66,3 +66,22 @@ export const shadows = {
     elevation: 2,
   },
 } as const;
+
+/** Height of the tab icons + labels, not including the system nav inset. */
+export const TAB_BAR_CONTENT_HEIGHT = 56;
+
+/**
+ * Place the tab bar above Android 3-button / gesture nav and the iOS home
+ * indicator. Hardware-button phones report a 0 inset, so we keep a small
+ * minimum pad rather than leaving a dead gap.
+ */
+export function makeTabBarStyle(bottomInset: number) {
+  const paddingBottom = Math.max(bottomInset, 8);
+  return {
+    backgroundColor: colors.card,
+    borderTopColor: colors.border,
+    height: TAB_BAR_CONTENT_HEIGHT + paddingBottom,
+    paddingTop: 6,
+    paddingBottom,
+  };
+}

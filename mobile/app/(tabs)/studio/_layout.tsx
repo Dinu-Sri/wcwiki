@@ -11,6 +11,8 @@ export default function StudioStack() {
     >
       <Stack.Screen name="index" />
       <Stack.Screen name="picker" />
+      <Stack.Screen name="projects" />
+      <Stack.Screen name="project/[id]" />
       <Stack.Screen
         name="workspace"
         options={{ contentStyle: { backgroundColor: colors.studio } }}

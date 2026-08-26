@@ -14,7 +14,7 @@ export default function PaintingDetailScreen() {
   const { data, error, loading, reload } = useAsync(() => fetchPainting(asSlug(slug)), [slug]);
 
   return (
-    <Screen>
+    <Screen edges={["top", "bottom"]}>
       <DetailHeader />
       {loading || error || !data ? (
         <StatusBlock loading={loading} error={error} onRetry={reload} />

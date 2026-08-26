@@ -1,6 +1,6 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { Screen } from "@/components/Screen";
@@ -11,7 +11,7 @@ import { route } from "@/src/navigation";
 import { colors, fonts, radii, spacing } from "@/theme/tokens";
 
 export default function RegisterScreen() {
-  const { register, user } = useAuth();
+  const { register } = useAuth();
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -19,10 +19,6 @@ export default function RegisterScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const google = useGoogleSignIn(setError);
-
-  useEffect(() => {
-    if (user) router.replace(route("/you"));
-  }, [user]);
 
   async function onSubmit() {
     setBusy(true);
@@ -34,7 +30,6 @@ export default function RegisterScreen() {
         password,
         username: username.trim() || undefined,
       });
-      router.replace(route("/you"));
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Could not create the account.");
     } finally {
@@ -43,18 +38,45 @@ export default function RegisterScreen() {
   }
 
   return (
-    <Screen>
-      <Pressable onPress={() => router.back()} style={styles.back}>
-        <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
-        <Text style={styles.backLabel}>Back</Text>
-      </Pressable>
-      <Text style={styles.wordmark}>wcWIKI</Text>
+    <Screen edges={["top", "bottom"]}>
+      <View style={styles.brand}>
+        <Image
+          source={require("../../assets/images/logo.webp")}
+          style={styles.logo}
+          contentFit="contain"
+        />
+        <Text style={styles.wordmark}>wcWIKI</Text>
+      </View>
       <Text style={styles.title}>Create account</Text>
+      <Text style={styles.lead}>Join wcWIKI to save references and keep studio work with your profile.</Text>
 
-      <Field label="Display name" value={name} onChangeText={setName} />
-      <Field label="Username" value={username} onChangeText={setUsername} autoCapitalize="none" />
-      <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-      <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry />
+      <Field label="Display name" value={name} onChangeText={setName} autoComplete="name" />
+      <Field
+        label="Username"
+        value={username}
+        onChangeText={setUsername}
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="username"
+      />
+      <Field
+        label="Email"
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        keyboardType="email-address"
+        autoComplete="email"
+        autoCorrect={false}
+      />
+      <Field
+        label="Password"
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoComplete="new-password"
+        returnKeyType="done"
+        onSubmitEditing={onSubmit}
+      />
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -72,6 +94,10 @@ export default function RegisterScreen() {
           />
         </View>
       ) : null}
+
+      <Pressable onPress={() => router.replace(route("/auth/login"))} style={styles.linkWrap}>
+        <Text style={styles.link}>Already have an account? Sign in</Text>
+      </Pressable>
     </Screen>
   );
 }
@@ -91,16 +117,15 @@ function Field({
 }
 
 const styles = StyleSheet.create({
-  back: {
-    flexDirection: "row",
+  brand: {
     alignItems: "center",
-    marginTop: spacing.sm,
-    marginBottom: spacing.xl,
+    marginTop: spacing.xl,
+    marginBottom: spacing.lg,
   },
-  backLabel: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 16,
-    color: colors.textPrimary,
+  logo: {
+    width: 64,
+    height: 64,
+    marginBottom: spacing.sm,
   },
   wordmark: {
     fontFamily: fonts.serifSemibold,
@@ -111,8 +136,16 @@ const styles = StyleSheet.create({
     fontFamily: fonts.serifBold,
     fontSize: 32,
     color: colors.textPrimary,
+    marginBottom: spacing.sm,
+    textAlign: "center",
+  },
+  lead: {
+    fontFamily: fonts.sansRegular,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.textSecondary,
+    textAlign: "center",
     marginBottom: spacing.xxl,
-    marginTop: spacing.sm,
   },
   label: {
     fontFamily: fonts.sansMedium,
@@ -140,5 +173,15 @@ const styles = StyleSheet.create({
   },
   google: {
     marginTop: spacing.md,
+  },
+  linkWrap: {
+    marginTop: spacing.xl,
+    alignItems: "center",
+    paddingBottom: spacing.xxl,
+  },
+  link: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 15,
+    color: colors.teal,
   },
 });
