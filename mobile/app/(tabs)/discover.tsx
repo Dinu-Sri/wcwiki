@@ -1,5 +1,5 @@
-import { router } from "expo-router";
-import { ReactNode, useMemo, useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BrandHeader } from "@/components/BrandHeader";
 import { ArticleCard } from "@/components/cards/ArticleCard";
@@ -9,6 +9,7 @@ import { ReferenceCard } from "@/components/cards/ReferenceCard";
 import { FilterChip } from "@/components/FilterChip";
 import { Screen } from "@/components/Screen";
 import { SearchField } from "@/components/SearchField";
+import { SearchSuggestions, type Suggestion } from "@/components/SearchSuggestions";
 import { StatusBlock } from "@/components/StatusBlock";
 import { useAsync } from "@/hooks/useAsync";
 import {
@@ -17,6 +18,7 @@ import {
   fetchPaintings,
   fetchReferences,
   fetchSearch,
+  fetchSuggest,
 } from "@/src/api/encyclopedia";
 import { route } from "@/src/navigation";
 import type { Article, Artist, Painting, Reference, SearchResults } from "@/src/api/types";
@@ -25,15 +27,45 @@ import { colors, fonts, spacing } from "@/theme/tokens";
 const CATEGORIES = ["Learn", "References", "Artists", "Artworks"] as const;
 const CHIPS = ["For You", "Landscape", "Urban", "Flowers", "Portrait"];
 
+type DiscoverData = SearchResults | Article[] | Artist[] | Painting[] | Reference[];
+
 export default function DiscoverScreen() {
+  const params = useLocalSearchParams<{ focus?: string }>();
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("References");
   const [chip, setChip] = useState("For You");
   const [query, setQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
+  const [focused, setFocused] = useState(false);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [trending, setTrending] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const searching = submittedQuery.trim().length > 0;
+  const showSuggestions = focused && !searching;
 
-  type DiscoverData = SearchResults | Article[] | Artist[] | Painting[] | Reference[];
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      fetchSuggest(query)
+        .then((result) => {
+          setSuggestions(result.suggestions || []);
+          setTrending(Boolean(result.trending));
+        })
+        .catch(() => {
+          setSuggestions([]);
+        });
+    }, 150);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [query]);
+
+  function runSearch(text: string) {
+    const next = text.trim();
+    setQuery(next);
+    setSubmittedQuery(next);
+    setFocused(false);
+  }
 
   const listLoader = useMemo((): (() => Promise<DiscoverData>) => {
     if (searching) {
@@ -52,11 +84,11 @@ export default function DiscoverScreen() {
     chip,
   ]);
 
-  const search = data as SearchResults | null;
-  const references = (!searching && category === "References" ? (data as Reference[] | null) : null) ?? [];
-  const articles = (!searching && category === "Learn" ? (data as Article[] | null) : null) ?? [];
-  const artists = (!searching && category === "Artists" ? (data as Artist[] | null) : null) ?? [];
-  const paintings = (!searching && category === "Artworks" ? (data as Painting[] | null) : null) ?? [];
+  const search = isSearchResults(data) ? data : null;
+  const references = !searching && category === "References" && isList(data) ? (data as Reference[]) : [];
+  const articles = !searching && category === "Learn" && isList(data) ? (data as Article[]) : [];
+  const artists = !searching && category === "Artists" && isList(data) ? (data as Artist[]) : [];
+  const paintings = !searching && category === "Artworks" && isList(data) ? (data as Painting[]) : [];
 
   return (
     <Screen>
@@ -64,14 +96,28 @@ export default function DiscoverScreen() {
       <Text style={styles.title}>Discover</Text>
       <SearchField
         value={query}
-        onChangeText={setQuery}
-        onSubmit={() => setSubmittedQuery(query.trim())}
+        autoFocus={params.focus === "1"}
+        onChangeText={(text) => {
+          setQuery(text);
+          if (!text.trim()) setSubmittedQuery("");
+        }}
+        onFocus={() => setFocused(true)}
+        onSubmit={() => runSearch(query)}
       />
+      {showSuggestions ? (
+        <SearchSuggestions
+          items={suggestions}
+          trending={trending && !query.trim()}
+          typedQuery={query}
+          onSelect={runSearch}
+        />
+      ) : null}
       {submittedQuery ? (
         <Pressable
           onPress={() => {
             setSubmittedQuery("");
             setQuery("");
+            setFocused(true);
           }}
           style={styles.clearSearch}
         >
@@ -122,6 +168,10 @@ export default function DiscoverScreen() {
         </View>
       ) : searching && search ? (
         <SearchBlocks results={search} />
+      ) : searching ? (
+        <View style={styles.status}>
+          <StatusBlock loading />
+        </View>
       ) : category === "References" ? (
         <Grid>
           {references.length === 0 ? (
@@ -271,6 +321,14 @@ function SearchBlocks({ results }: { results: SearchResults }) {
       ) : null}
     </View>
   );
+}
+
+function isSearchResults(data: DiscoverData | null): data is SearchResults {
+  return Boolean(data && !Array.isArray(data) && Array.isArray((data as SearchResults).articles));
+}
+
+function isList(data: DiscoverData | null): data is Article[] | Artist[] | Painting[] | Reference[] {
+  return Array.isArray(data);
 }
 
 function Grid({ children }: { children: ReactNode }) {

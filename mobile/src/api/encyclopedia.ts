@@ -74,3 +74,11 @@ export function fetchPainting(idOrSlug: string) {
 export function fetchSearch(q: string) {
   return apiGet<SearchResults>(`/api/v1/app/search?q=${encodeURIComponent(q)}`);
 }
+
+export function fetchSuggest(q?: string) {
+  const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
+  return apiGet<{
+    suggestions: { text: string; count?: number }[];
+    trending: boolean;
+  }>(`/api/v1/app/suggest${qs}`);
+}

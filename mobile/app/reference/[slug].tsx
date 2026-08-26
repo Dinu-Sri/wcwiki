@@ -71,6 +71,20 @@ export default function ReferenceDetailScreen() {
 
           <View style={styles.save}>
             <PrimaryButton
+              label="Study this Reference"
+              onPress={() => {
+                const uri = data.fullImageUrl || data.previewUrl;
+                if (!uri) return;
+                router.push(
+                  route(
+                    `/studio/workspace?uri=${encodeURIComponent(uri)}&title=${encodeURIComponent(data.title)}&slug=${encodeURIComponent(data.slug)}`
+                  )
+                );
+              }}
+            />
+          </View>
+          <View style={styles.save}>
+            <PrimaryButton
               label={
                 !user
                   ? "Sign in to save"
@@ -80,7 +94,7 @@ export default function ReferenceDetailScreen() {
                       ? "Saved"
                       : "Save reference"
               }
-              variant={saved ? "secondary" : "primary"}
+              variant="secondary"
               onPress={toggleSave}
             />
           </View>

@@ -24,7 +24,7 @@ export default function HomeScreen() {
           <IconButton
             name="search-outline"
             accessibilityLabel="Search"
-            onPress={() => router.push("/discover")}
+            onPress={() => router.push(route("/discover?focus=1"))}
           />
         }
       />

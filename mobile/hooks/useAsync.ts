@@ -9,6 +9,7 @@ export function useAsync<T>(loader: () => Promise<T>, deps: unknown[] = []) {
   const reload = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setData(null);
     try {
       const result = await loader();
       setData(result);

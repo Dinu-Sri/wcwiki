@@ -38,7 +38,13 @@
           "backgroundColor": "#F8F7F2"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "wcWIKI uses photos only when you open them in Studio."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
