@@ -55,17 +55,22 @@ half4 main(float2 xy) {
     float denom = max(m - 1.0, 1.0);
     float luma = dot(c.rgb, half3(0.299, 0.587, 0.114));
     float q = floor(luma * m + 0.0001) / denom;
-    half3 flat = mix(c.rgb, half3(q, q, q), 0.5);
-    flat.r = floor(flat.r * m + 0.0001) / denom;
-    flat.g = floor(flat.g * m + 0.0001) / denom;
-    flat.b = floor(flat.b * m + 0.0001) / denom;
-    c.rgb = flat;
+    half3 massColor = mix(c.rgb, half3(q, q, q), 0.5);
+    massColor.r = floor(massColor.r * m + 0.0001) / denom;
+    massColor.g = floor(massColor.g * m + 0.0001) / denom;
+    massColor.b = floor(massColor.b * m + 0.0001) / denom;
+    c.rgb = massColor;
   }
   return c;
 }
 `;
 
-const effect = Skia?.RuntimeEffect?.Make(SKSL) ?? null;
+let effect = null as ReturnType<NonNullable<typeof Skia.RuntimeEffect>["Make"]> | null;
+try {
+  effect = Skia?.RuntimeEffect?.Make(SKSL) ?? null;
+} catch {
+  effect = null;
+}
 
 type Props = {
   state: StudioState;
