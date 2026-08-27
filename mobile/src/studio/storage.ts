@@ -83,6 +83,8 @@ async function migrateLegacyIfNeeded() {
     LEGACY_OWNER,
     JSON.stringify({ userId: ownerId, at: new Date().toISOString() })
   );
+  // Remove the old shared folder so a later account on this phone cannot see it.
+  await FileSystem.deleteAsync(LEGACY_DIR, { idempotent: true }).catch(() => null);
 }
 
 export async function listStudies(): Promise<SavedStudy[]> {
