@@ -1,5 +1,12 @@
-import { apiDelete, apiGet, apiGetRaw, apiPost, apiUpload } from "@/src/api/client";
-import type { CommunityArtwork, ListResponse, MemberProfile } from "@/src/api/types";
+import { apiDelete, apiGet, apiGetRaw, apiPost, apiRequest, apiUpload } from "@/src/api/client";
+import type {
+  AppNotification,
+  CommunityArtwork,
+  CommunityComment,
+  ListResponse,
+  MemberProfile,
+  MemberSummary,
+} from "@/src/api/types";
 
 function listQuery(params?: { tab?: string; limit?: number; offset?: number }) {
   const query = new URLSearchParams();
@@ -98,6 +105,45 @@ export function publishArtwork(input: {
   techniques?: string[];
 }) {
   return apiPost<CommunityArtwork>("/api/v1/app/community", input);
+}
+
+export function fetchMemberFollowers(username: string) {
+  return apiGet<MemberSummary[]>(
+    `/api/v1/app/members/${encodeURIComponent(username)}/followers`
+  );
+}
+
+export function fetchMemberFollowing(username: string) {
+  return apiGet<MemberSummary[]>(
+    `/api/v1/app/members/${encodeURIComponent(username)}/following`
+  );
+}
+
+export function fetchComments(idOrSlug: string) {
+  return apiGet<CommunityComment[]>(
+    `/api/v1/app/community/${encodeURIComponent(idOrSlug)}/comments`
+  );
+}
+
+export function postComment(idOrSlug: string, body: string) {
+  return apiPost<CommunityComment>(
+    `/api/v1/app/community/${encodeURIComponent(idOrSlug)}/comments`,
+    { body }
+  );
+}
+
+export function deleteComment(idOrSlug: string, commentId: string) {
+  return apiDelete<{ deleted: boolean }>(
+    `/api/v1/app/community/${encodeURIComponent(idOrSlug)}/comments?commentId=${encodeURIComponent(commentId)}`
+  );
+}
+
+export function fetchNotifications() {
+  return apiGet<AppNotification[]>("/api/v1/app/me/notifications");
+}
+
+export function markNotificationsRead() {
+  return apiRequest<{ ok: boolean }>("/api/v1/app/me/notifications", { method: "PATCH" });
 }
 
 export async function uploadCommunityPhoto(uri: string) {

@@ -8,6 +8,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { CommunityActions } from "@/components/community/CommunityActions";
 import { FollowButton } from "@/components/community/FollowButton";
+import { CommentThread } from "@/components/community/CommentThread";
 
 export const dynamic = "force-dynamic";
 
@@ -118,7 +119,11 @@ export default async function CommunityArtworkPage({ params }: Props) {
 
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={image} alt={item.title} className="mb-5 w-full rounded-2xl border border-border object-cover" />
+          <img
+            src={image}
+            alt={item.title}
+            className="mb-5 w-full rounded-2xl border border-border bg-accent object-contain max-h-[80vh]"
+          />
         ) : null}
 
         <h1 className="text-3xl font-bold text-foreground mb-2">{item.title}</h1>
@@ -147,6 +152,11 @@ export default async function CommunityArtworkPage({ params }: Props) {
           initialAppreciated={item.appreciated}
           initialSaved={item.saved}
           initialCount={item.appreciateCount}
+        />
+        <CommentThread
+          slug={item.slug}
+          signedIn={Boolean(session?.user?.id)}
+          viewerId={session?.user?.id}
         />
       </main>
       <Footer />

@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { DetailHeader } from "@/components/DetailHeader";
 import { FollowButton } from "@/components/FollowButton";
 import { Screen } from "@/components/Screen";
@@ -10,23 +10,36 @@ import { StatusBlock } from "@/components/StatusBlock";
 import { useAsync } from "@/hooks/useAsync";
 import {
   appreciateArtwork,
+  fetchComments,
   fetchCommunityArtwork,
+  postComment,
   reportCommunityArtwork,
   saveCommunityArtwork,
   unappreciateArtwork,
   unsaveCommunityArtwork,
 } from "@/src/api/community";
 import { asSlug } from "@/src/api/encyclopedia";
+import { useAuth } from "@/src/auth/AuthProvider";
 import { route } from "@/src/navigation";
+import type { CommunityComment } from "@/src/api/types";
 import { colors, fonts, radii, spacing } from "@/theme/tokens";
 
 export default function CommunityArtworkScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const slug = asSlug(id);
+  const { user } = useAuth();
   const { data, error, loading, reload } = useAsync(() => fetchCommunityArtwork(slug), [slug]);
+  const comments = useAsync(() => fetchComments(slug), [slug]);
   const [appreciated, setAppreciated] = useState(false);
   const [saved, setSaved] = useState(false);
   const [appreciateCount, setAppreciateCount] = useState(0);
+  const [draft, setDraft] = useState("");
+  const [thread, setThread] = useState<CommunityComment[]>([]);
+  const [posting, setPosting] = useState(false);
+
+  useEffect(() => {
+    setThread(comments.data ?? []);
+  }, [comments.data]);
 
   useEffect(() => {
     if (!data) return;
@@ -116,7 +129,7 @@ export default function CommunityArtworkScreen() {
           </View>
 
           {data.imageUrl ? (
-            <Image source={data.imageUrl} style={styles.hero} contentFit="cover" />
+            <Image source={data.imageUrl} style={styles.hero} contentFit="contain" />
           ) : null}
 
           <Text style={styles.title}>{data.title}</Text>
@@ -152,6 +165,48 @@ export default function CommunityArtworkScreen() {
               <Text style={styles.actionLabel}>{saved ? "Saved" : "Save"}</Text>
             </Pressable>
           </View>
+
+          <Text style={styles.commentTitle}>Comments</Text>
+          {thread.length === 0 ? (
+            <Text style={styles.commentEmpty}>Be the first to leave a note about this painting.</Text>
+          ) : (
+            thread.map((comment) => (
+              <View key={comment.id} style={styles.comment}>
+                <Text style={styles.commentAuthor}>{comment.author.name}</Text>
+                <Text style={styles.commentBody}>{comment.body}</Text>
+              </View>
+            ))
+          )}
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            placeholder={user ? "Write a comment…" : "Sign in to comment"}
+            placeholderTextColor={colors.textTertiary}
+            multiline
+            style={styles.commentInput}
+          />
+          <Pressable
+            onPress={async () => {
+              if (!user) {
+                router.push(route("/auth/login"));
+                return;
+              }
+              if (!draft.trim() || posting) return;
+              setPosting(true);
+              try {
+                const created = await postComment(slug, draft.trim());
+                setThread((current) => [...current, created]);
+                setDraft("");
+              } catch {
+                Alert.alert("Could not post", "Try again in a moment.");
+              } finally {
+                setPosting(false);
+              }
+            }}
+            style={styles.commentPost}
+          >
+            <Text style={styles.commentPostLabel}>{posting ? "Posting…" : "Post comment"}</Text>
+          </Pressable>
         </>
       )}
     </Screen>
@@ -193,10 +248,64 @@ const styles = StyleSheet.create({
   },
   hero: {
     width: "100%",
-    height: 280,
+    minHeight: 220,
+    maxHeight: 420,
     borderRadius: radii.lg,
     backgroundColor: colors.subtle,
     marginBottom: spacing.lg,
+  },
+  commentTitle: {
+    fontFamily: fonts.serifSemibold,
+    fontSize: 22,
+    color: colors.textPrimary,
+    marginTop: spacing.xxl,
+    marginBottom: spacing.md,
+  },
+  commentEmpty: {
+    fontFamily: fonts.sansRegular,
+    fontSize: 14,
+    color: colors.textSecondary,
+    marginBottom: spacing.lg,
+  },
+  comment: {
+    marginBottom: spacing.md,
+  },
+  commentAuthor: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 13,
+    color: colors.textPrimary,
+  },
+  commentBody: {
+    fontFamily: fonts.sansRegular,
+    fontSize: 15,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  commentInput: {
+    minHeight: 80,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    fontFamily: fonts.sansRegular,
+    fontSize: 15,
+    color: colors.textPrimary,
+    backgroundColor: colors.card,
+    textAlignVertical: "top",
+    marginTop: spacing.md,
+  },
+  commentPost: {
+    marginTop: spacing.md,
+    alignSelf: "flex-start",
+    backgroundColor: colors.teal,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.sm,
+  },
+  commentPostLabel: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 14,
+    color: colors.textOnTeal,
   },
   title: {
     fontFamily: fonts.serifBold,

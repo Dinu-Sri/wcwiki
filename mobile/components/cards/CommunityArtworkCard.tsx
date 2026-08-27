@@ -1,146 +1,134 @@
+import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { CommunityArtwork } from "@/src/api/types";
-import { colors, fonts, radii, shadows, spacing } from "@/theme/tokens";
+import { colors, fonts, radii, spacing } from "@/theme/tokens";
 
 type Props = {
   artwork: CommunityArtwork;
   onPress: () => void;
+  onVote?: () => void;
+  rank?: number;
   compact?: boolean;
 };
 
-export function CommunityArtworkCard({ artwork, onPress, compact }: Props) {
+export function CommunityArtworkCard({ artwork, onPress, onVote, rank, compact }: Props) {
   const image = artwork.imageUrl || artwork.thumbnailUrl;
+  const ratio =
+    artwork.width && artwork.height && artwork.width > 0
+      ? artwork.height / artwork.width
+      : 1.15;
+
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-      <View style={styles.authorRow}>
-        {artwork.author.imageUrl ? (
-          <Image source={artwork.author.imageUrl} style={styles.avatar} contentFit="cover" />
+    <View style={styles.wrap}>
+      <Pressable onPress={onPress} style={styles.imageWrap}>
+        {image ? (
+          <Image
+            source={image}
+            style={[styles.image, compact && styles.imageCompact, { aspectRatio: 1 / ratio }]}
+            contentFit="contain"
+          />
         ) : (
-          <View style={[styles.avatar, styles.avatarFallback]} />
+          <View style={[styles.image, compact && styles.imageCompact, styles.placeholder]} />
         )}
-        <View style={styles.authorText}>
-          <Text style={styles.authorName} numberOfLines={1}>
-            {artwork.author.name}
-          </Text>
-          {artwork.author.username ? (
-            <Text style={styles.handle} numberOfLines={1}>
-              @{artwork.author.username}
+        {rank === 1 ? (
+          <View style={[styles.badge, styles.badgeGold]}>
+            <Text style={styles.badgeLabel}>Top voted</Text>
+          </View>
+        ) : rank && rank > 1 ? (
+          <View style={[styles.badge, styles.badgeMuted]}>
+            <Text style={styles.badgeLabel}>#{rank}</Text>
+          </View>
+        ) : null}
+      </Pressable>
+      <View style={styles.metaRow}>
+        {onVote ? (
+          <Pressable onPress={onVote} hitSlop={8} style={styles.vote}>
+            <Ionicons
+              name={artwork.appreciated ? "heart" : "heart-outline"}
+              size={14}
+              color={artwork.appreciated ? colors.gold : colors.teal}
+            />
+            <Text style={styles.voteLabel}>
+              {artwork.appreciateCount ? String(artwork.appreciateCount) : "Vote"}
             </Text>
-          ) : null}
-        </View>
-      </View>
-      {image ? (
-        <Image
-          source={image}
-          style={compact ? styles.imageCompact : styles.image}
-          contentFit="cover"
-        />
-      ) : (
-        <View style={[compact ? styles.imageCompact : styles.image, styles.placeholder]} />
-      )}
-      <View style={styles.body}>
-        <Text style={styles.title} numberOfLines={2}>
-          {artwork.title}
-        </Text>
-        {artwork.note ? (
-          <Text style={styles.note} numberOfLines={2}>
-            {artwork.note}
+          </Pressable>
+        ) : (
+          <Text style={styles.voteLabel}>
+            {artwork.appreciateCount ? String(artwork.appreciateCount) : ""}
           </Text>
-        ) : null}
-        {artwork.reference ? (
-          <Text style={styles.ref} numberOfLines={1}>
-            Reference: {artwork.reference.title}
-          </Text>
-        ) : null}
-        <Text style={styles.meta}>
-          {artwork.appreciateCount} appreciate · {artwork.saveCount} saved
+        )}
+        <Text style={styles.artist} numberOfLines={1}>
+          {artwork.author.name}
         </Text>
       </View>
-    </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: radii.lg,
+  wrap: {
+    marginBottom: spacing.md,
+  },
+  imageWrap: {
+    borderRadius: radii.md,
+    overflow: "hidden",
+    backgroundColor: colors.subtle,
     borderWidth: 1,
     borderColor: colors.border,
-    overflow: "hidden",
-    ...shadows.card,
-  },
-  pressed: {
-    opacity: 0.94,
-  },
-  authorRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-  },
-  avatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.subtle,
-  },
-  avatarFallback: {
-    backgroundColor: colors.tealSoft,
-  },
-  authorText: {
-    flex: 1,
-  },
-  authorName: {
-    fontFamily: fonts.sansSemibold,
-    fontSize: 14,
-    color: colors.textPrimary,
-  },
-  handle: {
-    fontFamily: fonts.sansRegular,
-    fontSize: 12,
-    color: colors.textSecondary,
   },
   image: {
     width: "100%",
-    height: 220,
     backgroundColor: colors.subtle,
   },
   imageCompact: {
-    width: "100%",
-    height: 120,
-    backgroundColor: colors.subtle,
+    maxHeight: 220,
   },
   placeholder: {
+    height: 140,
     backgroundColor: colors.tealSoft,
   },
-  body: {
-    padding: spacing.lg,
+  badge: {
+    position: "absolute",
+    left: spacing.sm,
+    top: spacing.sm,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
   },
-  title: {
-    fontFamily: fonts.serifSemibold,
-    fontSize: 20,
-    color: colors.textPrimary,
+  badgeGold: {
+    backgroundColor: colors.gold,
   },
-  note: {
-    fontFamily: fonts.sansRegular,
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.textSecondary,
-    marginTop: 4,
+  badgeMuted: {
+    backgroundColor: "rgba(32, 32, 30, 0.72)",
   },
-  ref: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 13,
+  badgeLabel: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 10,
+    color: colors.textOnTeal,
+    textTransform: "uppercase",
+  },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginTop: 6,
+    paddingHorizontal: 2,
+  },
+  vote: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  voteLabel: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 12,
     color: colors.teal,
-    marginTop: spacing.sm,
   },
-  meta: {
+  artist: {
+    flex: 1,
     fontFamily: fonts.sansRegular,
     fontSize: 12,
-    color: colors.textTertiary,
-    marginTop: spacing.sm,
+    color: colors.textSecondary,
   },
 });

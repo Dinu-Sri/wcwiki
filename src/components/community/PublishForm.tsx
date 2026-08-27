@@ -106,19 +106,55 @@ export function PublishForm({
 
   return (
     <form onSubmit={onSubmit} className="max-w-xl space-y-5">
-      <label className="block">
-        <span className="mb-1.5 block text-sm font-medium">Finished painting</span>
+      <label
+        className={`relative flex min-h-56 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-8 text-center transition-colors ${
+          preview
+            ? "border-primary/40 bg-accent"
+            : "border-primary bg-primary-light hover:bg-primary/10"
+        }`}
+        onDragOver={(event) => {
+          event.preventDefault();
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          const dropped = event.dataTransfer.files?.[0];
+          if (dropped && dropped.type.startsWith("image/")) onFile(dropped);
+        }}
+      >
         <input
           type="file"
           accept="image/*"
           onChange={(event) => onFile(event.target.files?.[0] || null)}
-          className="block w-full text-sm"
+          className="sr-only"
         />
+        {preview ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={preview}
+              alt="Finished painting preview"
+              className="max-h-[420px] w-full object-contain"
+            />
+            <span className="mt-4 inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white">
+              Replace painting photo
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-2xl text-white">
+              ↑
+            </span>
+            <span className="text-lg font-semibold text-foreground">Upload your finished painting</span>
+            <span className="mt-1 max-w-xs text-sm text-muted">
+              Drop a photo here or click to choose. JPEG, PNG, or WebP · up to 10MB. The whole image is
+              kept in view — nothing is cropped.
+            </span>
+            <span className="mt-4 inline-flex rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm">
+              Choose painting photo
+            </span>
+          </>
+        )}
       </label>
-      {preview ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={preview} alt="" className="h-56 w-full rounded-xl object-cover border border-border" />
-      ) : null}
 
       <label className="block">
         <span className="mb-1.5 block text-sm font-medium">Title</span>

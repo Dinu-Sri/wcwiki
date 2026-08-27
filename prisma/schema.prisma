@@ -97,6 +97,7 @@ model User {
   communityAppreciates CommunityAppreciate[]
   communitySaves       CommunitySave[]
   communityReports     CommunityReport[]
+  communityComments    CommunityComment[]
   following            CommunityFollow[]     @relation("UserFollowing")
   followers            CommunityFollow[]     @relation("UserFollowers")
 
@@ -357,6 +358,7 @@ model CommunityArtwork {
 
   appreciateCount Int @default(0)
   saveCount       Int @default(0)
+  commentCount    Int @default(0)
 
   publishedAt DateTime @default(now())
   createdAt   DateTime @default(now())
@@ -365,6 +367,7 @@ model CommunityArtwork {
   appreciates CommunityAppreciate[]
   saves       CommunitySave[]
   reports     CommunityReport[]
+  comments    CommunityComment[]
 
   @@index([status, visibility, publishedAt])
   @@index([authorId, publishedAt])
@@ -407,6 +410,21 @@ model CommunityReport {
   artworkId String
   reason    String
   details   String? @db.Text
+
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artwork CommunityArtwork @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([artworkId, createdAt])
+  @@index([userId])
+}
+
+model CommunityComment {
+  id        String @id @default(cuid())
+  userId    String
+  artworkId String
+  body      String @db.Text
 
   user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   artwork CommunityArtwork @relation(fields: [artworkId], references: [id], onDelete: Cascade)
@@ -764,4 +782,7 @@ enum NotificationType {
   SUGGESTION_PUBLISHED
   SUGGESTION_CLAIMED
   SUGGESTION_REJECTED
+  COMMUNITY_FOLLOW
+  COMMUNITY_FOLLOW_PUBLISH
+  COMMUNITY_COMMENT
 }

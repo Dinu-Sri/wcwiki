@@ -55,6 +55,7 @@ export function serializeCommunityArtwork(
     featured: boolean;
     appreciateCount: number;
     saveCount: number;
+    commentCount?: number;
     publishedAt: Date;
     createdAt: Date;
     author: {
@@ -100,6 +101,7 @@ export function serializeCommunityArtwork(
     featured: artwork.featured,
     appreciateCount: artwork.appreciateCount,
     saveCount: artwork.saveCount,
+    commentCount: artwork.commentCount ?? 0,
     publishedAt: artwork.publishedAt.toISOString(),
     createdAt: artwork.createdAt.toISOString(),
     author: {
@@ -168,20 +170,86 @@ export function rateLimit(key: string, max: number, windowMs: number) {
   return true;
 }
 
-export function serializeMemberSummary(user: {
-  id: string;
-  name: string | null;
-  username: string | null;
-  image: string | null;
-  bio?: string | null;
-}) {
+export function serializeMemberSummary(
+  user: {
+    id: string;
+    name: string | null;
+    username: string | null;
+    image: string | null;
+    bio?: string | null;
+  },
+  extras?: { youFollow?: boolean; isSelf?: boolean }
+) {
   return {
     id: user.id,
     name: user.name || "wcWIKI member",
     username: user.username,
     imageUrl: publicAssetUrl(user.image),
     bio: user.bio ?? null,
+    youFollow: extras?.youFollow ?? false,
+    isSelf: extras?.isSelf ?? false,
   };
+}
+
+export function serializeComment(row: {
+  id: string;
+  body: string;
+  createdAt: Date;
+  user: {
+    id: string;
+    name: string | null;
+    username: string | null;
+    image: string | null;
+  };
+}) {
+  return {
+    id: row.id,
+    body: row.body,
+    createdAt: row.createdAt.toISOString(),
+    author: {
+      id: row.user.id,
+      name: row.user.name || "wcWIKI member",
+      username: row.user.username,
+      imageUrl: publicAssetUrl(row.user.image),
+    },
+  };
+}
+
+export async function notifyFollowersOfPublish(input: {
+  authorId: string;
+  authorName: string;
+  slug: string;
+  title: string;
+}) {
+  const followers = await db.communityFollow.findMany({
+    where: { followingId: input.authorId },
+    select: { followerId: true },
+  });
+  if (!followers.length) return;
+  await db.notification.createMany({
+    data: followers.map((row) => ({
+      userId: row.followerId,
+      type: "COMMUNITY_FOLLOW_PUBLISH",
+      message: `${input.authorName} published “${input.title}”`,
+      link: `/community/${input.slug}`,
+    })),
+  });
+}
+
+export async function notifyUser(input: {
+  userId: string;
+  type: "COMMUNITY_FOLLOW" | "COMMUNITY_FOLLOW_PUBLISH" | "COMMUNITY_COMMENT";
+  message: string;
+  link: string;
+}) {
+  await db.notification.create({
+    data: {
+      userId: input.userId,
+      type: input.type,
+      message: input.message,
+      link: input.link,
+    },
+  });
 }
 
 export function findMemberByUsername(username: string) {

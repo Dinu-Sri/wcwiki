@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CommunityCard } from "@/components/community/CommunityCard";
+import { CommunityMasonry } from "@/components/community/CommunityMasonry";
 import type { serializeCommunityArtwork } from "@/lib/community";
 
 type Artwork = ReturnType<typeof serializeCommunityArtwork>;
@@ -49,11 +49,7 @@ export function DashboardCommunity() {
             You have not published a watercolor yet. Studio studies stay private until you share.
           </p>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {works.map((artwork) => (
-              <CommunityCard key={artwork.id} artwork={artwork} compact />
-            ))}
-          </div>
+          <CommunityMasonry artworks={works} signedIn callbackUrl="/dashboard" />
         )}
       </div>
 
@@ -65,11 +61,7 @@ export function DashboardCommunity() {
               Browse community
             </Link>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {saved.map((artwork) => (
-              <CommunityCard key={artwork.id} artwork={artwork} compact />
-            ))}
-          </div>
+          <CommunityMasonry artworks={saved} signedIn callbackUrl="/dashboard" />
         </div>
       ) : null}
     </>

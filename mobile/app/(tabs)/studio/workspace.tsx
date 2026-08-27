@@ -28,6 +28,7 @@ import {
   type StudioMode,
   type StudioState,
 } from "@/src/studio/types";
+import { route } from "@/src/navigation";
 import { colors, fonts, makeTabBarStyle, radii, spacing } from "@/theme/tokens";
 
 type Tool = "none" | "grid" | "crop" | "color";
@@ -485,6 +486,16 @@ export default function StudioWorkspace() {
             <Ionicons name="download-outline" size={18} color="#fff" />
             <Text style={styles.primaryLabel}>{busy ? "Saving…" : "Save study"}</Text>
           </Pressable>
+          {slug ? (
+            <Pressable
+              onPress={() =>
+                router.push(route(`/community/publish?reference=${encodeURIComponent(slug)}`))
+              }
+              style={styles.paintCta}
+            >
+              <Text style={styles.paintCtaLabel}>I painted this</Text>
+            </Pressable>
+          ) : null}
           <Pressable onPress={openProjects} style={styles.secondary}>
             <Text style={styles.secondaryLabel}>+ Add to project</Text>
           </Pressable>
@@ -793,6 +804,17 @@ const styles = StyleSheet.create({
     color: colors.teal,
     fontFamily: fonts.sansSemibold,
     fontSize: 15,
+  },
+  paintCta: {
+    backgroundColor: colors.gold,
+    borderRadius: radii.pill,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  paintCtaLabel: {
+    color: colors.textOnTeal,
+    fontFamily: fonts.sansSemibold,
+    fontSize: 16,
   },
   disabled: {
     opacity: 0.6,

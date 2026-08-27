@@ -131,6 +131,7 @@ export type CommunityArtwork = {
   featured: boolean;
   appreciateCount: number;
   saveCount: number;
+  commentCount?: number;
   publishedAt: string;
   createdAt: string;
   author: CommunityAuthor;
@@ -155,6 +156,32 @@ export type MemberProfile = {
   youFollow?: boolean;
   isSelf?: boolean;
   artworks: CommunityArtwork[];
+};
+
+export type MemberSummary = {
+  id: string;
+  name: string;
+  username: string | null;
+  imageUrl: string | null;
+  bio?: string | null;
+  youFollow?: boolean;
+  isSelf?: boolean;
+};
+
+export type CommunityComment = {
+  id: string;
+  body: string;
+  createdAt: string;
+  author: CommunityAuthor;
+};
+
+export type AppNotification = {
+  id: string;
+  type: string;
+  message: string;
+  link: string | null;
+  read: boolean;
+  createdAt: string;
 };
 
 export type HomeFeed = {

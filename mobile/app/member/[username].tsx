@@ -1,24 +1,39 @@
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CommunityArtworkCard } from "@/components/cards/CommunityArtworkCard";
 import { DetailHeader } from "@/components/DetailHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { FollowButton } from "@/components/FollowButton";
+import { MasonryList } from "@/components/MasonryList";
 import { Screen } from "@/components/Screen";
 import { StatusBlock } from "@/components/StatusBlock";
 import { useAsync } from "@/hooks/useAsync";
-import { fetchMember } from "@/src/api/community";
+import {
+  fetchMember,
+  fetchMemberFollowers,
+  fetchMemberFollowing,
+} from "@/src/api/community";
 import { asSlug } from "@/src/api/encyclopedia";
 import { route } from "@/src/navigation";
-import { colors, fonts, spacing } from "@/theme/tokens";
+import { colors, fonts, radii, spacing } from "@/theme/tokens";
 
 export default function MemberProfileScreen() {
   const { username } = useLocalSearchParams<{ username: string }>();
   const handle = asSlug(username);
   const { data, error, loading, reload } = useAsync(() => fetchMember(handle), [handle]);
   const [followersCount, setFollowersCount] = useState(0);
+  const [tab, setTab] = useState<"works" | "followers" | "following">("works");
+  const people = useAsync(
+    () =>
+      tab === "followers"
+        ? fetchMemberFollowers(handle)
+        : tab === "following"
+          ? fetchMemberFollowing(handle)
+          : Promise.resolve([]),
+    [handle, tab]
+  );
 
   useEffect(() => {
     setFollowersCount(data?.followersCount ?? 0);
@@ -54,26 +69,96 @@ export default function MemberProfileScreen() {
             />
           </View>
           {data.bio ? <Text style={styles.bio}>{data.bio}</Text> : null}
-          <Text style={styles.stat}>
-            {followersCount} {followersCount === 1 ? "follower" : "followers"}
-            {typeof data.followingCount === "number" ? ` · ${data.followingCount} following` : ""}
-            {` · ${data.worksCount} ${data.worksCount === 1 ? "work" : "works"}`}
-          </Text>
+          <View style={styles.statRow}>
+            <Pressable onPress={() => setTab("followers")}>
+              <Text style={styles.stat}>
+                {followersCount} {followersCount === 1 ? "follower" : "followers"}
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => setTab("following")}>
+              <Text style={styles.stat}>
+                {data.followingCount ?? 0} following
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => setTab("works")}>
+              <Text style={styles.stat}>
+                {data.worksCount} {data.worksCount === 1 ? "work" : "works"}
+              </Text>
+            </Pressable>
+          </View>
 
-          <Text style={styles.section}>Works</Text>
-          {data.artworks.length === 0 ? (
+          <View style={styles.tabs}>
+            {(["works", "followers", "following"] as const).map((item) => (
+              <Pressable
+                key={item}
+                onPress={() => setTab(item)}
+                style={[styles.tab, tab === item && styles.tabOn]}
+              >
+                <Text style={[styles.tabLabel, tab === item && styles.tabLabelOn]}>
+                  {item === "works" ? "Works" : item === "followers" ? "Followers" : "Following"}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
+          {tab === "works" ? (
+            data.artworks.length === 0 ? (
+              <EmptyState
+                title="No public paintings yet"
+                body="This member has not published a watercolor."
+              />
+            ) : (
+              <MasonryList
+                items={data.artworks}
+                keyExtractor={(artwork) => artwork.id}
+                renderItem={(artwork) => (
+                  <CommunityArtworkCard
+                    artwork={artwork}
+                    onPress={() => router.push(route(`/community/${artwork.slug}`))}
+                  />
+                )}
+              />
+            )
+          ) : people.loading || people.error ? (
+            <StatusBlock loading={people.loading} error={people.error} onRetry={people.reload} />
+          ) : !people.data || people.data.length === 0 ? (
             <EmptyState
-              title="No public paintings yet"
-              body="This member has not published a watercolor."
+              title={tab === "followers" ? "No followers yet" : "Not following anyone yet"}
+              body={
+                tab === "followers"
+                  ? "When someone follows this painter, they will appear here."
+                  : "People this painter follows will appear here."
+              }
             />
           ) : (
-            <View style={styles.list}>
-              {data.artworks.map((artwork) => (
-                <CommunityArtworkCard
-                  key={artwork.id}
-                  artwork={artwork}
-                  onPress={() => router.push(route(`/community/${artwork.slug}`))}
-                />
+            <View style={styles.people}>
+              {people.data.map((person) => (
+                <View key={person.id} style={styles.person}>
+                  <Pressable
+                    onPress={() =>
+                      person.username ? router.push(route(`/member/${person.username}`)) : undefined
+                    }
+                    style={styles.personMain}
+                  >
+                    {person.imageUrl ? (
+                      <Image source={person.imageUrl} style={styles.personAvatar} contentFit="cover" />
+                    ) : (
+                      <View style={[styles.personAvatar, styles.avatarFallback]} />
+                    )}
+                    <View style={styles.personText}>
+                      <Text style={styles.personName}>{person.name}</Text>
+                      {person.username ? (
+                        <Text style={styles.handle}>@{person.username}</Text>
+                      ) : null}
+                    </View>
+                  </Pressable>
+                  <FollowButton
+                    username={person.username}
+                    youFollow={person.youFollow}
+                    isSelf={person.isSelf}
+                    compact
+                  />
+                </View>
               ))}
             </View>
           )}
@@ -127,19 +212,76 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginBottom: spacing.lg,
   },
+  statRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.lg,
+    marginBottom: spacing.lg,
+  },
   stat: {
     fontFamily: fonts.sansMedium,
     fontSize: 14,
     color: colors.textTertiary,
-    marginBottom: spacing.xxl,
   },
-  section: {
-    fontFamily: fonts.serifSemibold,
-    fontSize: 22,
+  tabs: {
+    flexDirection: "row",
+    backgroundColor: colors.subtle,
+    borderRadius: 14,
+    padding: 4,
+    marginBottom: spacing.xl,
+  },
+  tab: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: spacing.sm,
+    borderRadius: 12,
+  },
+  tabOn: {
+    backgroundColor: colors.card,
+  },
+  tabLabel: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
+    color: colors.textSecondary,
+    textTransform: "capitalize",
+  },
+  tabLabelOn: {
     color: colors.textPrimary,
-    marginBottom: spacing.md,
+    fontFamily: fonts.sansSemibold,
   },
-  list: {
-    gap: spacing.lg,
+  people: {
+    gap: spacing.md,
+  },
+  person: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    padding: spacing.md,
+  },
+  personMain: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minWidth: 0,
+  },
+  personAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.subtle,
+  },
+  personText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  personName: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 15,
+    color: colors.textPrimary,
   },
 });

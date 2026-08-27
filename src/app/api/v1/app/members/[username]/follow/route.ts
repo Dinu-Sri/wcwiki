@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { appError, appOkPrivate } from "@/lib/app-api";
 import { requireAppUser } from "@/lib/app-auth";
-import { findMemberByUsername, rateLimit } from "@/lib/community";
+import { findMemberByUsername, notifyUser, rateLimit } from "@/lib/community";
 
 export async function POST(
   req: NextRequest,
@@ -23,13 +23,27 @@ export async function POST(
     return appError("CANNOT_FOLLOW_SELF", "You cannot follow yourself.", 400);
   }
 
-  await db.communityFollow.upsert({
+  const already = await db.communityFollow.findUnique({
     where: {
       followerId_followingId: { followerId: auth.id, followingId: member.id },
     },
-    update: {},
-    create: { followerId: auth.id, followingId: member.id },
+    select: { id: true },
   });
+  if (!already) {
+    await db.communityFollow.create({
+      data: { followerId: auth.id, followingId: member.id },
+    });
+    const follower = await db.user.findUnique({
+      where: { id: auth.id },
+      select: { name: true, username: true },
+    });
+    await notifyUser({
+      userId: member.id,
+      type: "COMMUNITY_FOLLOW",
+      message: `${follower?.name || "A wcWIKI member"} followed you`,
+      link: follower?.username ? `/members/${follower.username}` : "/community",
+    }).catch((error) => console.error("[follow notify]", error));
+  }
 
   const followersCount = await db.communityFollow.count({ where: { followingId: member.id } });
   return appOkPrivate({ youFollow: true, followersCount });

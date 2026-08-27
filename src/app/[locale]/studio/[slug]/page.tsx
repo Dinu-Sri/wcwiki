@@ -31,6 +31,7 @@ export default async function StudioPage({ params }: Props) {
         imageUrl={imageUrl}
         backHref={`/painting-references/${reference.slug}`}
         backLabel="Reference"
+        referenceSlug={reference.slug}
       />
     );
   }

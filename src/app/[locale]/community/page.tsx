@@ -2,10 +2,15 @@ import { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import { PUBLIC_ARTWORK_WHERE, artworkInclude, serializeCommunityArtwork } from "@/lib/community";
+import {
+  PUBLIC_ARTWORK_WHERE,
+  artworkInclude,
+  followingIdsFor,
+  serializeCommunityArtwork,
+} from "@/lib/community";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
-import { CommunityCard } from "@/components/community/CommunityCard";
+import { CommunityMasonry } from "@/components/community/CommunityMasonry";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +55,25 @@ export default async function CommunityPage({
         include: artworkInclude,
       });
 
-  const items = artworks.map((row) => serializeCommunityArtwork(row));
+  const appreciatedRows =
+    viewerId && artworks.length
+      ? await db.communityAppreciate.findMany({
+          where: { userId: viewerId, artworkId: { in: artworks.map((row) => row.id) } },
+          select: { artworkId: true },
+        })
+      : [];
+  const appreciatedIds = new Set(appreciatedRows.map((row) => row.artworkId));
+  const followSet = await followingIdsFor(
+    viewerId,
+    artworks.map((row) => row.authorId)
+  );
+  const items = artworks.map((row) =>
+    serializeCommunityArtwork(row, {
+      appreciated: appreciatedIds.has(row.id),
+      youFollowAuthor: followSet.has(row.authorId),
+      isSelf: viewerId === row.authorId,
+    })
+  );
   const tabs = [
     { id: "recent", label: "Recent" },
     { id: "featured", label: "Featured" },
@@ -127,11 +150,11 @@ export default async function CommunityPage({
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            {items.map((artwork) => (
-              <CommunityCard key={artwork.id} artwork={artwork} />
-            ))}
-          </div>
+          <CommunityMasonry
+            artworks={items}
+            signedIn={Boolean(viewerId)}
+            callbackUrl={tab === "recent" ? "/community" : `/community?tab=${tab}`}
+          />
         )}
       </main>
       <Footer />

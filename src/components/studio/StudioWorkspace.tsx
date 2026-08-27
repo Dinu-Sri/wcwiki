@@ -9,6 +9,7 @@ type Props = {
   imageUrl: string;
   backHref: string;
   backLabel: string;
+  referenceSlug?: string | null;
 };
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -30,7 +31,7 @@ const ASPECTS = [
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 8;
 
-export function StudioWorkspace({ title, imageUrl, backHref, backLabel }: Props) {
+export function StudioWorkspace({ title, imageUrl, backHref, backLabel, referenceSlug }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sourceRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -641,6 +642,14 @@ export function StudioWorkspace({ title, imageUrl, backHref, backLabel }: Props)
             >
               {busy ? "Preparing…" : "Download study"}
             </button>
+            {referenceSlug ? (
+              <Link
+                href={`/community/publish?reference=${encodeURIComponent(referenceSlug)}`}
+                className="block w-full rounded-full bg-[#C4A35A] px-4 py-3 text-center text-sm font-semibold text-white"
+              >
+                I painted this
+              </Link>
+            ) : null}
           </div>
         )}
       </section>

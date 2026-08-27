@@ -97,11 +97,20 @@ export default function PublishPaintingScreen() {
           : "Publish a finished watercolor. Studies stay private in Studio until you choose to share."}
       </Text>
 
-      <Pressable onPress={pick} style={styles.photo}>
+      <Pressable onPress={pick} style={[styles.photo, !uri && styles.photoEmpty]}>
         {uri ? (
-          <Image source={uri} style={styles.photoImage} contentFit="cover" />
+          <>
+            <Image source={uri} style={styles.photoImage} contentFit="contain" />
+            <Text style={styles.replaceLabel}>Tap to replace photo</Text>
+          </>
         ) : (
-          <Text style={styles.photoLabel}>Add final painting</Text>
+          <>
+            <View style={styles.photoIcon}>
+              <Text style={styles.photoIconLabel}>↑</Text>
+            </View>
+            <Text style={styles.photoLabel}>Upload your finished painting</Text>
+            <Text style={styles.photoHint}>Tap to choose a photo. The whole image stays in view.</Text>
+          </>
         )}
       </Pressable>
 
@@ -176,24 +185,58 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xxl,
   },
   photo: {
-    height: 220,
+    minHeight: 240,
     borderRadius: radii.lg,
     backgroundColor: colors.subtle,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderWidth: 2,
+    borderColor: colors.teal,
+    borderStyle: "dashed",
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
     marginBottom: spacing.xxl,
+    padding: spacing.lg,
+  },
+  photoEmpty: {
+    backgroundColor: colors.tealSoft,
   },
   photoImage: {
     width: "100%",
-    height: "100%",
+    height: 280,
+  },
+  photoIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.teal,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: spacing.md,
+  },
+  photoIconLabel: {
+    color: colors.textOnTeal,
+    fontSize: 24,
+    fontFamily: fonts.sansSemibold,
   },
   photoLabel: {
     fontFamily: fonts.sansSemibold,
-    fontSize: 16,
+    fontSize: 18,
+    color: colors.textPrimary,
+    textAlign: "center",
+  },
+  photoHint: {
+    fontFamily: fonts.sansRegular,
+    fontSize: 13,
+    color: colors.textSecondary,
+    textAlign: "center",
+    marginTop: spacing.sm,
+    maxWidth: 260,
+  },
+  replaceLabel: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 13,
     color: colors.teal,
+    marginTop: spacing.md,
   },
   label: {
     fontFamily: fonts.sansMedium,

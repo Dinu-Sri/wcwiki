@@ -6,10 +6,12 @@ import { CommunityArtworkCard } from "@/components/cards/CommunityArtworkCard";
 import { EmptyState } from "@/components/EmptyState";
 import { IconButton } from "@/components/IconButton";
 import { LoadMore } from "@/components/LoadMore";
+import { MasonryList } from "@/components/MasonryList";
 import { Screen } from "@/components/Screen";
 import { StatusBlock } from "@/components/StatusBlock";
 import { usePagedList } from "@/hooks/usePagedList";
-import { fetchCommunityPage } from "@/src/api/community";
+import { appreciateArtwork, fetchCommunityPage, unappreciateArtwork } from "@/src/api/community";
+import type { CommunityArtwork } from "@/src/api/types";
 import { useAuth } from "@/src/auth/AuthProvider";
 import { route } from "@/src/navigation";
 import { colors, fonts, spacing } from "@/theme/tokens";
@@ -24,6 +26,32 @@ export default function CommunityScreen() {
     (offset) => fetchCommunityPage({ tab, limit: 12, offset }),
     [tab, user?.id]
   );
+  const [votes, setVotes] = useState<Record<string, { appreciated: boolean; appreciateCount: number }>>(
+    {}
+  );
+
+  function withVote(artwork: CommunityArtwork): CommunityArtwork {
+    return votes[artwork.id] ? { ...artwork, ...votes[artwork.id] } : artwork;
+  }
+
+  async function vote(artwork: CommunityArtwork) {
+    if (!user) {
+      router.push(route("/auth/login"));
+      return;
+    }
+    const current = withVote(artwork);
+    try {
+      const result = current.appreciated
+        ? await unappreciateArtwork(artwork.slug)
+        : await appreciateArtwork(artwork.slug);
+      setVotes((map) => ({
+        ...map,
+        [artwork.id]: { appreciated: result.appreciated, appreciateCount: result.appreciateCount },
+      }));
+    } catch {
+      // Keep previous vote if the request fails.
+    }
+  }
 
   return (
     <Screen>
@@ -88,15 +116,17 @@ export default function CommunityScreen() {
         />
       ) : (
         <>
-          <View style={styles.list}>
-            {items.map((artwork) => (
+          <MasonryList
+            items={items}
+            keyExtractor={(artwork) => artwork.id}
+            renderItem={(artwork) => (
               <CommunityArtworkCard
-                key={artwork.id}
-                artwork={artwork}
+                artwork={withVote(artwork)}
                 onPress={() => router.push(route(`/community/${artwork.slug}`))}
+                onVote={() => vote(artwork)}
               />
-            ))}
-          </View>
+            )}
+          />
           <LoadMore visible={hasMore} loading={loadingMore} onPress={loadMore} />
         </>
       )}
@@ -135,8 +165,5 @@ const styles = StyleSheet.create({
   tabLabelSelected: {
     color: colors.textPrimary,
     fontFamily: fonts.sansSemibold,
-  },
-  list: {
-    gap: spacing.lg,
   },
 });

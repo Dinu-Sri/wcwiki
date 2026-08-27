@@ -3,18 +3,32 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import { PUBLIC_ARTWORK_WHERE, artworkInclude, serializeCommunityArtwork } from "@/lib/community";
+import {
+  PUBLIC_ARTWORK_WHERE,
+  artworkInclude,
+  followingIdsFor,
+  serializeCommunityArtwork,
+  serializeMemberSummary,
+} from "@/lib/community";
 import { publicAssetUrl } from "@/lib/app-api";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
-import { CommunityCard } from "@/components/community/CommunityCard";
+import { CommunityMasonry } from "@/components/community/CommunityMasonry";
 import { FollowButton } from "@/components/community/FollowButton";
+import { MemberList } from "@/components/community/MemberList";
 
 export const dynamic = "force-dynamic";
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://wcwiki.org";
 
-type Props = { params: Promise<{ username: string }> };
+type Props = {
+  params: Promise<{ username: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+function getParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] || "" : value || "";
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { username } = await params;
@@ -25,8 +39,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function MemberPage({ params }: Props) {
+export default async function MemberPage({ params, searchParams }: Props) {
   const { username } = await params;
+  const tab = getParam((await searchParams).tab) || "works";
   const handle = decodeURIComponent(username).replace(/^@/, "").trim();
   const user = await db.user.findFirst({
     where: { username: { equals: handle, mode: "insensitive" } },
@@ -68,6 +83,44 @@ export default async function MemberPage({ params }: Props) {
   const image = publicAssetUrl(user.image);
   const isSelf = viewerId === user.id;
 
+  const personSelect = { id: true, name: true, username: true, image: true, bio: true } as const;
+  let peopleUsers: {
+    id: string;
+    name: string | null;
+    username: string | null;
+    image: string | null;
+    bio: string | null;
+  }[] = [];
+  if (tab === "followers") {
+    const rows = await db.communityFollow.findMany({
+      where: { followingId: user.id },
+      orderBy: { createdAt: "desc" },
+      take: 80,
+      include: { follower: { select: personSelect } },
+    });
+    peopleUsers = rows.map((row) => row.follower);
+  } else if (tab === "following") {
+    const rows = await db.communityFollow.findMany({
+      where: { followerId: user.id },
+      orderBy: { createdAt: "desc" },
+      take: 80,
+      include: { following: { select: personSelect } },
+    });
+    peopleUsers = rows.map((row) => row.following);
+  }
+  const followSet = await followingIdsFor(
+    viewerId,
+    peopleUsers.map((person) => person.id)
+  );
+  const memberRows = peopleUsers
+    .filter((person) => person.username)
+    .map((person) =>
+      serializeMemberSummary(person, {
+        youFollow: followSet.has(person.id),
+        isSelf: viewerId === person.id,
+      })
+    );
+
   return (
     <>
       <Header />
@@ -106,30 +159,66 @@ export default async function MemberPage({ params }: Props) {
                 Website
               </a>
             ) : null}
-            <p className="mt-3 text-sm text-muted">
-              {followersCount} {followersCount === 1 ? "follower" : "followers"} · {followingCount}{" "}
-              following · {items.length} {items.length === 1 ? "work" : "works"}
+            <p className="mt-3 text-sm text-muted flex flex-wrap gap-x-3 gap-y-1">
+              <Link href={`/members/${user.username}?tab=followers`} className="hover:text-primary">
+                {followersCount} {followersCount === 1 ? "follower" : "followers"}
+              </Link>
+              <Link href={`/members/${user.username}?tab=following`} className="hover:text-primary">
+                {followingCount} following
+              </Link>
+              <Link href={`/members/${user.username}`} className="hover:text-primary">
+                {items.length} {items.length === 1 ? "work" : "works"}
+              </Link>
             </p>
           </div>
         </div>
 
         {user.bio ? <p className="mb-8 max-w-2xl leading-relaxed text-muted whitespace-pre-line">{user.bio}</p> : null}
 
-        <h2 className="text-lg font-semibold mb-1">Works</h2>
-        <p className="text-xs text-muted mb-4">
-          {items.length} public {items.length === 1 ? "painting" : "paintings"} · same list as the app
-        </p>
+        <div className="mb-6 flex gap-2 rounded-xl bg-accent p-1 w-fit">
+          {(
+            [
+              { id: "works", label: "Works" },
+              { id: "followers", label: "Followers" },
+              { id: "following", label: "Following" },
+            ] as const
+          ).map((item) => (
+            <Link
+              key={item.id}
+              href={item.id === "works" ? `/members/${user.username}` : `/members/${user.username}?tab=${item.id}`}
+              className={`rounded-lg px-3 py-1.5 text-sm ${
+                tab === item.id ? "bg-card font-medium text-foreground shadow-sm" : "text-muted"
+              }`}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
 
-        {items.length === 0 ? (
+        {tab === "followers" ? (
+          <MemberList
+            members={memberRows}
+            signedIn={Boolean(viewerId)}
+            callbackUrl={`/members/${user.username}?tab=followers`}
+            empty="No followers yet."
+          />
+        ) : tab === "following" ? (
+          <MemberList
+            members={memberRows}
+            signedIn={Boolean(viewerId)}
+            callbackUrl={`/members/${user.username}?tab=following`}
+            empty="Not following anyone yet."
+          />
+        ) : items.length === 0 ? (
           <p className="rounded-xl border border-border bg-card px-4 py-6 text-sm text-muted">
             This member has not published a watercolor yet.
           </p>
         ) : (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            {items.map((artwork) => (
-              <CommunityCard key={artwork.id} artwork={artwork} />
-            ))}
-          </div>
+          <CommunityMasonry
+            artworks={items}
+            signedIn={Boolean(viewerId)}
+            callbackUrl={`/members/${user.username}`}
+          />
         )}
 
         <p className="mt-8 text-xs text-muted">

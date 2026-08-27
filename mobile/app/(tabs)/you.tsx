@@ -35,11 +35,18 @@ export default function YouScreen() {
     <Screen>
       <View style={styles.header}>
         <Text style={styles.title}>You</Text>
-        <IconButton
-          name="settings-outline"
-          accessibilityLabel="Settings"
-          onPress={() => router.push("/settings")}
-        />
+        <View style={styles.headerActions}>
+          <IconButton
+            name="notifications-outline"
+            accessibilityLabel="Notifications"
+            onPress={() => router.push("/notifications")}
+          />
+          <IconButton
+            name="settings-outline"
+            accessibilityLabel="Settings"
+            onPress={() => router.push("/settings")}
+          />
+        </View>
       </View>
       {!ready || !user ? (
         <StatusBlock loading={!ready} />
@@ -185,6 +192,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: spacing.xxl,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
     marginTop: spacing.sm,
   },
   title: {

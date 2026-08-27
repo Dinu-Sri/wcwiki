@@ -12,6 +12,7 @@ import { getAppUserId, requireAppUser, uniqueUsername } from "@/lib/app-auth";
 import {
   PUBLIC_ARTWORK_WHERE,
   artworkInclude,
+  notifyFollowersOfPublish,
   rateLimit,
   serializeCommunityArtwork,
   uniqueArtworkSlug,
@@ -22,35 +23,23 @@ export async function GET(req: NextRequest) {
     const { limit, offset } = parseListParams(req);
     const tab = req.nextUrl.searchParams.get("tab") || "recent";
 
+    const userId = await getAppUserId(req);
+
     if (tab === "following") {
-      const userId = await getAppUserId(req);
       if (!userId) {
-        return appOk([], listPage(0, limit, 0));
+        return appOkPrivatePaged([], listPage(0, limit, 0));
       }
-      const where = {
-        ...PUBLIC_ARTWORK_WHERE,
-        author: { followers: { some: { followerId: userId } } },
-      };
-      const [rows, total] = await Promise.all([
-        db.communityArtwork.findMany({
-          where,
-          orderBy: { publishedAt: "desc" },
-          skip: offset,
-          take: limit,
-          include: artworkInclude,
-        }),
-        db.communityArtwork.count({ where }),
-      ]);
-      return appOkPrivatePaged(
-        rows.map((row) => serializeCommunityArtwork(row)),
-        listPage(offset, limit, total)
-      );
     }
 
     const where =
-      tab === "featured"
-        ? { ...PUBLIC_ARTWORK_WHERE, featured: true }
-        : PUBLIC_ARTWORK_WHERE;
+      tab === "following" && userId
+        ? {
+            ...PUBLIC_ARTWORK_WHERE,
+            author: { followers: { some: { followerId: userId } } },
+          }
+        : tab === "featured"
+          ? { ...PUBLIC_ARTWORK_WHERE, featured: true }
+          : PUBLIC_ARTWORK_WHERE;
 
     const [rows, total] = await Promise.all([
       db.communityArtwork.findMany({
@@ -63,7 +52,21 @@ export async function GET(req: NextRequest) {
       db.communityArtwork.count({ where }),
     ]);
 
-    return appOk(rows.map((row) => serializeCommunityArtwork(row)), listPage(offset, limit, total));
+    let appreciatedIds = new Set<string>();
+    if (userId && rows.length) {
+      const votes = await db.communityAppreciate.findMany({
+        where: { userId, artworkId: { in: rows.map((row) => row.id) } },
+        select: { artworkId: true },
+      });
+      appreciatedIds = new Set(votes.map((vote) => vote.artworkId));
+    }
+
+    const payload = rows.map((row) =>
+      serializeCommunityArtwork(row, { appreciated: appreciatedIds.has(row.id) })
+    );
+    return userId
+      ? appOkPrivatePaged(payload, listPage(offset, limit, total))
+      : appOk(payload, listPage(offset, limit, total));
   } catch (error) {
     console.error("[app/community]", error);
     return appError("COMMUNITY_UNAVAILABLE", "Could not load community paintings.", 500);
@@ -161,6 +164,13 @@ export async function POST(req: NextRequest) {
       },
       include: artworkInclude,
     });
+
+    await notifyFollowersOfPublish({
+      authorId: auth.id,
+      authorName: created.author.name || user.name || "A painter you follow",
+      slug: created.slug,
+      title: created.title,
+    }).catch((error) => console.error("[community notify followers]", error));
 
     return appOkPrivate(serializeCommunityArtwork(created), 201);
   } catch (error) {

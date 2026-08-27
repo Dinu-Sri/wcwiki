@@ -9,6 +9,7 @@ type Props = {
   initialCount: number;
   signedIn: boolean;
   callbackUrl?: string;
+  compact?: boolean;
 };
 
 export function AppreciateButton({
@@ -17,6 +18,7 @@ export function AppreciateButton({
   initialCount,
   signedIn,
   callbackUrl,
+  compact = false,
 }: Props) {
   const router = useRouter();
   const [appreciated, setAppreciated] = useState(initialAppreciated);
@@ -53,14 +55,16 @@ export function AppreciateButton({
       type="button"
       onClick={toggle}
       disabled={busy}
-      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium disabled:opacity-50 ${
+      className={`inline-flex items-center gap-1 rounded-full font-medium disabled:opacity-50 ${
+        compact ? "px-2 py-0.5 text-[11px]" : "gap-1.5 px-3 py-1.5 text-sm"
+      } ${
         appreciated
           ? "bg-warm text-white"
           : "border border-border bg-card text-foreground hover:border-warm/40"
       }`}
     >
       <span aria-hidden>{appreciated ? "♥" : "♡"}</span>
-      Vote{count ? ` · ${count}` : ""}
+      {compact ? (count ? String(count) : "Vote") : `Vote${count ? ` · ${count}` : ""}`}
     </button>
   );
 }

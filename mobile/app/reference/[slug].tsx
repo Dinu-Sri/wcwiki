@@ -1,12 +1,12 @@
-import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { ApprovedBadge } from "@/components/ApprovedBadge";
+import { CommunityArtworkCard } from "@/components/cards/CommunityArtworkCard";
 import { DetailHeader } from "@/components/DetailHeader";
 import { EmptyState } from "@/components/EmptyState";
-import { FollowButton } from "@/components/FollowButton";
+import { MasonryList } from "@/components/MasonryList";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { Screen } from "@/components/Screen";
 import { StatusBlock } from "@/components/StatusBlock";
@@ -90,8 +90,6 @@ export default function ReferenceDetailScreen() {
     }
   }
 
-  const [featured, ...rest] = paintings;
-
   return (
     <Screen edges={["top", "bottom"]}>
       <DetailHeader />
@@ -172,25 +170,18 @@ export default function ReferenceDetailScreen() {
               onAction={goPublish}
             />
           ) : (
-            <View style={styles.list}>
-              {featured ? (
-                <SubmissionCard
-                  artwork={featured}
-                  badge="Top voted"
-                  onOpen={() => router.push(route(`/community/${featured.slug}`))}
-                  onVote={() => vote(featured)}
-                />
-              ) : null}
-              {rest.map((artwork, index) => (
-                <SubmissionCard
-                  key={artwork.id}
+            <MasonryList
+              items={paintings}
+              keyExtractor={(artwork) => artwork.id}
+              renderItem={(artwork, index) => (
+                <CommunityArtworkCard
                   artwork={artwork}
-                  badge={`#${index + 2}`}
-                  onOpen={() => router.push(route(`/community/${artwork.slug}`))}
+                  rank={index + 1}
+                  onPress={() => router.push(route(`/community/${artwork.slug}`))}
                   onVote={() => vote(artwork)}
                 />
-              ))}
-            </View>
+              )}
+            />
           )}
 
           <View style={styles.permission}>
@@ -208,83 +199,6 @@ export default function ReferenceDetailScreen() {
         </>
       )}
     </Screen>
-  );
-}
-
-function SubmissionCard({
-  artwork,
-  badge,
-  onOpen,
-  onVote,
-}: {
-  artwork: CommunityArtwork;
-  badge: string;
-  onOpen: () => void;
-  onVote: () => void;
-}) {
-  const image = artwork.imageUrl || artwork.thumbnailUrl;
-  return (
-    <View style={styles.card}>
-      <Pressable onPress={onOpen}>
-        {image ? (
-          <Image source={image} style={styles.cardImage} contentFit="cover" />
-        ) : (
-          <View style={[styles.cardImage, styles.placeholder]} />
-        )}
-        <View style={[styles.badgePill, badge === "Top voted" ? styles.badgeGold : styles.badgeMuted]}>
-          <Text style={[styles.badgePillLabel, badge !== "Top voted" && styles.badgeMutedLabel]}>
-            {badge}
-          </Text>
-        </View>
-      </Pressable>
-      <View style={styles.cardBody}>
-        <Pressable onPress={onOpen}>
-          <Text style={styles.cardTitle}>{artwork.title}</Text>
-        </Pressable>
-        <View style={styles.authorRow}>
-          <Pressable
-            onPress={() =>
-              artwork.author.username
-                ? router.push(route(`/member/${artwork.author.username}`))
-                : undefined
-            }
-            style={styles.author}
-          >
-            {artwork.author.imageUrl ? (
-              <Image source={artwork.author.imageUrl} style={styles.avatar} contentFit="cover" />
-            ) : (
-              <View style={[styles.avatar, styles.avatarFallback]} />
-            )}
-            <View style={styles.authorText}>
-              <Text style={styles.authorName} numberOfLines={1}>
-                {artwork.author.name}
-              </Text>
-              {artwork.author.username ? (
-                <Text style={styles.handle} numberOfLines={1}>
-                  @{artwork.author.username}
-                </Text>
-              ) : null}
-            </View>
-          </Pressable>
-          <FollowButton
-            username={artwork.author.username}
-            youFollow={artwork.author.youFollow}
-            isSelf={artwork.author.isSelf}
-            compact
-          />
-        </View>
-        <Pressable onPress={onVote} style={styles.vote}>
-          <Ionicons
-            name={artwork.appreciated ? "heart" : "heart-outline"}
-            size={18}
-            color={artwork.appreciated ? colors.gold : colors.teal}
-          />
-          <Text style={styles.voteLabel}>
-            Vote{artwork.appreciateCount ? ` · ${artwork.appreciateCount}` : ""}
-          </Text>
-        </Pressable>
-      </View>
-    </View>
   );
 }
 
@@ -362,101 +276,6 @@ const styles = StyleSheet.create({
     color: colors.textTertiary,
     marginTop: spacing.xs,
     marginBottom: spacing.lg,
-  },
-  list: {
-    gap: spacing.lg,
-  },
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: "hidden",
-  },
-  cardImage: {
-    width: "100%",
-    height: 200,
-    backgroundColor: colors.subtle,
-  },
-  placeholder: {
-    backgroundColor: colors.tealSoft,
-  },
-  badgePill: {
-    position: "absolute",
-    left: spacing.md,
-    top: spacing.md,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-  },
-  badgeGold: {
-    backgroundColor: colors.gold,
-  },
-  badgeMuted: {
-    backgroundColor: "rgba(32, 32, 30, 0.72)",
-  },
-  badgePillLabel: {
-    fontFamily: fonts.sansSemibold,
-    fontSize: 11,
-    color: colors.textOnTeal,
-    textTransform: "uppercase",
-  },
-  badgeMutedLabel: {
-    color: "#FFFFFF",
-  },
-  cardBody: {
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  cardTitle: {
-    fontFamily: fonts.serifSemibold,
-    fontSize: 20,
-    color: colors.textPrimary,
-  },
-  authorRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  author: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    minWidth: 0,
-  },
-  avatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.subtle,
-  },
-  avatarFallback: {
-    backgroundColor: colors.tealSoft,
-  },
-  authorText: {
-    flex: 1,
-  },
-  authorName: {
-    fontFamily: fonts.sansSemibold,
-    fontSize: 14,
-    color: colors.textPrimary,
-  },
-  handle: {
-    fontFamily: fonts.sansRegular,
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  vote: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    alignSelf: "flex-start",
-  },
-  voteLabel: {
-    fontFamily: fonts.sansSemibold,
-    fontSize: 14,
-    color: colors.teal,
   },
   permission: {
     marginTop: spacing.xxxl,
