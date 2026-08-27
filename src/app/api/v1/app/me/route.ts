@@ -68,3 +68,46 @@ export async function PATCH(req: NextRequest) {
     return appError("PROFILE_UPDATE_FAILED", "Could not update the profile.", 500);
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  const auth = await requireAppUser(req);
+  if (auth instanceof Response) return auth;
+
+  try {
+    const stamp = auth.id.slice(0, 10);
+    await db.$transaction([
+      db.refreshToken.deleteMany({ where: { userId: auth.id } }),
+      db.communityArtwork.deleteMany({ where: { authorId: auth.id } }),
+      db.communityFollow.deleteMany({
+        where: { OR: [{ followerId: auth.id }, { followingId: auth.id }] },
+      }),
+      db.communityAppreciate.deleteMany({ where: { userId: auth.id } }),
+      db.communitySave.deleteMany({ where: { userId: auth.id } }),
+      db.communityReport.deleteMany({ where: { userId: auth.id } }),
+      db.communityComment.deleteMany({ where: { userId: auth.id } }),
+      db.referenceSave.deleteMany({ where: { userId: auth.id } }),
+      db.notification.deleteMany({ where: { userId: auth.id } }),
+      db.account.deleteMany({ where: { userId: auth.id } }),
+      db.session.deleteMany({ where: { userId: auth.id } }),
+      db.user.update({
+        where: { id: auth.id },
+        data: {
+          name: "Deleted member",
+          username: `deleted-${stamp}`,
+          email: `deleted-${stamp}@invalid.wcwiki`,
+          hashedPassword: null,
+          image: null,
+          bio: null,
+          website: null,
+          country: null,
+          specializations: [],
+          mediaInterests: [],
+        },
+      }),
+    ]);
+    return appOkPrivate({ deleted: true });
+  } catch (error) {
+    console.error("[app/me DELETE]", error);
+    return appError("ACCOUNT_DELETE_FAILED", "Could not delete this account.", 500);
+  }
+}

@@ -1,7 +1,7 @@
 {
   "name": "wcwiki-mobile",
   "main": "expo-router/entry",
-  "version": "0.1.1",
+  "version": "0.1.4",
   "dependencies": {
     "@expo-google-fonts/manrope": "^0.4.2",
     "@expo-google-fonts/source-serif-4": "^0.4.1",

@@ -716,6 +716,8 @@ These share the same `User` table as the website. They do **not** use NextAuth c
 | POST / DELETE | `/members/{username}/follow` | Follow or unfollow a member |
 | POST | `/community/{id}/comments` | `{ body }` up to 1000 chars |
 | DELETE | `/community/{id}/comments?commentId=` | Own comment, or the painting author |
+| DELETE | `/community/{id}` | Owner only. Removes the painting from Community and reference galleries |
+| DELETE | `/me` | Deletes community content and anonymizes the account (Play account-deletion requirement) |
 
 Access tokens last 15 minutes. Refresh tokens last 30 days and are stored hashed.
 

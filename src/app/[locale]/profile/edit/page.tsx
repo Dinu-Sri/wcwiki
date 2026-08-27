@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useSession } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 
@@ -554,6 +554,28 @@ export default function ProfileEditPage() {
             className="px-4 py-2.5 text-muted hover:text-foreground text-sm transition-colors"
           >
             Cancel
+          </button>
+        </div>
+        <div className="pt-8 mt-8 border-t border-border">
+          <h2 className="text-sm font-semibold text-foreground mb-1">Delete account</h2>
+          <p className="text-xs text-muted mb-3 max-w-lg">
+            Removes your community paintings, follows, saves, comments, and login. Encyclopedia catalog
+            edits stay as public knowledge, attributed to a deleted member.
+          </p>
+          <button
+            type="button"
+            onClick={async () => {
+              if (!window.confirm("Permanently delete this account and your community paintings?")) {
+                return;
+              }
+              const res = await fetch("/api/v1/app/me", { method: "DELETE" });
+              if (res.ok) {
+                await signOut({ callbackUrl: "/" });
+              }
+            }}
+            className="text-sm text-red-700 hover:underline"
+          >
+            Delete my account
           </button>
         </div>
       </div>

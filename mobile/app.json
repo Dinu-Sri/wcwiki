@@ -2,7 +2,7 @@
   "expo": {
     "name": "wcWIKI",
     "slug": "wcwiki",
-    "version": "0.1.2",
+    "version": "0.1.4",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "wcwiki",
@@ -13,11 +13,17 @@
     },
     "android": {
       "package": "org.wcwiki.app",
-      "versionCode": 3,
+      "versionCode": 5,
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_EXTERNAL_STORAGE"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#F8F7F2",
@@ -48,7 +54,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "wcWIKI uses photos only when you open them in Studio."
+          "photosPermission": "wcWIKI uses photos only when you choose one to study in Studio or to publish a finished painting.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ]
     ],

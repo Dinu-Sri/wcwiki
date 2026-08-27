@@ -1,15 +1,17 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { DetailHeader } from "@/components/DetailHeader";
 import { Screen } from "@/components/Screen";
 import { StatusBlock } from "@/components/StatusBlock";
+import { useAuth } from "@/src/auth/AuthProvider";
 import { route } from "@/src/navigation";
-import { listProjects } from "@/src/studio/storage";
+import { deleteProject, listProjects } from "@/src/studio/storage";
 import type { PaintingProject } from "@/src/studio/types";
 import { colors, fonts, radii, spacing } from "@/theme/tokens";
 
 export default function StudioProjects() {
+  const { user } = useAuth();
   const [projects, setProjects] = useState<PaintingProject[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -20,7 +22,7 @@ export default function StudioProjects() {
         .then(setProjects)
         .catch(() => setProjects([]))
         .finally(() => setLoading(false));
-    }, [])
+    }, [user?.id])
   );
 
   return (
@@ -28,7 +30,7 @@ export default function StudioProjects() {
       <DetailHeader />
       <Text style={styles.title}>Projects</Text>
       <Text style={styles.body}>
-        Group studies for one painting. Everything here stays on this device.
+        Group studies for one painting. These stay in your account on this device — not other people’s.
       </Text>
       {loading ? (
         <StatusBlock loading />
@@ -42,6 +44,19 @@ export default function StudioProjects() {
           <Pressable
             key={project.id}
             onPress={() => router.push(route(`/studio/project/${project.id}`))}
+            onLongPress={() =>
+              Alert.alert("Delete this project?", "Studies inside it stay in your Studio until you delete those too.", [
+                { text: "Cancel", style: "cancel" },
+                {
+                  text: "Delete",
+                  style: "destructive",
+                  onPress: () =>
+                    deleteProject(project.id).then(() =>
+                      listProjects().then(setProjects).catch(() => setProjects([]))
+                    ),
+                },
+              ])
+            }
             style={styles.row}
           >
             <View>

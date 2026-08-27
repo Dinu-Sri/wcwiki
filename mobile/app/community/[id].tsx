@@ -10,6 +10,7 @@ import { StatusBlock } from "@/components/StatusBlock";
 import { useAsync } from "@/hooks/useAsync";
 import {
   appreciateArtwork,
+  deleteArtwork,
   fetchComments,
   fetchCommunityArtwork,
   postComment,
@@ -164,6 +165,35 @@ export default function CommunityArtworkScreen() {
               />
               <Text style={styles.actionLabel}>{saved ? "Saved" : "Save"}</Text>
             </Pressable>
+            {data.author.isSelf ? (
+              <Pressable
+                onPress={() =>
+                  Alert.alert(
+                    "Delete this painting?",
+                    "It will leave Community and any reference page it is attached to.",
+                    [
+                      { text: "Cancel", style: "cancel" },
+                      {
+                        text: "Delete",
+                        style: "destructive",
+                        onPress: async () => {
+                          try {
+                            await deleteArtwork(slug);
+                            router.replace(route("/community"));
+                          } catch {
+                            Alert.alert("Could not delete", "Try again in a moment.");
+                          }
+                        },
+                      },
+                    ]
+                  )
+                }
+                style={styles.action}
+              >
+                <Ionicons name="trash-outline" size={22} color={colors.error} />
+                <Text style={[styles.actionLabel, { color: colors.error }]}>Delete</Text>
+              </Pressable>
+            ) : null}
           </View>
 
           <Text style={styles.commentTitle}>Comments</Text>

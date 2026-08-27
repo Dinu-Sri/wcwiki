@@ -9,6 +9,7 @@ type Props = {
   initialAppreciated: boolean;
   initialSaved: boolean;
   initialCount: number;
+  isOwner?: boolean;
 };
 
 export function CommunityActions({
@@ -16,6 +17,7 @@ export function CommunityActions({
   initialAppreciated,
   initialSaved,
   initialCount,
+  isOwner = false,
 }: Props) {
   const { status } = useSession();
   const router = useRouter();
@@ -93,6 +95,30 @@ export function CommunityActions({
       >
         {saved ? "Saved" : "Save"}
       </button>
+      {isOwner ? (
+        <button
+          type="button"
+          onClick={async () => {
+            if (!requireAuth() || busy) return;
+            if (!window.confirm("Delete this painting? It will leave Community and this reference page.")) {
+              return;
+            }
+            setBusy(true);
+            try {
+              const res = await fetch(`/api/v1/app/community/${encodeURIComponent(slug)}`, {
+                method: "DELETE",
+              });
+              if (res.ok) router.push("/community");
+            } finally {
+              setBusy(false);
+            }
+          }}
+          disabled={busy}
+          className="rounded-full border border-red-200 bg-card px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+        >
+          Delete painting
+        </button>
+      ) : null}
       <select
         className="rounded-full border border-border bg-card px-3 py-2 text-sm text-muted"
         defaultValue=""

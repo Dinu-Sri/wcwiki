@@ -28,7 +28,7 @@ export default function YouScreen() {
       listStudies()
         .then((rows) => setStudyCount(rows.length))
         .catch(() => setStudyCount(0));
-    }, [])
+    }, [user?.id])
   );
 
   return (

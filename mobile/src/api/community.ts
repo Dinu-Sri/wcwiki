@@ -26,6 +26,16 @@ export function fetchCommunityPage(params?: {
   );
 }
 
+export function deleteArtwork(idOrSlug: string) {
+  return apiDelete<{ deleted: boolean }>(
+    `/api/v1/app/community/${encodeURIComponent(idOrSlug)}`
+  );
+}
+
+export function deleteAccount() {
+  return apiRequest<{ deleted: boolean }>("/api/v1/app/me", { method: "DELETE" });
+}
+
 export function fetchCommunityArtwork(idOrSlug: string) {
   return apiGet<CommunityArtwork>(
     `/api/v1/app/community/${encodeURIComponent(idOrSlug)}`

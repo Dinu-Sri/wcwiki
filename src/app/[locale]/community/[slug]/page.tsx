@@ -152,6 +152,7 @@ export default async function CommunityArtworkPage({ params }: Props) {
           initialAppreciated={item.appreciated}
           initialSaved={item.saved}
           initialCount={item.appreciateCount}
+          isOwner={item.author.isSelf}
         />
         <CommentThread
           slug={item.slug}

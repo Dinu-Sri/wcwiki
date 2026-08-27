@@ -1,16 +1,18 @@
 import { Image } from "expo-image";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { DetailHeader } from "@/components/DetailHeader";
 import { Screen } from "@/components/Screen";
 import { StatusBlock } from "@/components/StatusBlock";
+import { useAuth } from "@/src/auth/AuthProvider";
 import { route } from "@/src/navigation";
-import { getProject, studiesForProject } from "@/src/studio/storage";
+import { deleteProject, deleteStudy, getProject, studiesForProject } from "@/src/studio/storage";
 import type { PaintingProject, SavedStudy } from "@/src/studio/types";
 import { colors, fonts, radii, spacing } from "@/theme/tokens";
 
 export default function StudioProject() {
+  const { user } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
   const projectId = Array.isArray(id) ? id[0] : id;
   const [project, setProject] = useState<PaintingProject | null>(null);
@@ -31,7 +33,7 @@ export default function StudioProject() {
           setStudies([]);
         })
         .finally(() => setLoading(false));
-    }, [projectId])
+    }, [projectId, user?.id])
   );
 
   return (
@@ -45,8 +47,27 @@ export default function StudioProject() {
         <>
           <Text style={styles.title}>{project.title}</Text>
           <Text style={styles.body}>
-            {studies.length} {studies.length === 1 ? "study" : "studies"} on this device.
+            {studies.length} {studies.length === 1 ? "study" : "studies"} in your Studio. Long-press to delete.
           </Text>
+          <Pressable
+            onPress={() =>
+              Alert.alert("Delete this project?", "Studies stay in Studio unless you delete those too.", [
+                { text: "Cancel", style: "cancel" },
+                {
+                  text: "Delete project",
+                  style: "destructive",
+                  onPress: async () => {
+                    if (!projectId) return;
+                    await deleteProject(projectId);
+                    router.back();
+                  },
+                },
+              ])
+            }
+            style={styles.deleteProject}
+          >
+            <Text style={styles.deleteProjectLabel}>Delete project</Text>
+          </Pressable>
           {studies.length === 0 ? (
             <StatusBlock
               emptyTitle="No studies in this project"
@@ -63,6 +84,21 @@ export default function StudioProject() {
                         `/studio/workspace?uri=${encodeURIComponent(study.sourceUri)}&title=${encodeURIComponent(study.title)}`
                       )
                     )
+                  }
+                  onLongPress={() =>
+                    Alert.alert("Delete this study?", "It will leave this project and your Studio.", [
+                      { text: "Cancel", style: "cancel" },
+                      {
+                        text: "Delete",
+                        style: "destructive",
+                        onPress: async () => {
+                          await deleteStudy(study.id);
+                          const found = await getProject(projectId || "");
+                          setProject(found);
+                          setStudies(found ? await studiesForProject(found) : []);
+                        },
+                      },
+                    ])
                   }
                   style={styles.thumbWrap}
                 >
@@ -116,5 +152,13 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.textSecondary,
     marginTop: 4,
+  },
+  deleteProject: {
+    marginBottom: spacing.xl,
+  },
+  deleteProjectLabel: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 14,
+    color: colors.error,
   },
 });

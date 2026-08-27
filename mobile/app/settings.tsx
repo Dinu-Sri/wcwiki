@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { Screen } from "@/components/Screen";
+import { deleteAccount } from "@/src/api/community";
 import { useAuth } from "@/src/auth/AuthProvider";
 import { route } from "@/src/navigation";
 import { colors, fonts, spacing } from "@/theme/tokens";
@@ -38,6 +39,33 @@ export default function SettingsScreen() {
           >
             <Text style={styles.signOut}>Sign out</Text>
           </Pressable>
+          <Pressable
+            onPress={() =>
+              Alert.alert(
+                "Delete account?",
+                "This removes your community paintings, follows, saves, and login. Encyclopedia edits you made as an editor stay in the catalog, attributed to a deleted member.",
+                [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Delete account",
+                    style: "destructive",
+                    onPress: async () => {
+                      try {
+                        await deleteAccount();
+                        await signOut();
+                        router.replace(route("/auth/login"));
+                      } catch {
+                        Alert.alert("Could not delete", "Try again or email contact@wcwiki.org.");
+                      }
+                    },
+                  },
+                ]
+              )
+            }
+            style={styles.row}
+          >
+            <Text style={styles.signOut}>Delete account</Text>
+          </Pressable>
         </>
       ) : null}
       <Text style={styles.kicker}>ABOUT</Text>
@@ -53,7 +81,7 @@ export default function SettingsScreen() {
       ))}
       <View style={styles.meta}>
         <Text style={styles.metaText}>wcWIKI for Android</Text>
-        <Text style={styles.metaText}>Version 0.1.1 · encyclopedia preview</Text>
+        <Text style={styles.metaText}>Version 0.1.4</Text>
       </View>
     </Screen>
   );

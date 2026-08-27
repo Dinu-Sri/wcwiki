@@ -26,7 +26,7 @@ export default function PrivacyPolicyPage() {
           <section>
             <h2 className="text-lg font-semibold text-foreground mb-2">1. Introduction</h2>
             <p>
-              Welcome to wcwiki.org (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;). We are committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit our website wcwiki.org (the &quot;Site&quot;) and use our services.
+              Welcome to wcwiki.org (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;). We are committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit our website wcwiki.org (the &quot;Site&quot;) and use the wcWIKI Android app (together, the &quot;Services&quot;).
             </p>
           </section>
 
@@ -39,6 +39,17 @@ export default function PrivacyPolicyPage() {
               <li>Profile picture (if provided via Google sign-in)</li>
               <li>Account credentials (passwords are securely hashed and never stored in plain text)</li>
             </ul>
+
+            <h3 className="text-base font-medium text-foreground mt-3 mb-1">App and Studio</h3>
+            <p>When you use the Android app we also store:</p>
+            <ul className="list-disc pl-6 mt-2 space-y-1">
+              <li>Photos you choose to open in Studio or upload as a finished painting (only after you pick them)</li>
+              <li>Studio studies and painting projects on the device, in a folder that belongs only to the signed-in account</li>
+              <li>A sign-in token on the device so you stay logged in</li>
+            </ul>
+            <p className="mt-2">
+              Studio files never leave the phone unless you publish a painting. They are not visible to other accounts on the same device.
+            </p>
 
             <h3 className="text-base font-medium text-foreground mt-3 mb-1">Usage Information</h3>
             <p>We automatically collect certain information when you visit the Site, including:</p>
@@ -100,7 +111,7 @@ export default function PrivacyPolicyPage() {
               <li>Request a copy of your personal data</li>
             </ul>
             <p className="mt-2">
-              To exercise these rights, please contact us at the email address provided below.
+              In the Android app: Settings → Delete account. On the website, contact us at the email below if you cannot sign in. Deleting an account removes community paintings, follows, saves, comments, and login. Encyclopedia catalog edits may remain as public knowledge, attributed to a deleted member.
             </p>
           </section>
 
@@ -114,7 +125,7 @@ export default function PrivacyPolicyPage() {
           <section>
             <h2 className="text-lg font-semibold text-foreground mb-2">9. Children&apos;s Privacy</h2>
             <p>
-              The Site is not intended for children under the age of 13. We do not knowingly collect personal information from children under 13. If we become aware that we have collected such information, we will take steps to delete it.
+              The Site and the Android app are not intended for children under the age of 13. We do not knowingly collect personal information from children under 13. If we become aware that we have collected such information, we will take steps to delete it. The app is not directed to children and does not include ads or a marketplace.
             </p>
           </section>
 

@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { appError, appOk } from "@/lib/app-api";
-import { getAppUserId } from "@/lib/app-auth";
+import { appError, appOk, appOkPrivate } from "@/lib/app-api";
+import { getAppUserId, requireAppUser } from "@/lib/app-auth";
 import { findOwnedOrPublicArtwork, serializeCommunityArtwork } from "@/lib/community";
 
 export async function GET(
@@ -55,4 +55,21 @@ export async function GET(
     console.error("[app/community id]", error);
     return appError("ARTWORK_UNAVAILABLE", "Could not load this painting.", 500);
   }
+}
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireAppUser(req);
+  if (auth instanceof Response) return auth;
+  const { id } = await params;
+  const artwork = await findOwnedOrPublicArtwork(id, auth.id);
+  if (!artwork) return appError("ARTWORK_NOT_FOUND", "This painting was not found.", 404);
+  if (artwork.authorId !== auth.id) {
+    return appError("FORBIDDEN", "Only the painter who uploaded this can delete it.", 403);
+  }
+
+  await db.communityArtwork.delete({ where: { id: artwork.id } });
+  return appOkPrivate({ deleted: true });
 }

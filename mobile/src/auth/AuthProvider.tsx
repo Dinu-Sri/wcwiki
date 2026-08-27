@@ -3,6 +3,7 @@ import { loginWithGoogle, loginWithPassword, logoutRequest, refreshSession, regi
 import { setAuthHandlers } from "@/src/api/client";
 import { clearSession, readSession, writeSession } from "@/src/api/session";
 import type { AuthSession, MeUser } from "@/src/api/types";
+import { setStudioOwner } from "@/src/studio/storage";
 
 type AuthContextValue = {
   user: MeUser | null;
@@ -26,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const persist = useCallback(async (session: AuthSession) => {
     accessTokenRef.current = session.accessToken;
     refreshTokenRef.current = session.refreshToken;
+    setStudioOwner(session.user.id);
     setUser(session.user);
     await writeSession({
       accessToken: session.accessToken,
@@ -38,6 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const refreshToken = refreshTokenRef.current;
     accessTokenRef.current = null;
     refreshTokenRef.current = null;
+    setStudioOwner(null);
     setUser(null);
     await clearSession();
     if (refreshToken) {
@@ -78,18 +81,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    const timeout = setTimeout(() => {
+      if (!cancelled) setReady(true);
+    }, 2000);
     (async () => {
-      const stored = await readSession();
-      if (cancelled) return;
-      if (stored) {
-        accessTokenRef.current = stored.accessToken;
-        refreshTokenRef.current = stored.refreshToken;
-        setUser(stored.user);
+      try {
+        const stored = await readSession();
+        if (cancelled) return;
+        if (stored) {
+          accessTokenRef.current = stored.accessToken;
+          refreshTokenRef.current = stored.refreshToken;
+          setStudioOwner(stored.user.id);
+          setUser(stored.user);
+        } else {
+          setStudioOwner(null);
+        }
+      } catch {
+        // Stay signed out if SecureStore is unavailable.
+      } finally {
+        if (!cancelled) setReady(true);
       }
-      setReady(true);
     })();
     return () => {
       cancelled = true;
+      clearTimeout(timeout);
     };
   }, []);
 

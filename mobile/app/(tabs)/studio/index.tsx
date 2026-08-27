@@ -2,14 +2,16 @@ import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { Screen } from "@/components/Screen";
+import { useAuth } from "@/src/auth/AuthProvider";
 import { route } from "@/src/navigation";
-import { listProjects, listStudies } from "@/src/studio/storage";
+import { deleteStudy, listProjects, listStudies } from "@/src/studio/storage";
 import type { PaintingProject, SavedStudy } from "@/src/studio/types";
 import { colors, fonts, radii, spacing } from "@/theme/tokens";
 
 export default function StudioLanding() {
+  const { user } = useAuth();
   const [studies, setStudies] = useState<SavedStudy[]>([]);
   const [projects, setProjects] = useState<PaintingProject[]>([]);
 
@@ -17,7 +19,7 @@ export default function StudioLanding() {
     useCallback(() => {
       listStudies().then(setStudies).catch(() => setStudies([]));
       listProjects().then(setProjects).catch(() => setProjects([]));
-    }, [])
+    }, [user?.id])
   );
 
   async function pickDevicePhoto() {
@@ -58,14 +60,14 @@ export default function StudioLanding() {
         <Text style={styles.rowTitle}>Existing project</Text>
         <Text style={styles.rowMeta}>
           {projects.length > 0
-            ? `${projects.length} ${projects.length === 1 ? "project" : "projects"} on this device`
+            ? `${projects.length} ${projects.length === 1 ? "project" : "projects"} in your Studio`
             : "Group studies for one painting"}
         </Text>
       </Pressable>
 
       {studies.length > 0 ? (
         <>
-          <Text style={styles.section}>Recent studies</Text>
+          <Text style={styles.section}>Recent studies (long-press to delete)</Text>
           <View style={styles.recent}>
             {studies.slice(0, 6).map((study) => (
               <Pressable
@@ -76,6 +78,19 @@ export default function StudioLanding() {
                       `/studio/workspace?uri=${encodeURIComponent(study.sourceUri)}&title=${encodeURIComponent(study.title)}`
                     )
                   )
+                }
+                onLongPress={() =>
+                  Alert.alert("Delete this study?", "Only you can see studies in your Studio.", [
+                    { text: "Cancel", style: "cancel" },
+                    {
+                      text: "Delete",
+                      style: "destructive",
+                      onPress: () =>
+                        deleteStudy(study.id).then(() =>
+                          listStudies().then(setStudies).catch(() => setStudies([]))
+                        ),
+                    },
+                  ])
                 }
                 style={styles.thumbWrap}
               >

@@ -15,6 +15,7 @@ import { Redirect, Stack, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
+import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AuthProvider, useAuth } from "@/src/auth/AuthProvider";
 import { colors } from "@/theme/tokens";
@@ -24,8 +25,6 @@ export { ErrorBoundary } from "expo-router";
 export const unstable_settings = {
   initialRouteName: "(tabs)",
 };
-
-SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -41,6 +40,10 @@ export default function RootLayout() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    SplashScreen.hideAsync().catch(() => null);
+  }, []);
+
+  useEffect(() => {
     if (loaded || error) setReady(true);
   }, [error, loaded]);
 
@@ -49,16 +52,22 @@ export default function RootLayout() {
     return () => clearTimeout(timer);
   }, []);
 
-  if (!ready) {
-    return null;
-  }
+  useEffect(() => {
+    if (ready) {
+      SplashScreen.hideAsync().catch(() => null);
+    }
+  }, [ready]);
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.canvas }}>
       <StatusBar style="dark" />
-      <AuthProvider>
-        <RootNavigator />
-      </AuthProvider>
+      {ready ? (
+        <AuthProvider>
+          <RootNavigator />
+        </AuthProvider>
+      ) : (
+        <View style={{ flex: 1, backgroundColor: colors.canvas }} />
+      )}
     </GestureHandlerRootView>
   );
 }
@@ -68,13 +77,11 @@ function RootNavigator() {
   const segments = useSegments();
 
   useEffect(() => {
-    if (ready) {
-      SplashScreen.hideAsync();
-    }
+    SplashScreen.hideAsync().catch(() => null);
   }, [ready]);
 
   if (!ready) {
-    return null;
+    return <View style={{ flex: 1, backgroundColor: colors.canvas }} />;
   }
 
   const inAuth = segments[0] === "auth";
@@ -101,6 +108,7 @@ function RootNavigator() {
         <Stack.Screen name="community/[id]" />
         <Stack.Screen name="member/[username]" />
         <Stack.Screen name="profile/edit" />
+        <Stack.Screen name="notifications" />
       </Stack>
     </>
   );
