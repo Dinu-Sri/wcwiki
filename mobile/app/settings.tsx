@@ -11,7 +11,9 @@ const LINKS = [
   { label: "About wcWIKI", url: "https://wcwiki.org/about" },
   { label: "Terms of Use", url: "https://wcwiki.org/terms" },
   { label: "Community Guidelines", url: "https://wcwiki.org/community-guidelines" },
+  { label: "Child Safety", url: "https://wcwiki.org/child-safety" },
   { label: "Privacy Policy", url: "https://wcwiki.org/privacy" },
+  { label: "Delete account (web)", url: "https://wcwiki.org/account-deletion" },
 ];
 
 export default function SettingsScreen() {

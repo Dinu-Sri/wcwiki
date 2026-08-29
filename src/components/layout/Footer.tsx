@@ -100,6 +100,12 @@ export function Footer() {
             <Link href="/community-guidelines" className="hover:text-foreground transition-colors">
               Community Guidelines
             </Link>
+            <Link href="/child-safety" className="hover:text-foreground transition-colors">
+              Child Safety
+            </Link>
+            <Link href="/account-deletion" className="hover:text-foreground transition-colors">
+              Delete account
+            </Link>
             <span className="hidden sm:inline">·</span>
             <p className="hidden sm:inline">All artworks are for educational purposes only.</p>
           </div>

@@ -1,6 +1,14 @@
 # Google Play closed testing — wcWIKI answers
 
-Use this while filling Play Console policy forms. Privacy URL: `https://wcwiki.org/privacy`. Terms: `https://wcwiki.org/terms`. Guidelines: `https://wcwiki.org/community-guidelines`.
+Fill Play Console from this sheet. After Portainer re-pull, these URLs must open without a login:
+
+| Form field | URL |
+|---|---|
+| Privacy policy | https://wcwiki.org/privacy |
+| Terms of use | https://wcwiki.org/terms |
+| Community guidelines | https://wcwiki.org/community-guidelines |
+| Child safety / CSAE standards | https://wcwiki.org/child-safety |
+| Account deletion (web) | https://wcwiki.org/account-deletion |
 
 ## Identity
 
@@ -10,67 +18,81 @@ Use this while filling Play Console policy forms. Privacy URL: `https://wcwiki.o
 | Who built the app | Dr. Dinu Sri Madusanka |
 | Funding | Clossyan Technologies Pvt Ltd |
 | Package | `org.wcwiki.app` |
-| Contact / child-safety POC | contact@wcwiki.org |
+| Child-safety contact | contact@wcwiki.org (use developer account email if Play asks) |
 
-## What the app is
+## App access (required — app has login)
 
-Watercolor encyclopedia + Studio study tools + public community (publish a painting, follow, comment, appreciate, save). **No ads, no IAP, no chat/DMs.**
+Give Google **two** accounts. Never SUPER_ADMIN.
 
-## App access (reviewers)
+1. **Member** — email/password of a normal user.  
+   After sign-in: Community → a painting → ⋯ → Report painting / Report member / Block. On a comment tap **Report**. On a profile: Block and Report member. Settings → Delete account (do not actually delete the tester login).
+2. **Community admin** — same email/password, role `COMMUNITY_ADMIN`.  
+   Website only: https://wcwiki.org/admin/community  
+   Hide painting, delete comment, dismiss, suspend member.
 
-Play will ask for a login because the app requires an account for community.
+Create that role after deploy: super-admin → Admin → Users → set role **COMMUNITY_ADMIN**.
 
-1. After this web deploy, on **Users** (`/admin/users`) as super admin, set one member to role **COMMUNITY_ADMIN**.
-2. In Play Console → App content → App access:
-   - **Regular tester account** (email/password of a normal member) so they can publish, comment, follow, report, and block.
-   - **Instructions:** After signing in, open Community. On a painting tap ⋯ → Report painting / Report member / Block member. Long-press a comment to report it. On a profile: Block and Report member.
-   - **Moderation account:** same site, sign in as COMMUNITY_ADMIN on **https://wcwiki.org/admin/community** (website, not inside the APK). They can hide paintings, delete comments, dismiss reports, or suspend members.
-
-Do **not** give Play reviewers SUPER_ADMIN. That role can change CMS, backups, and other users’ roles.
-
-## User-generated content form
+## UGC / social
 
 | Question | Answer |
 |---|---|
-| Does the app contain UGC? | **Yes** — paintings, comments, profiles, follows |
-| Users can communicate? | **Yes** — comments and follow. **No** chat, IM, or video calls |
-| Users can share publicly? | **Yes** — published paintings and comments |
-| In-app reporting of content? | **Yes** — paintings and comments |
-| In-app reporting of users? | **Yes** |
-| In-app blocking of users? | **Yes** — hides their posts both ways and drops follows |
-| Published terms that forbid objectionable content? | **Yes** — Terms + Community Guidelines, accepted before register/publish |
-| Moderation? | **Yes** — community admin queue; hide work, delete comments, suspend |
-| CSAM / child sexual exploitation? | Forbidden; removed; reported to NCMEC / relevant authority |
-| Age | **13+**. Not directed to children. Do not check Designed for Families |
-| Incidental sexual content? | Not the purpose of the app. If it appears, users report it; staff hide it. Default community feed is watercolor paintings only |
+| UGC? | **Yes** (paintings, comments, profiles) |
+| Users communicate? | **Yes** — comments + follow. **No** chat, IM, video, anonymous/random chat |
+| Public sharing? | **Yes** |
+| Report content? | **Yes** — painting and comment |
+| Report users? | **Yes** |
+| Block users? | **Yes** |
+| Terms before posting? | **Yes** — register + publish checkboxes |
+| Moderation? | **Yes** — human queue |
+| CSAE/CSAM? | Forbidden; removed; reported to NCMEC / authority. URL: `/child-safety` |
+| Age | Terms: 13+. In Play **target audience: 18 and over only**. Do **not** tick 13–17 or under 13 (avoids Families policy). |
+| Incidental sexual content? | Not the purpose of the app. Report + hide if it appears. No “safe search” toggle needed if you declare no sexual UGC as a feature. |
+| Ads / IAP | **No** / **No** |
 
-## Data safety (short)
+## Data safety (declare accurately)
 
-No sale of data. No ads. HTTPS only.
+Collected, **not sold**, encrypted in transit, user can delete:
 
-Collected for app functionality: name, email, user IDs, photos the user picks, app activity (posts, follows, saves, reports). Photos are public only if the user publishes. Users can delete the account in Settings.
+- Name, email, user IDs — account
+- Photos the user **picks** (Studio or publish) — optional; public only if they publish
+- App activity — posts, comments, follows, saves, reports
+- Approximate diagnostics — none unless Play collects crashes itself (do not declare Firebase Analytics; we don’t use it)
 
-Permissions in the release AAB: `INTERNET`, `NETWORK_STATE`. No Camera / Mic / all-files storage.
+**Shared:** Google (sign-in with Google — name/email/avatar). Cloudflare R2 stores published images. **Not shared** with advertisers.
 
-## Other common declarations
+**Biometrics:** APK may list `USE_BIOMETRIC` from Android Keystore. Declare **not collected**. We do not use fingerprint/face as a product feature.
+
+**Photos permission form:** we use the system picker, **not** `READ_MEDIA_IMAGES`. If Play asks why photos: “User chooses a photo to study in Studio or to publish a painting.”
+
+## Other App content forms
 
 | Form | Answer |
 |---|---|
 | Ads | No |
-| In-app purchases | No |
-| Financial features | No |
-| Health | No |
-| Government | No |
 | News | No |
 | COVID | No |
-| Target audience | 18+ preferred if asked (UGC). Minimum 13 by terms. Do not include under-13 |
-| Photos/videos permission | Photo picker only; no broad gallery permission |
-| Account deletion | Yes, in-app |
-| Data encryption in transit | Yes |
+| Government | No |
+| Health | No |
+| Financial | No |
+| Data safety independent review | No |
+| Account deletion | Yes, in-app **and** https://wcwiki.org/account-deletion |
+| Content rating (IARC) | User interaction yes; UGC yes; no real gambling; no drugs; violence no. Complete the questionnaire honestly. |
+| Store listing | Short desc, full desc, 1024×500 feature graphic, phone screenshots, privacy URL |
+| Photos and videos permissions | Photo picker only; no broad gallery access |
 
-## After you pull this web image
+## Still required outside this repo
 
-1. Portainer re-pull so `/privacy`, `/community-guidelines`, report/block APIs, and `/admin/community` exist.
-2. Create the COMMUNITY_ADMIN reviewer user.
-3. Upload a **new AAB (0.1.6 / versionCode 7)** for closed testing so in-app Block / Report member / Report comment are in the binary Play reviews.
-4. Point Privacy policy in the store listing at `https://wcwiki.org/privacy`.
+These are **not** missing from code — they are Console / ops steps:
+
+1. **Portainer re-pull** so the URLs above go live (reviewers will open them).
+2. **Create COMMUNITY_ADMIN + member tester logins** and paste them in App access.
+3. **New AAB 0.1.6 (versionCode 7)** — 0.1.5 does not include Block / Report member / Report comment. Ask to build it before closed-testing review.
+4. Uninstall any sideload APK on the test phone, then install from the Play testing link.
+5. IARC rating, Data safety form, store graphics — fill in Console, not in Git.
+
+## What we deliberately do not add
+
+- Chat / DMs (would trigger stricter social/dating child-safety and age-gate rules)
+- Under-13 / Designed for Families
+- Ads, analytics SDKs, camera, microphone
+- Automated CSAM classifiers — small UGC community uses report + human review + legal reporting on actual knowledge

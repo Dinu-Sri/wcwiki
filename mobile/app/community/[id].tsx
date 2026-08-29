@@ -224,26 +224,30 @@ export default function CommunityArtworkScreen() {
             <Text style={styles.commentEmpty}>Be the first to leave a note about this painting.</Text>
           ) : (
             thread.map((comment) => (
-              <Pressable
-                key={comment.id}
-                onLongPress={() => {
-                  if (!user || comment.author.id === user.id) return;
-                  Alert.alert("Report this comment?", undefined, [
-                    { text: "Cancel", style: "cancel" },
-                    {
-                      text: "Report",
-                      onPress: () =>
-                        reportComment(slug, comment.id, "inappropriate")
-                          .then(() => Alert.alert("Reported", "Community staff will review this comment."))
-                          .catch(() => null),
-                    },
-                  ]);
-                }}
-                style={styles.comment}
-              >
+              <View key={comment.id} style={styles.comment}>
                 <Text style={styles.commentAuthor}>{comment.author.name}</Text>
                 <Text style={styles.commentBody}>{comment.body}</Text>
-              </Pressable>
+                {user && comment.author.id !== user.id ? (
+                  <Pressable
+                    onPress={() =>
+                      Alert.alert("Report this comment?", undefined, [
+                        { text: "Cancel", style: "cancel" },
+                        {
+                          text: "Report",
+                          onPress: () =>
+                            reportComment(slug, comment.id, "inappropriate")
+                              .then(() =>
+                                Alert.alert("Reported", "Community staff will review this comment.")
+                              )
+                              .catch(() => null),
+                        },
+                      ])
+                    }
+                  >
+                    <Text style={styles.commentReport}>Report</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             ))
           )}
           <TextInput
@@ -349,6 +353,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.textSecondary,
     marginTop: 2,
+  },
+  commentReport: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 12,
+    color: colors.teal,
+    marginTop: 4,
   },
   commentInput: {
     minHeight: 80,

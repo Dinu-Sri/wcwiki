@@ -29,6 +29,26 @@ export default function ContactPage() {
                   </a>
                 </div>
                 <div>
+                  <p className="text-xs text-muted uppercase tracking-wider mb-1">Child safety / CSAE</p>
+                  <p className="text-sm text-foreground">
+                    Report child-safety concerns in the app (Report → Child safety) or email this
+                    address. We remove CSAM and report it to NCMEC or the relevant authority. See{" "}
+                    <a href="/child-safety" className="text-primary hover:underline">
+                      Child Safety Standards
+                    </a>
+                    .
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted uppercase tracking-wider mb-1">Delete account</p>
+                  <p className="text-sm text-foreground">
+                    <a href="/account-deletion" className="text-primary hover:underline">
+                      How to delete your account
+                    </a>{" "}
+                    in the app or on the website.
+                  </p>
+                </div>
+                <div>
                   <p className="text-xs text-muted uppercase tracking-wider mb-1">Content Issues</p>
                   <p className="text-sm text-foreground">
                     If you are an artist and would like your work updated or removed, please email us

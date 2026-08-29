@@ -210,6 +210,14 @@ export default function PrivacyPolicyPage() {
               ·{" "}
               <Link href="/community-guidelines" className="text-primary hover:underline">
                 Community Guidelines
+              </Link>{" "}
+              ·{" "}
+              <Link href="/child-safety" className="text-primary hover:underline">
+                Child Safety
+              </Link>{" "}
+              ·{" "}
+              <Link href="/account-deletion" className="text-primary hover:underline">
+                Delete account
               </Link>
             </p>
           </section>
