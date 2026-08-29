@@ -214,6 +214,7 @@ export async function registerWithPassword(input: {
 
   const user = await db.user.create({
     data: {
+      acceptedTermsAt: new Date(),
       name,
       email,
       username,

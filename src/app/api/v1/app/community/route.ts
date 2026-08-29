@@ -17,6 +17,11 @@ import {
   serializeCommunityArtwork,
   uniqueArtworkSlug,
 } from "@/lib/community";
+import {
+  blockedUserIdsFor,
+  excludeBlockedAuthors,
+  requireCommunityActive,
+} from "@/lib/moderation";
 
 export async function GET(req: NextRequest) {
   try {
@@ -24,6 +29,8 @@ export async function GET(req: NextRequest) {
     const tab = req.nextUrl.searchParams.get("tab") || "recent";
 
     const userId = await getAppUserId(req);
+    const blockedIds = await blockedUserIdsFor(userId);
+    const blockedFilter = excludeBlockedAuthors(blockedIds);
 
     if (tab === "following") {
       if (!userId) {
@@ -35,11 +42,12 @@ export async function GET(req: NextRequest) {
       tab === "following" && userId
         ? {
             ...PUBLIC_ARTWORK_WHERE,
-            author: { followers: { some: { followerId: userId } } },
+            ...blockedFilter,
+            author: { followers: { some: { followerId: userId } }, suspendedAt: null },
           }
         : tab === "featured"
-          ? { ...PUBLIC_ARTWORK_WHERE, featured: true }
-          : PUBLIC_ARTWORK_WHERE;
+          ? { ...PUBLIC_ARTWORK_WHERE, ...blockedFilter, featured: true, author: { suspendedAt: null } }
+          : { ...PUBLIC_ARTWORK_WHERE, ...blockedFilter, author: { suspendedAt: null } };
 
     const [rows, total] = await Promise.all([
       db.communityArtwork.findMany({
@@ -76,6 +84,13 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const auth = await requireAppUser(req);
   if (auth instanceof Response) return auth;
+
+  const bodyPreview = await req.clone().json().catch(() => ({}));
+  const active = await requireCommunityActive(auth.id, {
+    requireTerms: true,
+    acceptTerms: Boolean(bodyPreview?.acceptTerms),
+  });
+  if (active instanceof Response) return active;
 
   if (!rateLimit(`publish:${auth.id}`, 8, 60 * 60 * 1000)) {
     return appError("RATE_LIMITED", "Too many paintings published this hour.", 429);

@@ -47,7 +47,7 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
-  const validRoles = ["USER", "EDITOR", "APPROVER", "SUPER_ADMIN"];
+  const validRoles = ["USER", "EDITOR", "APPROVER", "COMMUNITY_ADMIN", "SUPER_ADMIN"];
   if (!validRoles.includes(role)) {
     return NextResponse.json({ error: "Invalid role" }, { status: 400 });
   }

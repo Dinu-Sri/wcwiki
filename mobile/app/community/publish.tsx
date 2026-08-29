@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { DetailHeader } from "@/components/DetailHeader";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { Screen } from "@/components/Screen";
@@ -29,6 +29,7 @@ export default function PublishPaintingScreen() {
   const [reference, setReference] = useState<Reference | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [acceptTerms, setAcceptTerms] = useState(false);
 
   useEffect(() => {
     if (locked.data) setReference(locked.data);
@@ -58,6 +59,10 @@ export default function PublishPaintingScreen() {
       setError("Give the painting a title.");
       return;
     }
+    if (!acceptTerms) {
+      setError("Accept the Community Guidelines to publish.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -70,6 +75,7 @@ export default function PublishPaintingScreen() {
         width: uploaded.width,
         height: uploaded.height,
         referenceId: reference?.slug,
+        acceptTerms: true,
       });
       router.replace(
         route(
@@ -165,6 +171,24 @@ export default function PublishPaintingScreen() {
       ) : null}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Pressable onPress={() => setAcceptTerms((value) => !value)} style={{ flexDirection: "row", gap: 10, marginBottom: 12 }}>
+        <View
+          style={{
+            width: 20,
+            height: 20,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 4,
+            backgroundColor: acceptTerms ? colors.teal : "transparent",
+          }}
+        />
+        <Text style={{ flex: 1, fontFamily: fonts.sansRegular, fontSize: 13, color: colors.textSecondary, lineHeight: 18 }}>
+          I painted this and it follows the Community Guidelines and Terms of Use.
+        </Text>
+      </Pressable>
+      <Pressable onPress={() => Linking.openURL("https://wcwiki.org/community-guidelines")} style={{ marginBottom: 16 }}>
+        <Text style={{ fontFamily: fonts.sansRegular, fontSize: 13, color: colors.teal }}>Read guidelines</Text>
+      </Pressable>
       <PrimaryButton label={busy ? "Publishing…" : "Publish"} onPress={onPublish} />
     </Screen>
   );

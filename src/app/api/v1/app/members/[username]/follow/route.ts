@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { appError, appOkPrivate } from "@/lib/app-api";
 import { requireAppUser } from "@/lib/app-auth";
 import { findMemberByUsername, notifyUser, rateLimit } from "@/lib/community";
+import { blockedUserIdsFor, requireCommunityActive } from "@/lib/moderation";
 
 export async function POST(
   req: NextRequest,
@@ -10,6 +11,8 @@ export async function POST(
 ) {
   const auth = await requireAppUser(req);
   if (auth instanceof Response) return auth;
+  const active = await requireCommunityActive(auth.id);
+  if (active instanceof Response) return active;
   if (!rateLimit(`follow:${auth.id}`, 60, 60 * 60 * 1000)) {
     return appError("RATE_LIMITED", "Too many follow changes this hour.", 429);
   }
@@ -21,6 +24,10 @@ export async function POST(
   }
   if (member.id === auth.id) {
     return appError("CANNOT_FOLLOW_SELF", "You cannot follow yourself.", 400);
+  }
+  const blocked = await blockedUserIdsFor(auth.id);
+  if (blocked.has(member.id)) {
+    return appError("BLOCKED", "You cannot follow a member you have blocked, or who has blocked you.", 403);
   }
 
   const already = await db.communityFollow.findUnique({

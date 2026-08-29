@@ -5,7 +5,8 @@ import { Footer } from "@/components/layout/Footer";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "Privacy Policy for wcwiki.org — how we collect, use, and protect your data.",
+  description:
+    "Privacy Policy for wcwiki.org and the wcWIKI Android app — what we collect, why, and how you can delete it.",
 };
 
 export default function PrivacyPolicyPage() {
@@ -14,136 +15,202 @@ export default function PrivacyPolicyPage() {
       <Header />
       <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-8">
         <nav className="text-xs text-muted mb-6 flex items-center gap-1.5">
-          <Link href="/" className="hover:text-primary transition-colors">Home</Link>
+          <Link href="/" className="hover:text-primary transition-colors">
+            Home
+          </Link>
           <span>›</span>
           <span className="text-foreground">Privacy Policy</span>
         </nav>
 
         <h1 className="text-3xl font-bold text-foreground mb-2">Privacy Policy</h1>
-        <p className="text-sm text-muted mb-8">Last updated: {new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</p>
+        <p className="text-sm text-muted mb-8">Last updated: 27 August 2026</p>
 
         <div className="space-y-8 text-muted leading-relaxed text-sm">
           <section>
-            <h2 className="text-lg font-semibold text-foreground mb-2">1. Introduction</h2>
+            <h2 className="text-lg font-semibold text-foreground mb-2">1. Who we are</h2>
             <p>
-              Welcome to wcwiki.org (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;). We are committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit our website wcwiki.org (the &quot;Site&quot;) and use the wcWIKI Android app (together, the &quot;Services&quot;).
+              This policy covers the website <strong className="text-foreground">wcwiki.org</strong> and the
+              Android app <strong className="text-foreground">wcWIKI</strong> (package{" "}
+              <code>org.wcwiki.app</code>), together the “Services”.
             </p>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-semibold text-foreground mb-2">2. Information We Collect</h2>
-            <h3 className="text-base font-medium text-foreground mt-3 mb-1">Personal Information</h3>
-            <p>When you create an account, we may collect:</p>
-            <ul className="list-disc pl-6 mt-2 space-y-1">
-              <li>Name and email address</li>
-              <li>Profile picture (if provided via Google sign-in)</li>
-              <li>Account credentials (passwords are securely hashed and never stored in plain text)</li>
-            </ul>
-
-            <h3 className="text-base font-medium text-foreground mt-3 mb-1">App and Studio</h3>
-            <p>When you use the Android app we also store:</p>
-            <ul className="list-disc pl-6 mt-2 space-y-1">
-              <li>Photos you choose to open in Studio or upload as a finished painting (only after you pick them)</li>
-              <li>Studio studies and painting projects on the device, in a folder that belongs only to the signed-in account</li>
-              <li>A sign-in token on the device so you stay logged in</li>
-            </ul>
             <p className="mt-2">
-              Studio files never leave the phone unless you publish a painting. They are not visible to other accounts on the same device.
+              The Services are developed and operated by <strong className="text-foreground">Dr. Dinu Sri
+              Madusanka</strong>. Development is self-funded through{" "}
+              <strong className="text-foreground">Clossyan Technologies Pvt Ltd</strong>. The Android app is
+              published on Google Play under Dr. Dinu Sri Madusanka’s personal developer account.
             </p>
-
-            <h3 className="text-base font-medium text-foreground mt-3 mb-1">Usage Information</h3>
-            <p>We automatically collect certain information when you visit the Site, including:</p>
-            <ul className="list-disc pl-6 mt-2 space-y-1">
-              <li>Browser type and version</li>
-              <li>Operating system</li>
-              <li>Pages visited and time spent on pages</li>
-              <li>Search queries performed on the Site</li>
-              <li>IP address (anonymized where possible)</li>
-            </ul>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-semibold text-foreground mb-2">3. How We Use Your Information</h2>
-            <p>We use the information we collect to:</p>
-            <ul className="list-disc pl-6 mt-2 space-y-1">
-              <li>Provide, maintain, and improve the Site and our services</li>
-              <li>Create and manage your user account</li>
-              <li>Process and manage content contributions and edits</li>
-              <li>Communicate with you about your account or contributions</li>
-              <li>Monitor and analyze usage patterns to improve user experience</li>
-              <li>Protect against unauthorized access and ensure security</li>
-            </ul>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-semibold text-foreground mb-2">4. Information Sharing</h2>
-            <p>
-              We do not sell, trade, or rent your personal information to third parties. We may share your information only in the following circumstances:
-            </p>
-            <ul className="list-disc pl-6 mt-2 space-y-1">
-              <li><strong className="text-foreground">Public contributions:</strong> Content you submit (edits, articles) is publicly visible and attributed to your display name.</li>
-              <li><strong className="text-foreground">Service providers:</strong> We may share information with trusted third-party services that help us operate the Site (e.g., hosting, authentication).</li>
-              <li><strong className="text-foreground">Legal requirements:</strong> We may disclose information if required by law or to protect our rights and safety.</li>
-            </ul>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-semibold text-foreground mb-2">5. Cookies and Tracking</h2>
-            <p>
-              We use essential cookies to maintain your session and authentication state. We do not use third-party advertising cookies or tracking pixels. Session cookies are automatically deleted when you close your browser.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-semibold text-foreground mb-2">6. Data Security</h2>
-            <p>
-              We implement appropriate technical and organizational security measures to protect your personal information, including encrypted connections (HTTPS), secure password hashing, and access controls. However, no method of transmission over the Internet is 100% secure.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-semibold text-foreground mb-2">7. Your Rights</h2>
-            <p>You have the right to:</p>
-            <ul className="list-disc pl-6 mt-2 space-y-1">
-              <li>Access and update your personal information through your account settings</li>
-              <li>Request deletion of your account and associated data</li>
-              <li>Opt out of non-essential communications</li>
-              <li>Request a copy of your personal data</li>
-            </ul>
             <p className="mt-2">
-              In the Android app: Settings → Delete account. On the website, contact us at the email below if you cannot sign in. Deleting an account removes community paintings, follows, saves, comments, and login. Encyclopedia catalog edits may remain as public knowledge, attributed to a deleted member.
+              Privacy, child-safety, and community reports:{" "}
+              <a className="text-primary hover:underline" href="mailto:contact@wcwiki.org">
+                contact@wcwiki.org
+              </a>
             </p>
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-foreground mb-2">8. Third-Party Links</h2>
+            <h2 className="text-lg font-semibold text-foreground mb-2">2. What the app and site do</h2>
             <p>
-              The Site may contain links to third-party websites (e.g., artist websites, source materials). We are not responsible for the privacy practices of these external sites. We encourage you to review their privacy policies.
+              wcWIKI is a watercolor encyclopedia. People can browse artists, paintings, articles, and painting
+              references; study a reference in Studio; publish a finished painting; follow other members; vote
+              (appreciate); save work; and leave comments. Encyclopedia catalog pages are editorial. Community
+              paintings, comments, follows, and member profiles are user-generated content.
             </p>
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-foreground mb-2">9. Children&apos;s Privacy</h2>
+            <h2 className="text-lg font-semibold text-foreground mb-2">3. Information we collect</h2>
+            <h3 className="text-base font-medium text-foreground mt-3 mb-1">Account</h3>
+            <ul className="list-disc pl-6 mt-2 space-y-1">
+              <li>Name, email, username, password hash (we never store a raw password)</li>
+              <li>Optional profile: bio, country, website, specializations, start year, photo (Google sign-in)</li>
+              <li>Role (member, editor, community admin, and similar staff flags)</li>
+            </ul>
+            <h3 className="text-base font-medium text-foreground mt-3 mb-1">Community and Studio</h3>
+            <ul className="list-disc pl-6 mt-2 space-y-1">
+              <li>Photos you pick to publish as a painting (stored as optimized images)</li>
+              <li>Titles, notes, comments, follows, appreciates, saves, and reports you submit</li>
+              <li>
+                Studio studies and projects on the Android device only, in a folder for the signed-in account.
+                They do not upload unless you publish a painting.
+              </li>
+              <li>A sign-in token on the device (Android) or session cookie (website)</li>
+            </ul>
+            <h3 className="text-base font-medium text-foreground mt-3 mb-1">Technical</h3>
+            <ul className="list-disc pl-6 mt-2 space-y-1">
+              <li>IP address, browser or app version, pages or screens used, and search queries — to run and secure the Services</li>
+              <li>No advertising identifiers. We do not sell data. We do not show ads.</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold text-foreground mb-2">4. Why we use it</h2>
+            <ul className="list-disc pl-6 space-y-1">
+              <li>Create and sign you in to an account (app functionality)</li>
+              <li>Show public member profiles and community paintings you choose to publish</li>
+              <li>Let you follow, comment, save, report, and block</li>
+              <li>Moderate reports, hide content, and suspend accounts that break the guidelines</li>
+              <li>Improve search and keep the encyclopedia accurate</li>
+              <li>Comply with law, including child-safety reports if we obtain actual knowledge of CSAM</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold text-foreground mb-2">5. Sharing</h2>
+            <p>We do not sell or rent personal information. We share only as follows:</p>
+            <ul className="list-disc pl-6 mt-2 space-y-1">
+              <li>
+                <strong className="text-foreground">Public by design:</strong> name, username, profile photo,
+                bio, published paintings, comments, and who you follow are visible to other members.
+              </li>
+              <li>
+                <strong className="text-foreground">Google:</strong> if you sign in with Google, Google receives
+                the OAuth request. We receive your Google name, email, and avatar.
+              </li>
+              <li>
+                <strong className="text-foreground">Hosting:</strong> the site runs on our VPS; images for
+                community and encyclopedia media are stored on Cloudflare R2. Traffic is HTTPS only.
+              </li>
+              <li>
+                <strong className="text-foreground">Google Play:</strong> Google processes installs, crash
+                reports you opt into via the Play app, and the store listing. We do not use Firebase Analytics
+                or advertising SDKs in the app.
+              </li>
+              <li>
+                <strong className="text-foreground">Legal:</strong> if required by law, or to report confirmed
+                child sexual abuse material to NCMEC or the relevant authority.
+              </li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold text-foreground mb-2">6. Photos and device permissions</h2>
             <p>
-              The Site and the Android app are not intended for children under the age of 13. We do not knowingly collect personal information from children under 13. If we become aware that we have collected such information, we will take steps to delete it. The app is not directed to children and does not include ads or a marketplace.
+              The Android app uses the system photo picker when you choose a file for Studio or to publish. It
+              does not require Camera, Microphone, or all-files storage access. Photos stay on the device unless
+              you publish.
             </p>
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-foreground mb-2">10. Changes to This Policy</h2>
-            <p>
-              We may update this Privacy Policy from time to time. We will notify you of any significant changes by posting the new policy on this page and updating the &quot;Last updated&quot; date. Your continued use of the Site after changes constitutes acceptance of the updated policy.
+            <h2 className="text-lg font-semibold text-foreground mb-2">7. Retention</h2>
+            <ul className="list-disc pl-6 space-y-1">
+              <li>Account and public community posts stay until you delete them or we remove them for policy reasons</li>
+              <li>Reports are kept long enough to review and document the decision</li>
+              <li>Session tokens expire; refresh tokens can be revoked on sign-out</li>
+              <li>Server logs are kept only as needed for security and operations</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold text-foreground mb-2">8. Your rights and deletion</h2>
+            <p>You can access and edit your profile in the app (You → profile) and on the website.</p>
+            <p className="mt-2">
+              Delete the account in the Android app: <strong className="text-foreground">Settings → Delete
+              account</strong>. On the website: Profile edit → Delete my account, or email contact@wcwiki.org.
+            </p>
+            <p className="mt-2">
+              Deletion removes community paintings, comments, follows, saves, reports you filed, login, and
+              profile. Encyclopedia catalog edits may remain as public knowledge, attributed to a “Deleted
+              member”. Studio files on the phone are removed when you uninstall the app or we clear that
+              account’s local folder after sign-out of a deleted user.
             </p>
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-foreground mb-2">11. Contact Us</h2>
+            <h2 className="text-lg font-semibold text-foreground mb-2">9. Children</h2>
             <p>
-              If you have any questions about this Privacy Policy, please contact us at:
+              The Services are not directed to children under 13. You must be at least 13 to create an account.
+              We do not knowingly collect personal information from children under 13. If we learn that we have,
+              we will delete it. The app is not enrolled in Designed for Families and contains no ads.
             </p>
-            <p className="mt-2 font-medium text-foreground">
-              wcwiki.org<br />
-              Email: contact@wcwiki.org
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold text-foreground mb-2">10. Security</h2>
+            <p>
+              HTTPS in transit, hashed passwords, access-controlled admin tools, and per-account Studio files on
+              the device. No method of transmission is perfectly secure.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold text-foreground mb-2">11. International users</h2>
+            <p>
+              Servers may be located outside your country. By using the Services you understand that information
+              is processed where we operate. If you are in the EEA/UK you may request access, correction, deletion,
+              or a copy of your data at contact@wcwiki.org.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold text-foreground mb-2">12. Changes</h2>
+            <p>
+              We will post updates on this page and change the date above. Continued use after an update means
+              you accept the revised policy.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold text-foreground mb-2">13. Contact / child-safety point of contact</h2>
+            <p>
+              Dr. Dinu Sri Madusanka
+              <br />
+              wcWIKI / Clossyan Technologies Pvt Ltd (funding)
+              <br />
+              Email:{" "}
+              <a className="text-primary hover:underline" href="mailto:contact@wcwiki.org">
+                contact@wcwiki.org
+              </a>
+            </p>
+            <p className="mt-2">
+              Related:{" "}
+              <Link href="/terms" className="text-primary hover:underline">
+                Terms of Use
+              </Link>{" "}
+              ·{" "}
+              <Link href="/community-guidelines" className="text-primary hover:underline">
+                Community Guidelines
+              </Link>
             </p>
           </section>
         </div>

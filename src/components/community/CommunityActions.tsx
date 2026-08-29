@@ -134,6 +134,10 @@ export function CommunityActions({
         <option value="inappropriate">Inappropriate</option>
         <option value="copyright">Copyright</option>
         <option value="spam">Spam</option>
+        <option value="harassment">Harassment</option>
+        <option value="hate">Hate or abuse</option>
+        <option value="sexual">Sexual content</option>
+        <option value="child-safety">Child safety</option>
       </select>
     </div>
   );

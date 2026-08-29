@@ -3,8 +3,7 @@ import { db } from "@/lib/db";
 import { appError, appOkPrivate } from "@/lib/app-api";
 import { requireAppUser } from "@/lib/app-auth";
 import { findPublicArtwork, rateLimit } from "@/lib/community";
-
-const REASONS = new Set(["spam", "not-watercolor", "inappropriate", "copyright", "other"]);
+import { REPORT_REASONS, requireCommunityActive } from "@/lib/moderation";
 
 export async function POST(
   req: NextRequest,
@@ -12,6 +11,8 @@ export async function POST(
 ) {
   const auth = await requireAppUser(req);
   if (auth instanceof Response) return auth;
+  const active = await requireCommunityActive(auth.id);
+  if (active instanceof Response) return active;
   if (!rateLimit(`report:${auth.id}`, 20, 60 * 60 * 1000)) {
     return appError("RATE_LIMITED", "Too many reports this hour.", 429);
   }
@@ -28,7 +29,9 @@ export async function POST(
       data: {
         userId: auth.id,
         artworkId: artwork.id,
-        reason: REASONS.has(reason) ? reason : "other",
+        reportedUserId: artwork.authorId,
+        targetType: "ARTWORK",
+        reason: REPORT_REASONS.has(reason) ? reason : "other",
         details,
       },
     });

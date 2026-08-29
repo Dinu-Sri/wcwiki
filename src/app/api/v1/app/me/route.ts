@@ -83,7 +83,12 @@ export async function DELETE(req: NextRequest) {
       }),
       db.communityAppreciate.deleteMany({ where: { userId: auth.id } }),
       db.communitySave.deleteMany({ where: { userId: auth.id } }),
-      db.communityReport.deleteMany({ where: { userId: auth.id } }),
+      db.communityReport.deleteMany({
+        where: { OR: [{ userId: auth.id }, { reportedUserId: auth.id }] },
+      }),
+      db.communityBlock.deleteMany({
+        where: { OR: [{ blockerId: auth.id }, { blockedId: auth.id }] },
+      }),
       db.communityComment.deleteMany({ where: { userId: auth.id } }),
       db.referenceSave.deleteMany({ where: { userId: auth.id } }),
       db.notification.deleteMany({ where: { userId: auth.id } }),

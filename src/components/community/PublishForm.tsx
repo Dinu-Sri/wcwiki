@@ -22,6 +22,7 @@ export function PublishForm({
   const [saves, setSaves] = useState<SavedRef[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [acceptTerms, setAcceptTerms] = useState(false);
 
   const publishPath = lockedReference
     ? `/community/publish?reference=${encodeURIComponent(lockedReference.slug)}`
@@ -57,6 +58,10 @@ export function PublishForm({
       setError("Give the painting a title.");
       return;
     }
+    if (!acceptTerms) {
+      setError("Accept the Terms of Use and Community Guidelines to publish.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -82,6 +87,7 @@ export function PublishForm({
           width: uploadJson.data.width,
           height: uploadJson.data.height,
           referenceId: lockedReference?.slug || referenceSlug || undefined,
+          acceptTerms: true,
         }),
       });
       const publishJson = await publishRes.json();
@@ -225,9 +231,30 @@ export function PublishForm({
 
       {error ? <p className="text-sm text-red-700">{error}</p> : null}
 
+      <label className="flex items-start gap-2 text-xs text-muted">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={acceptTerms}
+          onChange={(event) => setAcceptTerms(event.target.checked)}
+          required
+        />
+        <span>
+          I painted this and it follows the{" "}
+          <Link href="/community-guidelines" className="text-primary hover:underline">
+            Community Guidelines
+          </Link>{" "}
+          and{" "}
+          <Link href="/terms" className="text-primary hover:underline">
+            Terms of Use
+          </Link>
+          .
+        </span>
+      </label>
+
       <button
         type="submit"
-        disabled={busy}
+        disabled={busy || !acceptTerms}
         className="rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-white hover:bg-primary/90 disabled:opacity-50"
       >
         {busy ? "Publishing…" : "Publish"}

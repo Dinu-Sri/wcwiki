@@ -15,6 +15,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { CommunityMasonry } from "@/components/community/CommunityMasonry";
 import { FollowButton } from "@/components/community/FollowButton";
+import { SafetyMenu } from "@/components/community/SafetyMenu";
 import { MemberList } from "@/components/community/MemberList";
 
 export const dynamic = "force-dynamic";
@@ -61,6 +62,13 @@ export default async function MemberPage({ params, searchParams }: Props) {
   const session = await auth();
   const viewerId = session?.user?.id || null;
 
+  const youBlocked =
+    viewerId && viewerId !== user.id
+      ? await db.communityBlock.findUnique({
+          where: { blockerId_blockedId: { blockerId: viewerId, blockedId: user.id } },
+          select: { id: true },
+        })
+      : null;
   const [artworks, followersCount, followingCount, youFollow] = await Promise.all([
     db.communityArtwork.findMany({
       where: { ...PUBLIC_ARTWORK_WHERE, authorId: user.id },
@@ -142,13 +150,20 @@ export default async function MemberPage({ params, searchParams }: Props) {
                 <h1 className="text-2xl font-bold">{user.name || "wcWIKI member"}</h1>
                 <p className="text-muted">@{user.username}</p>
               </div>
-              <FollowButton
-                username={user.username}
-                initialYouFollow={Boolean(youFollow)}
-                isSelf={isSelf}
-                signedIn={Boolean(viewerId)}
-                callbackUrl={`/members/${user.username}`}
-              />
+              <div className="flex flex-col items-end gap-2">
+                <FollowButton
+                  username={user.username}
+                  initialYouFollow={Boolean(youFollow)}
+                  isSelf={isSelf}
+                  signedIn={Boolean(viewerId)}
+                  callbackUrl={`/members/${user.username}`}
+                />
+                <SafetyMenu
+                  username={user.username}
+                  youBlocked={Boolean(youBlocked)}
+                  isSelf={isSelf}
+                />
+              </div>
             </div>
             {user.country ? <p className="text-sm text-muted mt-1">{user.country}</p> : null}
             {user.specializations.length > 0 ? (

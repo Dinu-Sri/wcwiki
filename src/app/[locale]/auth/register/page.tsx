@@ -12,9 +12,14 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!acceptedTerms) {
+      setError("Accept the Terms of Use and Community Guidelines to create an account.");
+      return;
+    }
     setError("");
     setLoading(true);
 
@@ -22,7 +27,7 @@ export default function RegisterPage() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({ name, email, password, acceptedTerms: true }),
       });
 
       const data = await res.json();
@@ -72,7 +77,13 @@ export default function RegisterPage() {
 
         {/* Google Sign Up */}
         <button
-          onClick={() => signIn("google", { callbackUrl: "/" })}
+          onClick={() => {
+            if (!acceptedTerms) {
+              setError("Accept the Terms of Use and Community Guidelines first.");
+              return;
+            }
+            signIn("google", { callbackUrl: "/" });
+          }}
           className="w-full flex items-center justify-center gap-3 px-4 py-2.5 bg-card border border-border rounded-xl text-sm font-medium text-foreground hover:bg-accent transition-colors mb-4 cursor-pointer"
         >
           <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -153,9 +164,34 @@ export default function RegisterPage() {
             />
           </div>
 
+          <label className="flex items-start gap-2 text-xs text-muted">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={acceptedTerms}
+              onChange={(event) => setAcceptedTerms(event.target.checked)}
+              required
+            />
+            <span>
+              I am 13 or older and I agree to the{" "}
+              <Link href="/terms" className="text-primary hover:underline">
+                Terms of Use
+              </Link>
+              ,{" "}
+              <Link href="/community-guidelines" className="text-primary hover:underline">
+                Community Guidelines
+              </Link>
+              , and{" "}
+              <Link href="/privacy" className="text-primary hover:underline">
+                Privacy Policy
+              </Link>
+              .
+            </span>
+          </label>
+
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !acceptedTerms}
             className="w-full py-2.5 bg-primary text-white rounded-xl text-sm font-medium hover:bg-primary-hover transition-colors disabled:opacity-50 cursor-pointer"
           >
             {loading ? "Creating account..." : "Create Account"}

@@ -46,7 +46,7 @@ export default function AdminUsersPage() {
   };
 
   const isSuperAdmin = session?.user?.role === "SUPER_ADMIN";
-  const roles = ["USER", "EDITOR", "APPROVER", "SUPER_ADMIN"];
+  const roles = ["USER", "EDITOR", "APPROVER", "COMMUNITY_ADMIN", "SUPER_ADMIN"];
 
   if (loading) {
     return (

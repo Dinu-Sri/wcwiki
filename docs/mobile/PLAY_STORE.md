@@ -20,6 +20,8 @@ Play Console accepts an **AAB**, not a debug-signed APK. Sideload testing uses t
 
 Privacy policy URL (required): `https://wcwiki.org/privacy`
 
+Closed-testing policy answers (UGC, block/report, reviewer admin, Data safety): `docs/mobile/PLAY_COMPLIANCE.md`.
+
 ## Data safety form
 
 Declare **no sale of data**. Data collected:

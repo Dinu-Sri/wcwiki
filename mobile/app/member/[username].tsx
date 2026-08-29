@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { CommunityArtworkCard } from "@/components/cards/CommunityArtworkCard";
 import { DetailHeader } from "@/components/DetailHeader";
 import { EmptyState } from "@/components/EmptyState";
@@ -11,9 +11,12 @@ import { Screen } from "@/components/Screen";
 import { StatusBlock } from "@/components/StatusBlock";
 import { useAsync } from "@/hooks/useAsync";
 import {
+  blockMember,
   fetchMember,
   fetchMemberFollowers,
   fetchMemberFollowing,
+  reportMember,
+  unblockMember,
 } from "@/src/api/community";
 import { asSlug } from "@/src/api/encyclopedia";
 import { route } from "@/src/navigation";
@@ -67,6 +70,59 @@ export default function MemberProfileScreen() {
                 setFollowersCount((count) => Math.max(0, count + (youFollow ? 1 : -1)))
               }
             />
+            {!data.isSelf ? (
+              <View style={{ gap: 8, marginTop: 8 }}>
+                <Pressable
+                  onPress={() =>
+                    Alert.alert(
+                      data.youBlocked ? "Unblock this member?" : "Block this member?",
+                      "Blocked members disappear from your Community feed.",
+                      [
+                        { text: "Cancel", style: "cancel" },
+                        {
+                          text: data.youBlocked ? "Unblock" : "Block",
+                          style: data.youBlocked ? "default" : "destructive",
+                          onPress: async () => {
+                            try {
+                              if (data.youBlocked) await unblockMember(data.username);
+                              else await blockMember(data.username);
+                              reload();
+                            } catch {
+                              Alert.alert("Could not update", "Try again in a moment.");
+                            }
+                          },
+                        },
+                      ]
+                    )
+                  }
+                >
+                  <Text style={styles.safety}>{data.youBlocked ? "Unblock" : "Block"}</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() =>
+                    Alert.alert("Report this member", undefined, [
+                      { text: "Cancel", style: "cancel" },
+                      {
+                        text: "Inappropriate",
+                        onPress: () =>
+                          reportMember(data.username, "inappropriate").then(() =>
+                            Alert.alert("Reported", "Community staff will review this member.")
+                          ),
+                      },
+                      {
+                        text: "Harassment",
+                        onPress: () =>
+                          reportMember(data.username, "harassment").then(() =>
+                            Alert.alert("Reported", "Community staff will review this member.")
+                          ),
+                      },
+                    ])
+                  }
+                >
+                  <Text style={styles.safety}>Report member</Text>
+                </Pressable>
+              </View>
+            ) : null}
           </View>
           {data.bio ? <Text style={styles.bio}>{data.bio}</Text> : null}
           <View style={styles.statRow}>
@@ -198,6 +254,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.textSecondary,
     marginTop: 4,
+  },
+  safety: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
+    color: colors.teal,
+    textAlign: "right",
   },
   meta: {
     fontFamily: fonts.sansRegular,

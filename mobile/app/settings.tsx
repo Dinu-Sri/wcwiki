@@ -9,7 +9,8 @@ import { colors, fonts, spacing } from "@/theme/tokens";
 
 const LINKS = [
   { label: "About wcWIKI", url: "https://wcwiki.org/about" },
-  { label: "Terms", url: "https://wcwiki.org/terms" },
+  { label: "Terms of Use", url: "https://wcwiki.org/terms" },
+  { label: "Community Guidelines", url: "https://wcwiki.org/community-guidelines" },
   { label: "Privacy Policy", url: "https://wcwiki.org/privacy" },
 ];
 
@@ -81,7 +82,7 @@ export default function SettingsScreen() {
       ))}
       <View style={styles.meta}>
         <Text style={styles.metaText}>wcWIKI for Android</Text>
-        <Text style={styles.metaText}>Version 0.1.5</Text>
+        <Text style={styles.metaText}>Version 0.1.6</Text>
       </View>
     </Screen>
   );

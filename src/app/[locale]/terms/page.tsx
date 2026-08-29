@@ -26,14 +26,22 @@ export default function TermsOfUsePage() {
           <section>
             <h2 className="text-lg font-semibold text-foreground mb-2">1. Acceptance of Terms</h2>
             <p>
-              By accessing and using wcwiki.org (the &quot;Site&quot;), you agree to be bound by these Terms of Use. If you do not agree to these terms, please do not use the Site. We reserve the right to modify these terms at any time, and your continued use of the Site constitutes acceptance of any changes.
+              By accessing wcwiki.org or the wcWIKI Android app (together, the &quot;Services&quot;), you agree to these Terms of Use, the{" "}
+              <Link href="/community-guidelines" className="text-primary hover:underline">
+                Community Guidelines
+              </Link>
+              , and the{" "}
+              <Link href="/privacy" className="text-primary hover:underline">
+                Privacy Policy
+              </Link>
+              . If you do not agree, do not use the Services. You must accept these terms before you create an account or upload a painting, comment, or other user-generated content.
             </p>
           </section>
 
           <section>
             <h2 className="text-lg font-semibold text-foreground mb-2">2. Description of Service</h2>
             <p>
-              wcwiki.org is a community-driven encyclopedia dedicated to watercolor art. The Site provides a searchable database of watercolor artists, paintings, and articles. Users can browse content, create accounts, and contribute edits and articles subject to editorial review.
+              wcWIKI is a watercolor encyclopedia and study app operated by Dr. Dinu Sri Madusanka, funded through Clossyan Technologies Pvt Ltd. You can browse artists, paintings, articles, and painting references; study in Studio; and, if you have an account, publish finished paintings, follow members, comment, appreciate, save, report, and block.
             </p>
           </section>
 
@@ -42,8 +50,8 @@ export default function TermsOfUsePage() {
             <ul className="list-disc pl-6 space-y-1">
               <li>You must provide accurate and complete information when creating an account.</li>
               <li>You are responsible for maintaining the security of your account credentials.</li>
-              <li>You must be at least 13 years of age to create an account.</li>
-              <li>We reserve the right to suspend or terminate accounts that violate these terms.</li>
+              <li>You must be at least 13 years of age to create an account. The Services are not directed to children under 13.</li>
+              <li>We may hide content, suspend, or delete accounts that violate these terms or the Community Guidelines, including after a user report.</li>
               <li>You are responsible for all activity that occurs under your account.</li>
             </ul>
           </section>
@@ -58,6 +66,13 @@ export default function TermsOfUsePage() {
               <li>Agree that your contributions may be edited, modified, or removed at the discretion of our editorial team.</li>
             </ul>
 
+            <h3 className="text-base font-medium text-foreground mt-3 mb-1">Community paintings and comments</h3>
+            <p>
+              Paintings, comments, and profiles you publish are public. You must only upload work you created or
+              have the right to share. We may remove UGC that breaks these terms. Other members can report content
+              or users and block users from inside the app and website.
+            </p>
+
             <h3 className="text-base font-medium text-foreground mt-3 mb-1">Artwork and Images</h3>
             <p>
               All artworks displayed on the Site are presented for educational and informational purposes only under fair use principles. All rights to artworks remain with their respective creators and rights holders. If you are a rights holder and believe your work is displayed improperly, please contact us for prompt resolution.
@@ -71,7 +86,9 @@ export default function TermsOfUsePage() {
               <li>Submit false, misleading, or inaccurate information</li>
               <li>Impersonate any person or entity</li>
               <li>Upload content that infringes on copyrights, trademarks, or other intellectual property rights</li>
-              <li>Submit harmful, abusive, defamatory, or offensive content</li>
+              <li>Submit harmful, abusive, defamatory, hateful, sexually explicit, or harassing content</li>
+              <li>Create, upload, or share child sexual abuse or exploitation material (CSAM) — this is strictly prohibited and will be removed and reported</li>
+              <li>Use comments, follows, or profiles to bully, threaten, or impersonate others</li>
               <li>Attempt to gain unauthorized access to the Site, other accounts, or our systems</li>
               <li>Use automated tools to scrape, crawl, or harvest data from the Site without permission</li>
               <li>Interfere with or disrupt the Site or its infrastructure</li>
@@ -129,13 +146,22 @@ export default function TermsOfUsePage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-foreground mb-2">12. Contact Us</h2>
+            <h2 className="text-lg font-semibold text-foreground mb-2">12. Moderation</h2>
             <p>
-              If you have any questions about these Terms of Use, please contact us at:
+              Community admins review in-app reports. They may hide a painting, delete a comment, or suspend a
+              member. You can report a painting, a comment, or a member, and you can block a member so you no
+              longer see their posts or interact with them. There is no private chat. Details:{" "}
+              <Link href="/community-guidelines" className="text-primary hover:underline">
+                Community Guidelines
+              </Link>
+              .
             </p>
-            <p className="mt-2 font-medium text-foreground">
-              wcwiki.org<br />
-              Email: contact@wcwiki.org
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold text-foreground mb-2">13. Contact Us</h2>
+            <p>
+              Operator: Dr. Dinu Sri Madusanka. Child-safety and legal notices: contact@wcwiki.org
             </p>
           </section>
         </div>

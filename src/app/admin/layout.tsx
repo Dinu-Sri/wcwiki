@@ -15,7 +15,10 @@ export default async function AdminLayout({
     redirect("/auth/login");
   }
 
-  if (session.user.role !== "SUPER_ADMIN" && session.user.role !== "APPROVER") {
+  const role = session.user.role;
+  const communityStaff = role === "SUPER_ADMIN" || role === "COMMUNITY_ADMIN";
+  const cmsStaff = role === "SUPER_ADMIN" || role === "APPROVER";
+  if (!communityStaff && !cmsStaff) {
     redirect("/dashboard?error=forbidden");
   }
 
@@ -32,6 +35,16 @@ export default async function AdminLayout({
           </p>
         </div>
         <nav className="p-2 space-y-0.5 text-sm">
+          {communityStaff ? (
+            <Link
+              href="/admin/community"
+              className="block px-3 py-2 rounded-lg text-foreground hover:bg-accent transition-colors"
+            >
+              Community reports
+            </Link>
+          ) : null}
+          {cmsStaff ? (
+            <>
           <Link
             href="/admin"
             className="block px-3 py-2 rounded-lg text-foreground hover:bg-accent transition-colors"
@@ -102,6 +115,8 @@ export default async function AdminLayout({
               </Link>
             </>
           )}
+            </>
+          ) : null}
         </nav>
       </aside>
 

@@ -156,7 +156,7 @@ export default function DashboardPage() {
     }
   };
 
-  const ROLE_LEVEL: Record<string, number> = { USER: 0, EDITOR: 1, APPROVER: 2, SUPER_ADMIN: 3 };
+  const ROLE_LEVEL: Record<string, number> = { USER: 0, EDITOR: 1, APPROVER: 2, COMMUNITY_ADMIN: 2, SUPER_ADMIN: 3 };
   const userLevel = ROLE_LEVEL[session.user.role as string] || 0;
 
   const handleClaim = async (id: string) => {

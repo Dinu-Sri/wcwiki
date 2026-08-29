@@ -21,6 +21,13 @@ export async function GET(
     }
 
     const viewerId = await getAppUserId(req);
+    const blocked =
+      viewerId && viewerId !== user.id
+        ? await db.communityBlock.findUnique({
+            where: { blockerId_blockedId: { blockerId: viewerId, blockedId: user.id } },
+            select: { id: true },
+          })
+        : null;
     const [artworks, followersCount, followingCount, youFollow] = await Promise.all([
       db.communityArtwork.findMany({
         where: { ...PUBLIC_ARTWORK_WHERE, authorId: user.id },
@@ -54,6 +61,7 @@ export async function GET(
       followersCount,
       followingCount,
       youFollow: Boolean(youFollow),
+      youBlocked: Boolean(blocked),
       isSelf: viewerId === user.id,
       artworks: artworks.map((row) => serializeCommunityArtwork(row)),
     });

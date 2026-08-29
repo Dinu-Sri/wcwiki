@@ -2,6 +2,7 @@ const ROLE_HIERARCHY: Record<string, number> = {
   USER: 0,
   EDITOR: 1,
   APPROVER: 2,
+  COMMUNITY_ADMIN: 2,
   SUPER_ADMIN: 3,
 };
 

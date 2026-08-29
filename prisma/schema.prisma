@@ -72,6 +72,9 @@ model User {
   watercolorStartYear Int?
   portfolioImages     String[] @default([])
 
+  acceptedTermsAt DateTime?
+  suspendedAt     DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -100,6 +103,10 @@ model User {
   communityComments    CommunityComment[]
   following            CommunityFollow[]     @relation("UserFollowing")
   followers            CommunityFollow[]     @relation("UserFollowers")
+  communityBlocksMade      CommunityBlock[]  @relation("Blocker")
+  communityBlocksReceived  CommunityBlock[]  @relation("Blocked")
+  communityReportsReviewed CommunityReport[] @relation("ReportReviewer")
+  reportedAsUser           CommunityReport[] @relation("ReportedUser")
 
   @@index([username])
 }
@@ -123,6 +130,7 @@ enum UserRole {
   USER
   EDITOR
   APPROVER
+  COMMUNITY_ADMIN
   SUPER_ADMIN
 }
 
@@ -404,20 +412,58 @@ model CommunitySave {
   @@index([artworkId])
 }
 
-model CommunityReport {
-  id        String  @id @default(cuid())
-  userId    String
-  artworkId String
-  reason    String
-  details   String? @db.Text
+enum CommunityReportTarget {
+  ARTWORK
+  COMMENT
+  USER
+}
 
-  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  artwork CommunityArtwork @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+enum CommunityReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
+model CommunityReport {
+  id             String                 @id @default(cuid())
+  userId         String
+  artworkId      String?
+  commentId      String?
+  reportedUserId String?
+  targetType     CommunityReportTarget  @default(ARTWORK)
+  status         CommunityReportStatus  @default(OPEN)
+  reason         String
+  details        String?                @db.Text
+  reviewedById   String?
+  reviewedAt     DateTime?
+  resolution     String?
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artwork      CommunityArtwork? @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  comment      CommunityComment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  reportedUser User?             @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  reviewedBy   User?             @relation("ReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
 
+  @@index([status, createdAt])
   @@index([artworkId, createdAt])
   @@index([userId])
+  @@index([reportedUserId])
+}
+
+model CommunityBlock {
+  id        String @id @default(cuid())
+  blockerId String
+  blockedId String
+
+  blocker User @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
 }
 
 model CommunityComment {
@@ -428,6 +474,7 @@ model CommunityComment {
 
   user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   artwork CommunityArtwork @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  reports CommunityReport[]
 
   createdAt DateTime @default(now())
 

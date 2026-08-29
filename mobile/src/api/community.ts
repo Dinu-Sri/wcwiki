@@ -104,6 +104,32 @@ export function reportCommunityArtwork(idOrSlug: string, reason: string) {
   );
 }
 
+export function reportComment(idOrSlug: string, commentId: string, reason: string) {
+  return apiPost<{ reported: boolean }>(
+    `/api/v1/app/community/${encodeURIComponent(idOrSlug)}/comments/report`,
+    { commentId, reason }
+  );
+}
+
+export function reportMember(username: string, reason: string) {
+  return apiPost<{ reported: boolean }>(
+    `/api/v1/app/members/${encodeURIComponent(username)}/report`,
+    { reason }
+  );
+}
+
+export function blockMember(username: string) {
+  return apiPost<{ blocked: boolean }>(
+    `/api/v1/app/members/${encodeURIComponent(username)}/block`
+  );
+}
+
+export function unblockMember(username: string) {
+  return apiDelete<{ blocked: boolean }>(
+    `/api/v1/app/members/${encodeURIComponent(username)}/block`
+  );
+}
+
 export function publishArtwork(input: {
   title: string;
   note?: string;
@@ -113,6 +139,7 @@ export function publishArtwork(input: {
   height?: number;
   referenceId?: string;
   techniques?: string[];
+  acceptTerms?: boolean;
 }) {
   return apiPost<CommunityArtwork>("/api/v1/app/community", input);
 }
@@ -138,7 +165,7 @@ export function fetchComments(idOrSlug: string) {
 export function postComment(idOrSlug: string, body: string) {
   return apiPost<CommunityComment>(
     `/api/v1/app/community/${encodeURIComponent(idOrSlug)}/comments`,
-    { body }
+    { body, acceptTerms: true }
   );
 }
 

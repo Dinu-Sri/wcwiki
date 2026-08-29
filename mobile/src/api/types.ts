@@ -154,6 +154,7 @@ export type MemberProfile = {
   followersCount?: number;
   followingCount?: number;
   youFollow?: boolean;
+  youBlocked?: boolean;
   isSelf?: boolean;
   artworks: CommunityArtwork[];
 };

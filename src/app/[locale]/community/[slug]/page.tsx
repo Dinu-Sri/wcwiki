@@ -9,6 +9,7 @@ import { Footer } from "@/components/layout/Footer";
 import { CommunityActions } from "@/components/community/CommunityActions";
 import { FollowButton } from "@/components/community/FollowButton";
 import { CommentThread } from "@/components/community/CommentThread";
+import { SafetyMenu } from "@/components/community/SafetyMenu";
 
 export const dynamic = "force-dynamic";
 
@@ -154,6 +155,11 @@ export default async function CommunityArtworkPage({ params }: Props) {
           initialCount={item.appreciateCount}
           isOwner={item.author.isSelf}
         />
+        {item.author.username ? (
+          <div className="mt-3">
+            <SafetyMenu username={item.author.username} isSelf={item.author.isSelf} />
+          </div>
+        ) : null}
         <CommentThread
           slug={item.slug}
           signedIn={Boolean(session?.user?.id)}

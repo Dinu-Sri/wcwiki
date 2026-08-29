@@ -15,6 +15,9 @@ import {
   fetchCommunityArtwork,
   postComment,
   reportCommunityArtwork,
+  reportComment,
+  reportMember,
+  blockMember,
   saveCommunityArtwork,
   unappreciateArtwork,
   unsaveCommunityArtwork,
@@ -71,20 +74,40 @@ export default function CommunityArtworkScreen() {
   }
 
   function onReport() {
-    Alert.alert("Report this painting", "Tell us why it should be reviewed.", [
+    Alert.alert("Safety", "Report this painting, report the painter, or block them.", [
       { text: "Cancel", style: "cancel" },
       {
-        text: "Not watercolor",
-        onPress: () => reportCommunityArtwork(slug, "not-watercolor").catch(() => null),
+        text: "Report painting",
+        onPress: () =>
+          Alert.alert("Why?", undefined, [
+            { text: "Cancel", style: "cancel" },
+            { text: "Inappropriate", onPress: () => reportCommunityArtwork(slug, "inappropriate").catch(() => null) },
+            { text: "Harassment", onPress: () => reportCommunityArtwork(slug, "harassment").catch(() => null) },
+            { text: "Copyright", onPress: () => reportCommunityArtwork(slug, "copyright").catch(() => null) },
+          ]),
       },
-      {
-        text: "Inappropriate",
-        onPress: () => reportCommunityArtwork(slug, "inappropriate").catch(() => null),
-      },
-      {
-        text: "Copyright",
-        onPress: () => reportCommunityArtwork(slug, "copyright").catch(() => null),
-      },
+      data?.author.username && !data.author.isSelf
+        ? {
+            text: "Report member",
+            onPress: () =>
+              reportMember(data.author.username!, "inappropriate")
+                .then(() => Alert.alert("Reported", "Community staff will review this member."))
+                .catch(() => null),
+          }
+        : { text: "Cancel", style: "cancel" },
+      data?.author.username && !data.author.isSelf
+        ? {
+            text: "Block member",
+            style: "destructive",
+            onPress: () =>
+              blockMember(data.author.username!)
+                .then(() => {
+                  Alert.alert("Blocked", "You will not see this member’s posts.");
+                  router.replace(route("/community"));
+                })
+                .catch(() => null),
+          }
+        : { text: "Cancel", style: "cancel" },
     ]);
   }
 
@@ -201,10 +224,26 @@ export default function CommunityArtworkScreen() {
             <Text style={styles.commentEmpty}>Be the first to leave a note about this painting.</Text>
           ) : (
             thread.map((comment) => (
-              <View key={comment.id} style={styles.comment}>
+              <Pressable
+                key={comment.id}
+                onLongPress={() => {
+                  if (!user || comment.author.id === user.id) return;
+                  Alert.alert("Report this comment?", undefined, [
+                    { text: "Cancel", style: "cancel" },
+                    {
+                      text: "Report",
+                      onPress: () =>
+                        reportComment(slug, comment.id, "inappropriate")
+                          .then(() => Alert.alert("Reported", "Community staff will review this comment."))
+                          .catch(() => null),
+                    },
+                  ]);
+                }}
+                style={styles.comment}
+              >
                 <Text style={styles.commentAuthor}>{comment.author.name}</Text>
                 <Text style={styles.commentBody}>{comment.body}</Text>
-              </View>
+              </Pressable>
             ))
           )}
           <TextInput

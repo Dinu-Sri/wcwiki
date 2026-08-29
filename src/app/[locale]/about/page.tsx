@@ -35,6 +35,14 @@ export default function AboutPage() {
               a review process to maintain quality and accuracy.
             </p>
 
+            <h2 className="text-xl font-semibold text-foreground mt-8 mb-3">Who runs wcWIKI</h2>
+            <p>
+              wcWIKI is developed by Dr. Dinu Sri Madusanka and funded through Clossyan Technologies
+              Pvt Ltd. The Android app is listed on Google Play under that personal developer account.
+              Community paintings, comments, and follows are moderated: members can report and block, and
+              community admins can hide work or suspend accounts. Contact: contact@wcwiki.org.
+            </p>
+
             <h2 className="text-xl font-semibold text-foreground mt-8 mb-3">Educational Use</h2>
             <p>
               All artworks featured on wcWIKI are displayed for educational and informational purposes only.

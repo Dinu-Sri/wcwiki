@@ -4,7 +4,14 @@ import { db } from "@/lib/db";
 
 export async function POST(req: NextRequest) {
   try {
-    const { name, email, password } = await req.json();
+    const { name, email, password, acceptedTerms } = await req.json();
+
+    if (!acceptedTerms) {
+      return NextResponse.json(
+        { error: "Accept the Terms of Use and Community Guidelines to create an account." },
+        { status: 400 }
+      );
+    }
 
     if (!name || !email || !password) {
       return NextResponse.json(
@@ -37,6 +44,7 @@ export async function POST(req: NextRequest) {
         name,
         email,
         hashedPassword,
+        acceptedTermsAt: new Date(),
         role: role as "USER" | "SUPER_ADMIN",
       },
     });

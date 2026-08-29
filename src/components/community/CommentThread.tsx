@@ -51,7 +51,7 @@ export function CommentThread({
       const res = await fetch(`/api/v1/app/community/${encodeURIComponent(slug)}/comments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body: body.trim() }),
+        body: JSON.stringify({ body: body.trim(), acceptTerms: true }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error?.message || "Could not post.");
@@ -112,15 +112,36 @@ export function CommentThread({
                   </span>
                 </p>
                 <p className="text-sm text-foreground whitespace-pre-line">{comment.body}</p>
+                <div className="mt-1 flex gap-3">
                 {viewerId && viewerId === comment.author.id ? (
                   <button
                     type="button"
                     onClick={() => remove(comment.id)}
-                    className="mt-1 text-xs text-muted hover:text-foreground"
+                    className="text-xs text-muted hover:text-foreground"
                   >
                     Remove
                   </button>
                 ) : null}
+                {viewerId && viewerId !== comment.author.id ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetch(
+                        `/api/v1/app/community/${encodeURIComponent(slug)}/comments/report`,
+                        {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ commentId: comment.id, reason: "inappropriate" }),
+                        }
+                      );
+                      alert("Thanks. Community staff will review this comment.");
+                    }}
+                    className="text-xs text-muted hover:text-foreground"
+                  >
+                    Report
+                  </button>
+                ) : null}
+                </div>
               </div>
             </article>
           ))

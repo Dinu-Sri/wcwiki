@@ -97,6 +97,9 @@ export function Footer() {
             <Link href="/terms" className="hover:text-foreground transition-colors">
               Terms of Use
             </Link>
+            <Link href="/community-guidelines" className="hover:text-foreground transition-colors">
+              Community Guidelines
+            </Link>
             <span className="hidden sm:inline">·</span>
             <p className="hidden sm:inline">All artworks are for educational purposes only.</p>
           </div>

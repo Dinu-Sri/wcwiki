@@ -36,6 +36,8 @@ export function UserMenu() {
 
   const isAdmin =
     session.user.role === "SUPER_ADMIN" || session.user.role === "APPROVER";
+  const isCommunityAdmin =
+    session.user.role === "SUPER_ADMIN" || session.user.role === "COMMUNITY_ADMIN";
   const initial = session.user.name?.charAt(0)?.toUpperCase() || "U";
 
   return (
@@ -89,6 +91,15 @@ export function UserMenu() {
             Edit profile
           </Link>
 
+          {isCommunityAdmin && (
+            <Link
+              href="/admin/community"
+              onClick={() => setOpen(false)}
+              className="block px-4 py-2 text-sm text-foreground hover:bg-accent transition-colors"
+            >
+              Community reports
+            </Link>
+          )}
           {isAdmin && (
             <Link
               href="/admin"

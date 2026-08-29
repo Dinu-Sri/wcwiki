@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
+import { Linking, Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { Screen } from "@/components/Screen";
 import { ApiError } from "@/src/api/client";
@@ -18,9 +18,14 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const google = useGoogleSignIn(setError);
 
   async function onSubmit() {
+    if (!acceptedTerms) {
+      setError("Accept the Terms of Use and Community Guidelines to create an account.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -80,6 +85,25 @@ export default function RegisterScreen() {
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
+      <Pressable onPress={() => setAcceptedTerms((value) => !value)} style={{ flexDirection: "row", gap: 10, marginBottom: 16 }}>
+        <View
+          style={{
+            width: 20,
+            height: 20,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 4,
+            backgroundColor: acceptedTerms ? colors.teal : "transparent",
+          }}
+        />
+        <Text style={{ flex: 1, fontFamily: fonts.sansRegular, fontSize: 13, color: colors.textSecondary, lineHeight: 18 }}>
+          I am 13 or older and I agree to the Terms of Use, Community Guidelines, and Privacy Policy.
+        </Text>
+      </Pressable>
+      <Pressable onPress={() => Linking.openURL("https://wcwiki.org/community-guidelines")}>
+        <Text style={styles.link}>Read Community Guidelines</Text>
+      </Pressable>
+
       <PrimaryButton label={busy ? "Creating…" : "Create wcWIKI Account"} onPress={onSubmit} />
 
       {google.enabled ? (
@@ -88,6 +112,10 @@ export default function RegisterScreen() {
             variant="secondary"
             label="Continue with Google"
             onPress={() => {
+              if (!acceptedTerms) {
+                setError("Accept the Terms of Use and Community Guidelines first.");
+                return;
+              }
               setError(null);
               google.prompt();
             }}

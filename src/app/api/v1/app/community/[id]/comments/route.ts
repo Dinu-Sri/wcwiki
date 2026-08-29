@@ -1,13 +1,14 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { appError, appOk, appOkPrivate } from "@/lib/app-api";
-import { requireAppUser } from "@/lib/app-auth";
+import { getAppUserId, requireAppUser } from "@/lib/app-auth";
 import {
   findPublicArtwork,
   notifyUser,
   rateLimit,
   serializeComment,
 } from "@/lib/community";
+import { blockedUserIdsFor, requireCommunityActive } from "@/lib/moderation";
 
 const commentInclude = {
   user: { select: { id: true, name: true, username: true, image: true } },
@@ -22,8 +23,13 @@ export async function GET(
     const artwork = await findPublicArtwork(id);
     if (!artwork) return appError("ARTWORK_NOT_FOUND", "This painting was not found.", 404);
 
+    const viewerId = await getAppUserId(req);
+    const blockedIds = await blockedUserIdsFor(viewerId);
     const rows = await db.communityComment.findMany({
-      where: { artworkId: artwork.id },
+      where: {
+        artworkId: artwork.id,
+        ...(blockedIds.size ? { userId: { notIn: [...blockedIds] } } : {}),
+      },
       orderBy: { createdAt: "asc" },
       take: 80,
       include: commentInclude,
@@ -41,6 +47,12 @@ export async function POST(
 ) {
   const auth = await requireAppUser(req);
   if (auth instanceof Response) return auth;
+  const bodyPreview = await req.clone().json().catch(() => ({}));
+  const active = await requireCommunityActive(auth.id, {
+    requireTerms: true,
+    acceptTerms: Boolean(bodyPreview?.acceptTerms),
+  });
+  if (active instanceof Response) return active;
   if (!rateLimit(`comment:${auth.id}`, 40, 60 * 60 * 1000)) {
     return appError("RATE_LIMITED", "Too many comments this hour.", 429);
   }
