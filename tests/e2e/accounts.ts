@@ -1,0 +1,5 @@
+/** Accounts that exist only in the throwaway test database. */
+export const password = "test-only-password";
+export const editor = { name: "Test Editor", email: "editor@example.org" };
+export const approver = { name: "Test Approver", email: "approver@example.org" };
+export const artist = { name: "Test Watercolourist", slug: "test-watercolourist", bio: "Paints rivers." };

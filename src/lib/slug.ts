@@ -17,7 +17,7 @@ export async function generateSlug(
     .replace(/^-|-$/g, "")
     .slice(0, 80);
 
-  let slug = base || "untitled";
+  const slug = base || "untitled";
   let counter = 0;
 
   while (true) {

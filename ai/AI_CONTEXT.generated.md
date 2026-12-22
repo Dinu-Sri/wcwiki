@@ -43,7 +43,7 @@ sending low-detail vision requests.
 6. Follow search auto-suggest quality rules
 7. Preserve existing features — no unnecessary rewrites
 8. All UI strings use next-intl (10 locales)
-9. Build must pass (`npm run lint` + `npm run build`) before push
+9. Build must pass (`npm run lint` + `npm run typecheck` + `npm test` + `npm run build`) before push
 10. Performance & security best practices
 
 ## Change Checklist

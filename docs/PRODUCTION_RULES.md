@@ -120,6 +120,7 @@ Auto-suggest MUST follow these rules (see `docs/SEARCH-RULES.md` for full spec):
 
 ```bash
 npm run lint   # Must pass
+npm run typecheck && npm test  # Must pass
 npm run build  # Must succeed
 ```
 

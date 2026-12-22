@@ -275,4 +275,16 @@ The website would not start.
 
 ---
 
-*Last updated: 2026-08-26*
+## 14. Migrations Could Not Build a New Database
+
+**Status**: RESOLVED (2026-12-22)
+
+**Symptom**: On an empty database `prisma migrate deploy` failed with ``syntax error at or near "\u{feff}"``.
+
+**Root Cause**: The first migration file began with a byte-order mark. Production never ran it, because it is not baselined (#10, #12) and falls back to `db push`.
+
+**Fix**: Removed the mark. SQL is otherwise unchanged. `npm run test:db` now builds its database from the migrations, and GitHub checks that the result matches `schema.prisma`.
+
+---
+
+*Last updated: 2026-12-22*

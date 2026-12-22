@@ -354,7 +354,7 @@ export function StudioWorkspace({ title, imageUrl, backHref, backLabel, referenc
     }
 
     const start = drag.box;
-    let next = { ...start };
+    const next = { ...start };
     if (drag.handle.includes("w")) {
       next.x = start.x + (x - drag.x);
       next.w = start.w - (x - drag.x);

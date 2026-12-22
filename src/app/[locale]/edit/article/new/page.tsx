@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -140,9 +141,9 @@ function NewArticleForm() {
       <main className="min-h-screen bg-background">
         <div className="max-w-3xl mx-auto px-4 py-10">
           <nav className="flex items-center gap-1.5 text-xs text-muted mb-6">
-            <a href="/" className="hover:text-foreground">Home</a>
+            <Link href="/" className="hover:text-foreground">Home</Link>
             <span>/</span>
-            <a href="/articles" className="hover:text-foreground">Articles</a>
+            <Link href="/articles" className="hover:text-foreground">Articles</Link>
             <span>/</span>
             <span className="text-foreground">New Article</span>
           </nav>

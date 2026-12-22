@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -150,9 +151,9 @@ export default function EditPaintingPage({
       <main className="min-h-screen bg-background">
         <div className="max-w-3xl mx-auto px-4 py-10">
           <nav className="flex items-center gap-1.5 text-xs text-muted mb-6">
-            <a href="/" className="hover:text-foreground">Home</a>
+            <Link href="/" className="hover:text-foreground">Home</Link>
             <span>/</span>
-            <a href="/paintings" className="hover:text-foreground">Paintings</a>
+            <Link href="/paintings" className="hover:text-foreground">Paintings</Link>
             <span>/</span>
             <a href={`/paintings/${painting.slug}`} className="hover:text-foreground">{painting.title}</a>
             <span>/</span>

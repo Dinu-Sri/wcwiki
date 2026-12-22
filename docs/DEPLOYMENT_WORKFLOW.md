@@ -10,7 +10,7 @@
 ```
 Local VS Code → git push → GitHub (master) → GHCR image build → VPS git pull → Portainer redeploy
 
-The Expo app in `mobile/` and specs in `docs/mobile/` are in the same GitHub repo. They are excluded from the Docker build (`.dockerignore`) and from `docker-image.yml` / `production-check.yml` via `paths-ignore`. Mobile-only pushes must not rebuild `ghcr.io/dinu-sri/wcwiki:latest`.
+The Expo app in `mobile/` and specs in `docs/mobile/` are in the same GitHub repo. They are excluded from the Docker build (`.dockerignore`) and from `docker-image.yml` via `paths-ignore`. Mobile-only pushes must not rebuild `ghcr.io/dinu-sri/wcwiki:latest`.
 ```
 
 ---
@@ -20,6 +20,8 @@ The Expo app in `mobile/` and specs in `docs/mobile/` are in the same GitHub rep
 Run these before every push to master:
 
 - [ ] `npm run lint` — passes with zero errors
+- [ ] `npm run typecheck` and `npm test` — pass
+- [ ] `npm run test:db` and `npm run test:e2e` — pass (GitHub also runs both before building the image)
 - [ ] `npm run build` — succeeds without warnings
 - [ ] `docker compose -f docker-compose.yml config` — validates
 - [ ] Manually test the changed feature in dev (`npm run dev`)
@@ -41,9 +43,9 @@ ROLLBACK: git revert <hash>"
 git push origin master
 ```
 
-Wait for GitHub Actions to build & push the Docker image:
+Wait for GitHub Actions to run the checks, then build & push the Docker image. If a check fails, no image is built and production is unaffected:
 - Workflow: `.github/workflows/docker-image.yml`
-- Image: `ghcr.io/dinu-sri/wcwiki:latest`
+- Image: `ghcr.io/dinu-sri/wcwiki:latest`, also tagged `sha-<commit>` so an earlier build can be redeployed
 - Monitor: GitHub → Actions tab
 
 ---

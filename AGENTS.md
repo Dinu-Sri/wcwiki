@@ -164,8 +164,11 @@ npm run dev                      # Start dev server at http://localhost:3000
 |---------|---------|
 | `npm run dev` | Start Next.js dev server |
 | `npm run build` | Production build check |
-| `npm run lint` | Run ESLint (currently cannot start, see `docs/ENGINEERING_ROADMAP.md` 1.1) |
-| `npm test` | Run the automated tests (Vitest) |
+| `npm run lint` | Run ESLint. Errors fail the build; warnings are known debt |
+| `npm run typecheck` | Check TypeScript, including the tests |
+| `npm test` | Fast tests, no services needed |
+| `npm run test:db` | API tests on a real database. Needs `TEST_DATABASE_URL` |
+| `npm run test:e2e` | Browser tests on the production build. Needs `E2E_DATABASE_URL`, Chrome and `npm run build` first |
 | `npm run db:push` | Push Prisma schema to DB (no migration file) |
 | `npm run db:migrate` | Interactive Prisma migration |
 | `npm run db:seed` | Seed sample data |
@@ -209,6 +212,7 @@ ROLLBACK: <how to undo this change>
 ### Local → GitHub
 ```bash
 npm run lint                 # Must pass
+npm run typecheck            # Must pass
 npm test                     # Must pass
 npm run build                # Must succeed
 git add .
@@ -217,7 +221,7 @@ git push origin master
 ```
 
 ### GitHub → VPS (Portainer)
-1. GitHub Actions builds & pushes `ghcr.io/dinu-sri/wcwiki:latest` on master push
+1. GitHub Actions runs every check, then builds & pushes `ghcr.io/dinu-sri/wcwiki:latest` and `:sha-<commit>` on master push. If a check fails, no image is built
 2. SSH to VPS: `ssh user@vps`
 3. `cd /opt/wcwiki && git pull origin master`
 4. If auto-rebuild hook is installed, Docker rebuilds automatically
@@ -284,6 +288,9 @@ When stack, deployment, environment variables, known errors, or architecture cha
 - **Edit proposals**: Only fields listed in `src/lib/editable-fields.ts` can be changed through `/api/edits`.
 - **Stored HTML**: Always render it through `sanitizeRichHtml`, `highlightHtml` or `jsonLdHtml`. Never pass stored text straight to `dangerouslySetInnerHTML`.
 - **Public uploads**: `/uploads/*` serves image files only; `logs/` is never served.
+- **Tests erase their database**: `TEST_DATABASE_URL` and `E2E_DATABASE_URL` must be local databases whose names end in `_test`; anything else is refused. They are test-only and never set in production.
+- **New API routes**: `tests/db/access.test.ts` calls every route signed out and fails unless it is refused or listed there as public.
+- **Image tags**: Each build is pushed as `latest` and `sha-<commit>`. It is only built after lint, types, tests and browser tests pass.
 - **Search indexes**: `artists`, `paintings`, `articles`, `suggestions`
 - **Auto-suggest**: Uses past DB queries only (not content titles), 3-char min, 2-occurrence min, 90-day window
 - **Mobile app**: Expo/React Native lives in `mobile/`. It is committed to this GitHub repo but **must not** be included in the GHCR web image or Portainer stack. `.dockerignore` and GitHub Actions `paths-ignore` enforce that. Android package / iOS bundle: `org.wcwiki.app`. Never put a `wk_` API key or `DATABASE_URL` in the mobile app. The phone talks only to `https://wcwiki.org/api/v1/app/*`. Public encyclopedia reads need no auth. Login uses app JWTs (`APP_JWT_SECRET`) plus Google ID tokens verified against `GOOGLE_CLIENT_ID` / optional `GOOGLE_CLIENT_ID_ANDROID`. Same `User` rows as the website.

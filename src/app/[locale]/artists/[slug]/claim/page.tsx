@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -188,9 +189,9 @@ export default function ClaimArtistPage({
       <main className="min-h-screen bg-background">
         <div className="max-w-lg mx-auto px-4 py-10">
           <nav className="flex items-center gap-1.5 text-xs text-muted mb-6">
-            <a href="/" className="hover:text-foreground">Home</a>
+            <Link href="/" className="hover:text-foreground">Home</Link>
             <span>/</span>
-            <a href="/artists" className="hover:text-foreground">Artists</a>
+            <Link href="/artists" className="hover:text-foreground">Artists</Link>
             <span>/</span>
             <a href={`/artists/${artist.slug}`} className="hover:text-foreground">{artist.name}</a>
             <span>/</span>

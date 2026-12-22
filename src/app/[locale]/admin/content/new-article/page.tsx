@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -113,9 +114,9 @@ export default function NewArticlePage() {
     <main className="min-h-screen bg-background">
       <div className="max-w-3xl mx-auto px-4 py-10">
         <nav className="flex items-center gap-1.5 text-xs text-muted mb-6">
-          <a href="/admin" className="hover:text-foreground">Admin</a>
+          <Link href="/admin" className="hover:text-foreground">Admin</Link>
           <span>/</span>
-          <a href="/admin/content" className="hover:text-foreground">Content</a>
+          <Link href="/admin/content" className="hover:text-foreground">Content</Link>
           <span>/</span>
           <span className="text-foreground">New Article</span>
         </nav>

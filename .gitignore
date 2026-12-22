@@ -63,3 +63,7 @@ mobile/*.key
 mobile/*.mobileprovision
 mobile/.env
 mobile/.env*.local
+
+# test reports
+/test-results/
+/playwright-report/
