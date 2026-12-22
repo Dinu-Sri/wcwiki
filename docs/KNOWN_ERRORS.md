@@ -287,4 +287,14 @@ The website would not start.
 
 ---
 
+## 15. Backups Could Fail Unnoticed
+
+**Status**: FIXED IN CODE (2026-12-22), confirm in Admin > Backups after deploying
+
+**Symptom**: A failed dump could be recorded as a success. The backup volume could belong to root, so the app user could not write to it.
+
+**Fix**: Dumps are checked before they count, the image creates the folder for the app user, and GitHub tests a backup and restore in the real image. If the volume still belongs to root, see `docs/BACKUP_AND_RESTORE.md`.
+
+---
+
 *Last updated: 2026-12-22*

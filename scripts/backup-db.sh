@@ -21,7 +21,12 @@ BACKUP_FILE="$BACKUP_DIR/wcwiki-${TIMESTAMP}.sql.gz"
 echo "[backup] Starting database backup at $(date)"
 
 # Dump and compress
-docker exec "$CONTAINER" pg_dump -U "$DB_USER" "$DB_NAME" | gzip > "$BACKUP_FILE"
+# Dump to a file first: in a pipe, gzip would hide a failed dump.
+PARTIAL="$BACKUP_DIR/.wcwiki-${TIMESTAMP}.sql"
+trap 'rm -f "$PARTIAL"' EXIT
+docker exec "$CONTAINER" pg_dump -U "$DB_USER" "$DB_NAME" > "$PARTIAL"
+tail -n 20 "$PARTIAL" | grep -q "PostgreSQL database dump complete"
+gzip -c "$PARTIAL" > "$BACKUP_FILE"
 
 BACKUP_SIZE=$(du -h "$BACKUP_FILE" | cut -f1)
 echo "[backup] Backup created: $BACKUP_FILE ($BACKUP_SIZE)"

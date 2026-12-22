@@ -11,6 +11,9 @@ interface BackupStatus {
   backupDir: string;
   success: boolean;
   error?: string;
+  lastSuccess?: string;
+  offsite?: { configured: boolean; success?: boolean; at?: string; uploads?: number; error?: string };
+  restoreTest?: { success: boolean; at: string; tables?: number; error?: string };
 }
 
 interface BackupFile {
@@ -121,90 +124,55 @@ export default function AdminBackupsPage() {
 
   // ── Health analysis ──────────────────────────────────────────────────────
 
-  const computeHealth = (): {
-    level: HealthLevel;
-    title: string;
-    detail: string;
-    cronDetected: boolean;
-    hoursSinceLast: number | null;
-    hoursUntilNext: number | null;
-  } => {
-    // No backups at all
-    if (!status?.lastBackup || files.length === 0) {
+  const computeHealth = (): { level: HealthLevel; title: string; detail: string } => {
+    if (!status?.lastBackup) {
       return {
         level: "critical",
         title: "No Backups Yet",
-        detail:
-          "The backup system has never run. Click 'Backup Now' to create your first backup, then set up the cron job for daily automation.",
-        cronDetected: false,
-        hoursSinceLast: null,
-        hoursUntilNext: null,
+        detail: "A backup runs automatically every day. Click 'Backup Now' to create the first one.",
       };
     }
-
-    const lastTime = new Date(status.lastBackup).getTime();
-    const hoursSince = (Date.now() - lastTime) / 3600000;
-
-    // Last backup failed
     if (!status.success) {
       return {
         level: "critical",
         title: "Last Backup Failed",
-        detail: `The last backup attempt failed: ${status.error || "Unknown error"}. Check server logs and try again.`,
-        cronDetected: false,
-        hoursSinceLast: hoursSince,
-        hoursUntilNext: null,
+        detail: `${status.error || "Unknown error"}. Last good backup: ${
+          status.lastSuccess ? timeAgo(status.lastSuccess) : "none"
+        }.`,
       };
     }
-
-    // Detect cron: check if backups happen at consistent ~24h intervals
-    let cronDetected = false;
-    if (files.length >= 3) {
-      const timestamps = files
-        .slice(0, 4)
-        .map((f) => new Date(f.createdAt).getTime())
-        .sort((a, b) => b - a);
-      const intervals: number[] = [];
-      for (let i = 0; i < timestamps.length - 1; i++) {
-        intervals.push((timestamps[i] - timestamps[i + 1]) / 3600000);
-      }
-      // If most intervals are 22–26h, cron is likely active
-      cronDetected =
-        intervals.filter((h) => h >= 22 && h <= 26).length >=
-        Math.ceil(intervals.length * 0.6);
-    }
-
-    // Recent backup (within 26 hours)
-    if (hoursSince <= 26) {
-      const nextExpected = new Date(lastTime + 24 * 3600000);
-      const hoursUntil = (nextExpected.getTime() - Date.now()) / 3600000;
-
+    if (Date.now() - new Date(status.lastBackup).getTime() > 26 * 3600000) {
       return {
-        level: "healthy",
-        title: cronDetected
-          ? "System Healthy — Cron Active"
-          : "System Healthy — Manual Mode",
-        detail: cronDetected
-          ? `Automatic daily backups are running. Next backup expected in ~${Math.round(hoursUntil)} hours.`
-          : `Backup is recent, but automatic cron schedule not detected. Next manual backup recommended within ${Math.round(26 - hoursSince)} hours.`,
-        cronDetected,
-        hoursSinceLast: hoursSince,
-        hoursUntilNext: Math.max(0, hoursUntil),
+        level: "warning",
+        title: "Backup Overdue",
+        detail: `The last backup was ${timeAgo(status.lastBackup)}. Check the container log for "backup-scheduler".`,
       };
     }
-
-    // Stale backup (> 26 hours)
+    if (status.restoreTest && !status.restoreTest.success) {
+      return {
+        level: "critical",
+        title: "Restore Test Failed",
+        detail: `The newest backup could not be restored: ${status.restoreTest.error || "Unknown error"}.`,
+      };
+    }
+    if (!status.offsite?.configured) {
+      return {
+        level: "warning",
+        title: "Backups Are Only on This Server",
+        detail: "If the server is lost, the backups go with it. Set the BACKUP_S3_ variables to copy them off-site.",
+      };
+    }
+    if (!status.offsite.success) {
+      return {
+        level: "critical",
+        title: "Off-site Copy Failed",
+        detail: `${status.offsite.error || "Unknown error"}. The backup on this server is fine.`,
+      };
+    }
     return {
-      level: "warning",
-      title: cronDetected
-        ? "Missed Backup Window"
-        : "Backup Stale — Cron Not Detected",
-      detail: cronDetected
-        ? `Last backup was ${Math.round(hoursSince)} hours ago. The cron job may have failed — check /var/log/wcwiki-backup.log on the VPS.`
-        : `Last backup was ${Math.round(hoursSince)} hours ago and no automatic schedule detected. Set up cron or run manual backup now.`,
-      cronDetected,
-      hoursSinceLast: hoursSince,
-      hoursUntilNext: null,
+      level: "healthy",
+      title: "Backups Healthy",
+      detail: `The last backup was ${timeAgo(status.lastBackup)} and is stored off-site.`,
     };
   };
 
@@ -268,29 +236,6 @@ export default function AdminBackupsPage() {
           <div className="min-w-0">
             <h2 className="font-bold text-base">{health.title}</h2>
             <p className="text-sm mt-0.5 opacity-90">{health.detail}</p>
-            <div className="flex flex-wrap gap-4 mt-3 text-xs opacity-80">
-              {health.hoursSinceLast !== null && (
-                <span>
-                  Last backup:{" "}
-                  <strong>{timeAgo(status!.lastBackup!)}</strong>
-                </span>
-              )}
-              {health.hoursUntilNext !== null && health.hoursUntilNext > 0 && (
-                <span>
-                  Next expected:{" "}
-                  <strong>~{Math.round(health.hoursUntilNext)}h from now</strong>
-                </span>
-              )}
-              <span>
-                Files on disk: <strong>{files.length}</strong>
-              </span>
-              <span>
-                Cron:{" "}
-                <strong>
-                  {health.cronDetected ? "✅ Detected" : "⚠️ Not detected"}
-                </strong>
-              </span>
-            </div>
           </div>
         </div>
       </div>
@@ -309,7 +254,7 @@ export default function AdminBackupsPage() {
       )}
 
       {/* Status Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
         <StatusCard
           label="Last Backup"
           value={
@@ -335,10 +280,16 @@ export default function AdminBackupsPage() {
           ok={true}
         />
         <StatusCard
-          label="Storage Location"
-          value={status?.backupDir || "/opt/backups/wcwiki"}
-          sub={files.length > 0 ? "directory OK" : "checking..."}
-          ok={files.length > 0}
+          label="Off-site Copy"
+          value={!status?.offsite?.configured ? "Not set up" : status.offsite.success ? "OK" : "Failed"}
+          sub={status?.offsite?.success ? `database and ${status.offsite.uploads ?? 0} uploads` : status?.offsite?.error}
+          ok={status?.offsite?.success === true}
+        />
+        <StatusCard
+          label="Restore Test"
+          value={!status?.restoreTest ? "Not yet run" : status.restoreTest.success ? "Passed" : "Failed"}
+          sub={status?.restoreTest ? formatDate(status.restoreTest.at) : "runs with the next daily backup"}
+          ok={status?.restoreTest?.success === true}
         />
       </div>
 
@@ -411,58 +362,6 @@ export default function AdminBackupsPage() {
           </div>
         )}
       </div>
-
-      {/* Cron Setup — only show if cron not detected */}
-      {!health.cronDetected && (
-        <div className="bg-surface border border-border rounded-xl p-4">
-          <h3 className="font-semibold text-foreground text-sm mb-2">
-            Set Up Automated Daily Backups
-          </h3>
-          <p className="text-xs text-muted mb-3">
-            Without cron, you must click &quot;Backup Now&quot; manually. To
-            enable automatic daily backups at 3 AM UTC, run this ONCE on your
-            VPS via SSH:
-          </p>
-          <ol className="text-xs text-muted space-y-1 mb-3 list-decimal list-inside">
-            <li>
-              <code className="text-foreground">ssh user@your-vps</code>
-            </li>
-            <li>
-              <code className="text-foreground">crontab -e</code>
-            </li>
-            <li>
-              Paste the line below, save, and exit
-            </li>
-            <li>
-              Verify: <code className="text-foreground">crontab -l</code>
-            </li>
-          </ol>
-          <code className="block bg-background border border-border rounded-lg p-3 text-xs font-mono text-foreground break-all">
-            0 3 * * * /opt/wcwiki/scripts/backup-db.sh &gt;&gt;
-            /var/log/wcwiki-backup.log 2&gt;&amp;1
-          </code>
-          <p className="text-xs text-muted mt-3">
-            After setup, this page will auto-detect the cron schedule and show
-            &quot;🟢 System Healthy — Cron Active&quot; once 3+ daily backups
-            are recorded.
-          </p>
-        </div>
-      )}
-
-      {/* Cron Active — show confirmation */}
-      {health.cronDetected && (
-        <div className="bg-surface border border-border rounded-xl p-4">
-          <h3 className="font-semibold text-foreground text-sm mb-2">
-            ✅ Cron Job Active
-          </h3>
-          <p className="text-xs text-muted">
-            Automatic daily backups are detected and running. Backups occur at
-            ~3 AM UTC daily. Old backups are auto-cleaned after{" "}
-            {status?.retentionDays ?? 14} days. No action needed — this system
-            is self-maintaining.
-          </p>
-        </div>
-      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { approver, artist, editor, password } from "./accounts";
+import { admin, approver, artist, editor, password } from "./accounts";
 
 async function signIn(page: Page, email: string) {
   await page.goto("/auth/login");
@@ -74,6 +74,19 @@ test("a member can publish a painting", async ({ page }) => {
   const image = page.locator('main img[src*="/uploads/community/"]').first();
   await expect(image).toBeVisible();
   expect(await image.evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth))).toBeGreaterThan(0);
+});
+
+test("an admin can make and download a backup", async ({ page }) => {
+  await signIn(page, admin.email);
+  await page.goto("/admin/backups");
+  await expect(page.getByText("No Backups Yet")).toBeVisible();
+  await page.getByRole("button", { name: "Backup Now" }).click();
+  await expect(page.getByText(/Backup created: wcwiki-/)).toBeVisible();
+  await expect(page.getByText("Backups Are Only on This Server")).toBeVisible();
+  await page.screenshot({ path: "test-results/backups.png", fullPage: true });
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^wcwiki-.*\.sql\.gz$/);
 });
 
 test("search finds an artist", async ({ page }) => {

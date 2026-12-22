@@ -92,16 +92,16 @@ pull request -> checks -> merge -> image tagged with commit SHA
 
 | # | Work | Size |
 |---|---|---|
-| 3.1 | **Reliable backups.** A failed database dump can be recorded as a success, because only the compression step's result is checked. Check the dump itself, test the file, never delete the last good copy | S |
-| 3.2 | **Off-site backups** of the database *and* uploads to Cloudflare R2. Uploads are not backed up, and backups sit on the same server | M |
-| 3.3 | Restore drill into a clean database, repeated quarterly and written down | S |
-| 3.4 | Tag images by commit SHA and deploy that tag; pin Meilisearch and Cloudflared versions | S |
+| 3.1 (code done 2026-12-22) | **Reliable backups.** A failed database dump can be recorded as a success, because only the compression step's result is checked. Check the dump itself, test the file, never delete the last good copy | S |
+| 3.2 (code done 2026-12-22) | **Off-site backups** of the database *and* uploads to Cloudflare R2. Uploads are not backed up, and backups sit on the same server | M |
+| 3.3 (code done 2026-12-22) | Restore drill into a clean database, repeated quarterly and written down | S |
+| 3.4 (code done 2026-12-22) | Tag images by commit SHA and deploy that tag; pin Meilisearch and Cloudflared versions | S |
 | 3.5 | Create the migration baseline in production, then remove the `prisma db push` fallback. Needs a verified backup first | M |
 | 3.6 | Staging copy with its own database and no search indexing | M |
-| 3.7 | `/api/health` for database, search and disk, with container health checks | S |
+| 3.7 (code done 2026-12-22) | `/api/health` for database, search and disk, with container health checks | S |
 | 3.8 | Stop deleting search indexes at every start; rebuild beside the live index, then swap | M |
 | 3.9 | Move the daily jobs out of the web container's start script | M |
-| 3.10 | Fix or retire `scripts/deploy-after-pull.sh`: it asks for a build that the production compose file does not define | S |
+| 3.10 (code done 2026-12-22) | Fix or retire `scripts/deploy-after-pull.sh`: it asks for a build that the production compose file does not define | S |
 
 Done when: a release and a rollback both work without editing anything on the server.
 

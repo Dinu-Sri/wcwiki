@@ -53,5 +53,6 @@ jobs:
           tags: |
             ghcr.io/dinu-sri/wcwiki:latest
             ghcr.io/dinu-sri/wcwiki:sha-${{ github.sha }}
+          build-args: GIT_SHA=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
