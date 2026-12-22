@@ -8,7 +8,6 @@ export async function GET(req: NextRequest) {
   const type = searchParams.get("type") || "default";
   const title = searchParams.get("title") || "wcWIKI";
   const subtitle = searchParams.get("subtitle") || "";
-  const image = searchParams.get("image");
 
   // Color scheme
   const bg = "#faf8f5";
@@ -183,34 +182,6 @@ export async function GET(req: NextRequest) {
             </div>
           </div>
 
-          {/* Image side */}
-          {image && (
-            <div
-              style={{
-                width: 280,
-                height: 280,
-                borderRadius: "24px",
-                overflow: "hidden",
-                boxShadow: "0 20px 60px rgba(0,0,0,0.12)",
-                border: `3px solid ${accentWarm}40`,
-                display: "flex",
-                flexShrink: 0,
-              }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={image}
-                alt=""
-                width={280}
-                height={280}
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  objectFit: "cover",
-                }}
-              />
-            </div>
-          )}
         </div>
 
         {/* Bottom border accent */}

@@ -1,3 +1,4 @@
+import { jsonLdHtml } from "@/lib/safe-text";
 import type { Metadata } from "next";
 import Script from "next/script";
 import { Geist } from "next/font/google";
@@ -88,11 +89,11 @@ export default async function RootLayout({
         {/* Organization + WebSite structured data */}
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(orgSchema) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdHtml(orgSchema) }}
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteSchema) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdHtml(webSiteSchema) }}
         />
 
         {/* Google Analytics (GA4) */}

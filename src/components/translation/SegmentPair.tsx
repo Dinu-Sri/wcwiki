@@ -1,5 +1,6 @@
 "use client";
 
+import { sanitizeRichHtml } from "@/lib/safe-html";
 import { useState, useRef, useEffect } from "react";
 
 interface SegmentPairProps {
@@ -131,7 +132,7 @@ export function SegmentPair({
             [&_h3]:text-sm [&_h3]:font-medium [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4
             [&_li]:mb-1 [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:italic
             [&_img]:rounded-lg [&_img]:max-w-full"
-          dangerouslySetInnerHTML={{ __html: originalHtml }}
+          dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(originalHtml) }}
         />
       </div>
 
@@ -240,7 +241,7 @@ export function SegmentPair({
               <div className="relative rounded-lg overflow-hidden border border-blue-200 dark:border-blue-800">
                 <div
                   className="[&_img]:max-w-full [&_img]:rounded-lg"
-                  dangerouslySetInnerHTML={{ __html: translatedValue }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(translatedValue) }}
                 />
                 <div className="absolute top-2 right-2 flex items-center gap-1 px-2 py-1 rounded-md bg-blue-600 text-white text-[10px] font-medium">
                   <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

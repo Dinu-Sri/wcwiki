@@ -1,3 +1,4 @@
+import { highlightHtml } from "@/lib/safe-text";
 import Link from "next/link";
 
 interface ArticleCardProps {
@@ -27,11 +28,11 @@ export function ArticleCard({
       </div>
 
       {/* Title */}
-      <h3 className="text-base sm:text-lg font-medium text-primary group-hover:underline leading-snug" dangerouslySetInnerHTML={{ __html: displayTitle }} />
+      <h3 className="text-base sm:text-lg font-medium text-primary group-hover:underline leading-snug" dangerouslySetInnerHTML={{ __html: highlightHtml(displayTitle) }} />
 
       {/* Excerpt */}
       {displayExcerpt && (
-        <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-muted line-clamp-2 leading-relaxed" dangerouslySetInnerHTML={{ __html: displayExcerpt }} />
+        <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-muted line-clamp-2 leading-relaxed" dangerouslySetInnerHTML={{ __html: highlightHtml(displayExcerpt) }} />
       )}
     </Link>
   );

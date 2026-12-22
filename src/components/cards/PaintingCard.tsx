@@ -1,3 +1,4 @@
+import { highlightHtml } from "@/lib/safe-text";
 import Link from "next/link";
 
 interface PaintingCardProps {
@@ -49,7 +50,7 @@ export function PaintingCard({
 
       {/* Caption */}
       <div className="px-2 py-2">
-        <h3 className="text-xs font-medium text-foreground truncate leading-snug" dangerouslySetInnerHTML={{ __html: displayTitle }} />
+        <h3 className="text-xs font-medium text-foreground truncate leading-snug" dangerouslySetInnerHTML={{ __html: highlightHtml(displayTitle) }} />
         <div className="text-[11px] text-muted truncate">
           {artistName}{year ? ` · ${year}` : ""}
         </div>

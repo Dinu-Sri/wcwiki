@@ -1,4 +1,6 @@
+import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { canViewArticle } from "@/lib/content-visibility";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(req: NextRequest) {
@@ -33,6 +35,9 @@ export async function GET(req: NextRequest) {
         include: { author: { select: { name: true } } },
       });
       if (!article) return NextResponse.json({ error: "Not found" }, { status: 404 });
+      if (article.status !== "APPROVED" && !canViewArticle(article, (await auth())?.user)) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
       return NextResponse.json(article);
     }
     default:

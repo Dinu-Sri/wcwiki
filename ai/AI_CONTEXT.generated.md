@@ -12,7 +12,7 @@ painting galleries, community articles, and 10-language support.
 
 ## Tech Stack
 
-Next.js 15.3 (App Router) + TypeScript 5 + Node 20-alpine + PostgreSQL 16 +
+Next.js 15.5 (App Router) + TypeScript 5 + Node 20-alpine + PostgreSQL 16 +
 Prisma 5.22 + Meilisearch v1.12 + NextAuth v5 + Tailwind CSS 3.4.17 +
 next-intl 4.8 + Cloudflare R2 + Cloudflare Tunnel + Docker/Portainer
 

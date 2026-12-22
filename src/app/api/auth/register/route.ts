@@ -37,15 +37,12 @@ export async function POST(req: NextRequest) {
 
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    const role = email === "dinu.sri.m@gmail.com" ? "SUPER_ADMIN" : "USER";
-
     const user = await db.user.create({
       data: {
         name,
         email,
         hashedPassword,
         acceptedTermsAt: new Date(),
-        role: role as "USER" | "SUPER_ADMIN",
       },
     });
 

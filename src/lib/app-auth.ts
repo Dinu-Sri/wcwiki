@@ -5,11 +5,11 @@ import * as jose from "jose";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { appError, publicAssetUrl } from "@/lib/app-api";
+import { secureVerifiedLink } from "@/lib/account-linking";
 import { slugify } from "@/lib/utils";
 
 const ACCESS_TTL_SECONDS = 15 * 60;
 const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const BOOTSTRAP_EMAIL = "dinu.sri.m@gmail.com";
 
 type AppUser = {
   id: string;
@@ -210,7 +210,6 @@ export async function registerWithPassword(input: {
     username = await uniqueUsername(name || email.split("@")[0]);
   }
   const hashedPassword = await bcrypt.hash(password, 12);
-  const role = email === BOOTSTRAP_EMAIL ? "SUPER_ADMIN" : "USER";
 
   const user = await db.user.create({
     data: {
@@ -219,7 +218,6 @@ export async function registerWithPassword(input: {
       email,
       username,
       hashedPassword,
-      role,
     },
     select: userSelect,
   });
@@ -282,6 +280,11 @@ export async function loginWithGoogleIdToken(idToken: string) {
   const image = typeof payload.picture === "string" ? payload.picture : null;
   const providerAccountId = typeof payload.sub === "string" ? payload.sub : "";
 
+  if (!providerAccountId) {
+    return { error: appError("INVALID_GOOGLE_TOKEN", "Google sign-in could not be verified.", 401) };
+  }
+  await secureVerifiedLink({ email, provider: "google", providerAccountId });
+
   let user = await db.user.findUnique({ where: { email } });
   if (!user) {
     user = await db.user.create({
@@ -291,7 +294,6 @@ export async function loginWithGoogleIdToken(idToken: string) {
         image,
         emailVerified: new Date(),
         username: await uniqueUsername(name || email.split("@")[0]),
-        role: email === BOOTSTRAP_EMAIL ? "SUPER_ADMIN" : "USER",
       },
     });
   } else {
@@ -299,7 +301,6 @@ export async function loginWithGoogleIdToken(idToken: string) {
       where: { id: user.id },
       data: {
         ...(user.image || !image ? {} : { image }),
-        ...(user.emailVerified ? {} : { emailVerified: new Date() }),
         ...(user.username ? {} : { username: await uniqueUsername(name || email.split("@")[0]) }),
       },
     });

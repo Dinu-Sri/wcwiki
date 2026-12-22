@@ -1,8 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 
-const API = 'http://109.199.125.98:3001/api/v1';
-const KEY = 'wk_0a4e2905b0baf320278acd36a8b9f35e2f0493aa';
+const API = `${process.env.WCWIKI_API_BASE || "https://wcwiki.org"}/api/v1`;
+const KEY = process.env.WCWIKI_API_KEY;
+if (!KEY) throw new Error("Set WCWIKI_API_KEY before running this script.");
 
 const headers = { 'Authorization': `Bearer ${KEY}` };
 const jsonHeaders = { ...headers, 'Content-Type': 'application/json' };

@@ -1,3 +1,4 @@
+import { highlightHtml } from "@/lib/safe-text";
 import Link from "next/link";
 
 interface ArtistCardProps {
@@ -42,7 +43,7 @@ export function ArtistCard({
 
       {/* Title */}
       <h3 className="text-base sm:text-lg font-medium text-primary group-hover:underline leading-snug">
-        <span dangerouslySetInnerHTML={{ __html: _formatted?.name || name }} />
+        <span dangerouslySetInnerHTML={{ __html: highlightHtml(_formatted?.name || name) }} />
         {subtitle && (
           <span className="text-muted font-normal text-xs sm:text-sm ml-1.5 sm:ml-2">— {subtitle}</span>
         )}
@@ -50,7 +51,7 @@ export function ArtistCard({
 
       {/* Description */}
       {(bio || _formatted?.bio) && (
-        <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-muted line-clamp-2 leading-relaxed" dangerouslySetInnerHTML={{ __html: _formatted?.bio || bio || '' }} />
+        <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-muted line-clamp-2 leading-relaxed" dangerouslySetInnerHTML={{ __html: highlightHtml(_formatted?.bio || bio || '') }} />
       )}
     </Link>
   );

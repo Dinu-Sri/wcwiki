@@ -12,7 +12,7 @@
 5. **Document DB changes** — any `schema.prisma` change needs migration steps.
 
 ## Tech Stack Summary
-- Next.js 15.3 (App Router) + TypeScript 5 strict + Node 20-alpine
+- Next.js 15.5 (App Router) + TypeScript 5 strict + Node 20-alpine
 - PostgreSQL 16 + Prisma 5.22 + Meilisearch v1.12
 - NextAuth v5 (Google OAuth + email/password)
 - Tailwind CSS 3.4.17 + next-intl 4.8 (10 locales)

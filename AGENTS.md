@@ -30,17 +30,17 @@ must be designed for the live production environment at **wcwiki.org**.
 
 | Layer | Technology | Version |
 |-------|-----------|---------|
-| Framework | Next.js (App Router) | 15.3.4 |
+| Framework | Next.js (App Router) | 15.5.31 |
 | Language | TypeScript | 5 (strict) |
 | Runtime | Node.js (Docker) | 20-alpine |
 | Database | PostgreSQL | 16-alpine |
 | ORM | Prisma | 5.22.0 |
 | Search | Meilisearch | v1.12 |
-| Auth | NextAuth.js v5 | 5.0.0-beta.30 |
+| Auth | NextAuth.js v5 | 5.0.0-beta.32 |
 | OAuth | Google OAuth + email/password (bcryptjs) | — |
 | Styling | Tailwind CSS | 3.4.17 |
-| i18n | next-intl | 4.8.3 |
-| Rich Text | Tiptap | 3.21.0 |
+| i18n | next-intl | 4.17.4 |
+| Rich Text | Tiptap | 3.35.3 |
 | Image Storage | Cloudflare R2 (S3-compatible) | — |
 | Image Processing | Sharp | 0.34.5 |
 | Charts | Recharts | 3.8.1 |
@@ -164,7 +164,8 @@ npm run dev                      # Start dev server at http://localhost:3000
 |---------|---------|
 | `npm run dev` | Start Next.js dev server |
 | `npm run build` | Production build check |
-| `npm run lint` | Run ESLint |
+| `npm run lint` | Run ESLint (currently cannot start, see `docs/ENGINEERING_ROADMAP.md` 1.1) |
+| `npm test` | Run the automated tests (Vitest) |
 | `npm run db:push` | Push Prisma schema to DB (no migration file) |
 | `npm run db:migrate` | Interactive Prisma migration |
 | `npm run db:seed` | Seed sample data |
@@ -208,6 +209,7 @@ ROLLBACK: <how to undo this change>
 ### Local → GitHub
 ```bash
 npm run lint                 # Must pass
+npm test                     # Must pass
 npm run build                # Must succeed
 git add .
 git commit -m "feat: ..."   # Follow format above
@@ -277,6 +279,11 @@ When stack, deployment, environment variables, known errors, or architecture cha
 - **Content encoding**: Use HTML entities in article body, ASCII-only in excerpts (PowerShell Unicode bug)
 - **Image uploads**: Max 10MB, auto-convert to WebP, stored in Cloudflare R2
 - **Painting reference AI suggestions**: Upload form can call OpenAI vision only when the user clicks the suggestion button. Requires `OPENAI_API_KEY`; defaults to `OPENAI_VISION_MODEL=gpt-5.4-mini`; images are resized and sent with low detail; `OPENAI_METADATA_DAILY_LIMIT` defaults to 10 per user per day.
+- **Admin role**: No email address gets a role automatically. Grant the first admin with `node scripts/grant-admin.js <email>` inside the app container.
+- **Google linking**: Linking Google to a local account whose email was never verified clears its password and ends its older sessions (`src/lib/account-linking.ts`).
+- **Edit proposals**: Only fields listed in `src/lib/editable-fields.ts` can be changed through `/api/edits`.
+- **Stored HTML**: Always render it through `sanitizeRichHtml`, `highlightHtml` or `jsonLdHtml`. Never pass stored text straight to `dangerouslySetInnerHTML`.
+- **Public uploads**: `/uploads/*` serves image files only; `logs/` is never served.
 - **Search indexes**: `artists`, `paintings`, `articles`, `suggestions`
 - **Auto-suggest**: Uses past DB queries only (not content titles), 3-char min, 2-occurrence min, 90-day window
 - **Mobile app**: Expo/React Native lives in `mobile/`. It is committed to this GitHub repo but **must not** be included in the GHCR web image or Portainer stack. `.dockerignore` and GitHub Actions `paths-ignore` enforce that. Android package / iOS bundle: `org.wcwiki.app`. Never put a `wk_` API key or `DATABASE_URL` in the mobile app. The phone talks only to `https://wcwiki.org/api/v1/app/*`. Public encyclopedia reads need no auth. Login uses app JWTs (`APP_JWT_SECRET`) plus Google ID tokens verified against `GOOGLE_CLIENT_ID` / optional `GOOGLE_CLIENT_ID_ANDROID`. Same `User` rows as the website.

@@ -1,5 +1,7 @@
 "use client";
 
+import { highlightHtml } from "@/lib/safe-text";
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyRecord = Record<string, any>;
 
@@ -51,7 +53,7 @@ function HighlightedText({ html }: { html?: string }) {
   if (!html) return null;
   return (
     <span
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={{ __html: highlightHtml(html) }}
       className="[&_mark]:bg-warm/20 [&_mark]:text-foreground [&_mark]:rounded-sm [&_mark]:px-0.5"
     />
   );

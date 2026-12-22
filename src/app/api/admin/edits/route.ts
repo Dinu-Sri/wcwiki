@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { syncArtist, syncPainting, syncArticle } from "@/lib/search/sync";
+import { parseEdit } from "@/lib/editable-fields";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET() {
@@ -55,13 +56,11 @@ export async function PATCH(req: NextRequest) {
 
   // If approved, apply the change to the entity
   if (action === "APPROVED") {
-    const arrayFields = ['images', 'tags', 'styles', 'references'];
-    const isArrayField = arrayFields.includes(edit.field);
-    const updateData: Record<string, unknown> = {
-      [edit.field]: isArrayField
-        ? (edit.newValue ? JSON.parse(edit.newValue) : [])
-        : edit.newValue,
-    };
+    const parsed = parseEdit(edit.entityType, edit.field, edit.newValue);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 });
+    }
+    const updateData = { [edit.field]: parsed.value };
 
     switch (edit.entityType) {
       case "ARTIST":

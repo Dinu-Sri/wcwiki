@@ -1,3 +1,4 @@
+import { jsonLdHtml } from "@/lib/safe-text";
 import { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -79,11 +80,11 @@ export default async function ArticlesPage({ params }: { params: Promise<{ local
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdHtml(itemListLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdHtml(breadcrumbLd) }}
       />
       <Header />
       <main className="flex-1 max-w-3xl mx-auto w-full px-3 sm:px-4 py-6 sm:py-8">

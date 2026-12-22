@@ -1,3 +1,5 @@
+import { sanitizeRichHtml } from "@/lib/safe-html";
+import { jsonLdHtml } from "@/lib/safe-text";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -118,11 +120,11 @@ export default async function ArticlePage({ params }: Props) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdHtml(breadcrumbLd) }}
       />
       <Header />
       <main className="flex-1 max-w-3xl mx-auto w-full px-3 sm:px-4 py-6 sm:py-8">
@@ -226,7 +228,7 @@ export default async function ArticlePage({ params }: Props) {
             [&_img]:rounded-xl [&_img]:my-6 [&_img]:max-w-full [&_img]:h-auto
             [&_strong]:text-foreground [&_strong]:font-semibold
             break-words overflow-wrap-anywhere"
-          dangerouslySetInnerHTML={{ __html: displayBody }}
+          dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(displayBody) }}
         />
 
         {/* References */}

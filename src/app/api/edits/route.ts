@@ -1,6 +1,8 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { syncArtist, syncPainting, syncArticle } from "@/lib/search/sync";
+import { parseEdit } from "@/lib/editable-fields";
+import { canViewArticle, isReviewer } from "@/lib/content-visibility";
 import { NextRequest, NextResponse } from "next/server";
 
 // Submit an edit proposal
@@ -37,20 +39,34 @@ export async function POST(req: NextRequest) {
   const autoApprove =
     session.user.role === "APPROVER" || session.user.role === "SUPER_ADMIN";
 
-  const created = [];
-
+  const changes: { field: string; oldValue: string | null; newValue: string | null; value: unknown }[] = [];
   for (const edit of edits) {
-    if (!edit.field) continue;
+    if (!edit?.field) continue;
     // Skip if no actual change
     if (edit.oldValue === edit.newValue) continue;
+    const parsed = parseEdit(entityType, edit.field, edit.newValue);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 });
+    }
+    changes.push({
+      field: edit.field,
+      oldValue: typeof edit.oldValue === "string" ? edit.oldValue : null,
+      newValue: edit.newValue ?? null,
+      value: parsed.value,
+    });
+  }
+
+  const created = [];
+
+  for (const edit of changes) {
 
     const record = await db.editHistory.create({
       data: {
         entityType,
         entityId,
         field: edit.field,
-        oldValue: edit.oldValue ?? null,
-        newValue: edit.newValue ?? null,
+        oldValue: edit.oldValue,
+        newValue: edit.newValue,
         status: autoApprove ? "APPROVED" : "PENDING",
         userId: session.user.id,
         ...(autoApprove
@@ -61,15 +77,7 @@ export async function POST(req: NextRequest) {
 
     // If auto-approved, apply immediately
     if (autoApprove) {
-      const arrayFields = ['images', 'tags', 'styles', 'references'];
-      const jsonFields = ['socialLinks'];
-      const isArrayField = arrayFields.includes(edit.field);
-      const isJsonField = jsonFields.includes(edit.field);
-      const updateData: Record<string, unknown> = {
-        [edit.field]: (isArrayField || isJsonField)
-          ? (edit.newValue ? JSON.parse(edit.newValue) : (isArrayField ? [] : null))
-          : edit.newValue,
-      };
+      const updateData = { [edit.field]: edit.value };
 
       switch (entityType) {
         case "ARTIST":
@@ -138,8 +146,28 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  if (entityType !== "ARTIST" && entityType !== "PAINTING" && entityType !== "ARTICLE") {
+    return NextResponse.json({ error: "Invalid entityType" }, { status: 400 });
+  }
+
+  const viewer = (await auth())?.user;
+
+  if (entityType === "ARTICLE") {
+    const article = await db.article.findUnique({
+      where: { id: entityId },
+      select: { status: true, authorId: true },
+    });
+    if (!article || !canViewArticle(article, viewer)) return NextResponse.json([]);
+  }
+
+  // Reviewers see everything, contributors also see their own proposals,
+  // and everyone else sees approved changes only.
+  const visibility = isReviewer(viewer)
+    ? {}
+    : { OR: [{ status: "APPROVED" as const }, ...(viewer?.id ? [{ userId: viewer.id }] : [])] };
+
   const history = await db.editHistory.findMany({
-    where: { entityType: entityType as any, entityId },
+    where: { entityType, entityId, ...visibility },
     orderBy: { createdAt: "desc" },
     include: {
       user: { select: { id: true, name: true, image: true } },

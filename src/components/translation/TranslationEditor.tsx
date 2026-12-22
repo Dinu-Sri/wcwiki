@@ -1,5 +1,6 @@
 "use client";
 
+import { sanitizeRichHtml } from "@/lib/safe-html";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { SegmentPair } from "@/components/translation/SegmentPair";
 
@@ -358,7 +359,7 @@ export function TranslationEditor({
               {field.multiline ? (
                 <div
                   className="text-sm text-muted leading-relaxed prose prose-sm max-w-none"
-                  dangerouslySetInnerHTML={{ __html: originalValues[field.key] || "" }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(originalValues[field.key]) }}
                 />
               ) : (
                 <p className="text-sm text-foreground font-medium">

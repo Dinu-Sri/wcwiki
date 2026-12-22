@@ -4,6 +4,7 @@ import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
+import { isSessionStale, secureVerifiedLink } from "@/lib/account-linking";
 
 const authSecret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
 
@@ -19,6 +20,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      // The signIn callback below requires a Google-verified email and secures
+      // any unverified local account before it is linked.
       allowDangerousEmailAccountLinking: true,
     }),
     Credentials({
@@ -53,17 +56,34 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
+    async signIn({ account, profile }) {
+      if (account?.provider === "google") {
+        if (!profile?.email || profile.email_verified !== true) return false;
+        await secureVerifiedLink({
+          email: profile.email,
+          provider: account.provider,
+          providerAccountId: account.providerAccountId,
+        });
+      }
+      return true;
+    },
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
+        token.authAt = Date.now();
       }
       // Fetch role from DB on every token refresh
       if (token.id) {
         const dbUser = await db.user.findUnique({
           where: { id: token.id as string },
-          select: { role: true },
+          select: { role: true, emailVerified: true },
         });
-        token.role = dbUser?.role || "USER";
+        if (!dbUser) return null;
+        // Sessions created before authAt existed fall back to their issue time.
+        const authAt = (token.authAt as number | undefined) ?? (token.iat ?? 0) * 1000;
+        if (isSessionStale(authAt, dbUser.emailVerified)) return null;
+        token.authAt = authAt;
+        token.role = dbUser.role;
       }
       return token;
     },
@@ -73,17 +93,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         session.user.role = token.role as string;
       }
       return session;
-    },
-  },
-  events: {
-    async createUser({ user }) {
-      // Auto-assign SUPER_ADMIN to the bootstrap email
-      if (user.email === "dinu.sri.m@gmail.com") {
-        await db.user.update({
-          where: { id: user.id },
-          data: { role: "SUPER_ADMIN" },
-        });
-      }
     },
   },
 });
