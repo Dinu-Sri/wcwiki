@@ -217,7 +217,8 @@ npm test                     # Must pass
 npm run build                # Must succeed
 git add .
 git commit -m "feat: ..."   # Follow format above
-git push origin master
+git push -u origin HEAD      # From a branch; master refuses direct pushes
+gh pr create --base master   # Merge once the checks pass
 ```
 
 ### GitHub → VPS (Portainer)
@@ -232,7 +233,8 @@ git push origin master
 ### Rollback
 ```bash
 git revert <commit-hash>
-git push origin master
+git push -u origin HEAD      # From a branch; master refuses direct pushes
+gh pr create --base master   # Merge once the checks pass
 # Then redeploy via Portainer as above
 ```
 
@@ -272,7 +274,7 @@ When stack, deployment, environment variables, known errors, or architecture cha
 
 - **Domain**: wcwiki.org (Cloudflare Tunnel → Nginx → Next.js:3000)
 - **VPS path**: `/opt/wcwiki`
-- **Git branch**: `master` (not `main`)
+- **Git branch**: `master` (not `main`). It is protected, for admins too: every change needs a pull request whose "Lint, types and tests" and "Compose files and secrets" checks pass. Renaming those jobs in `production-check.yml` blocks all merges until the protection rule is updated
 - **Image registry**: `ghcr.io/dinu-sri/wcwiki:latest`
 - **DB migrations**: `entrypoint.sh` runs `prisma migrate deploy` on every container start. Because the live DB predates migration history, startup currently falls back to `prisma db push --skip-generate` if deploy fails. This fallback is non-destructive (no `--accept-data-loss`) and should remain documented until production migration history is repaired in a maintenance window. Avoid schema changes that make `db push` require `--accept-data-loss`.
 - **First migration**: `prisma/migrations/20260607000000_initial_schema/` — full DDL snapshot of all 19 models

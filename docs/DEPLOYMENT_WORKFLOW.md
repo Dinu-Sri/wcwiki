@@ -17,7 +17,7 @@ The Expo app in `mobile/` and specs in `docs/mobile/` are in the same GitHub rep
 
 ## Pre-Deployment Checklist (Local)
 
-Run these before every push to master:
+Run these before every pull request:
 
 - [ ] `npm run lint` — passes with zero errors
 - [ ] `npm run typecheck` and `npm test` — pass
@@ -30,7 +30,7 @@ Run these before every push to master:
 
 ---
 
-## Step 1: Push to GitHub
+## Step 1: Open and merge a pull request
 
 ```bash
 git add <changed-files>
@@ -40,7 +40,8 @@ ENV: none
 DB: none
 REDEPLOY: yes
 ROLLBACK: git revert <hash>"
-git push origin master
+git push -u origin HEAD      # From a branch; master refuses direct pushes
+gh pr create --base master   # Merge once the checks pass
 ```
 
 Wait for GitHub Actions to run the checks, then build & push the Docker image. If a check fails, no image is built and production is unaffected:
@@ -136,7 +137,8 @@ cd /opt/wcwiki
 
 # Option 1: Revert and redeploy
 git revert <bad-commit-hash>
-git push origin master
+git push -u origin HEAD      # From a branch; master refuses direct pushes
+gh pr create --base master   # Merge once the checks pass
 # Wait for new GHCR image, then redeploy
 
 # Option 2: Roll back to previous image

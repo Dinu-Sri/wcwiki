@@ -168,7 +168,7 @@ Track weekly: indexed pages, search clicks, visitor-to-sign-up rate, new members
 
 Routine: weekly updates and error review; monthly access, backup and Search Console review; quarterly restore drill and key rotation.
 
-`AGENTS.md` stays the source of truth. Its "push straight to `master`" flow changes when 1.5 lands.
+`AGENTS.md` stays the source of truth. Phase 1 is done (2026-12-22): `master` is protected and changes go through pull requests.
 
 ## Order
 

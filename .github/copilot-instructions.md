@@ -48,4 +48,4 @@ ROLLBACK: <how to undo>
 - `.env.example` — all environment variables (no secrets)
 
 ## Deployment Flow
-Local VS Code → `git push origin master` → GitHub Actions builds GHCR image → VPS `git pull` → Portainer redeploys stack.
+Local VS Code → pull request with passing checks → merge to `master` → GitHub Actions builds GHCR image → VPS `git pull` → Portainer redeploys stack.

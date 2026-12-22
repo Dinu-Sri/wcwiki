@@ -72,7 +72,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 This project is deployed on a VPS using **Docker + Portainer + Cloudflare Tunnel**.
 
 ```
-Local VS Code → git push origin master → GitHub Actions builds GHCR image
+Local VS Code → pull request with passing checks → merge to master → GitHub Actions builds GHCR image
 → VPS git pull → Portainer redeploys stack → wcwiki.org
 ```
 
@@ -81,7 +81,7 @@ Local VS Code → git push origin master → GitHub Actions builds GHCR image
 See **[docs/DEPLOYMENT_WORKFLOW.md](docs/DEPLOYMENT_WORKFLOW.md)** for step-by-step
 deploy, verify, and rollback instructions.
 
-### Quick Deploy (after push to master)
+### Quick Deploy (after merging to master)
 
 ```bash
 # On VPS
