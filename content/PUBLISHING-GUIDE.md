@@ -2,7 +2,7 @@
 
 > Complete reference for publishing articles, artists, and paintings to the wcWIKI production site via the v1 API.
 
-**Production URL:** `http://109.199.125.98:3001`
+**Production URL:** `https://wcwiki.org`
 **API Key:** Bearer token via `Authorization: Bearer wk_...`
 
 ---
@@ -61,7 +61,7 @@ Content-Type: multipart/form-data
 
 ### PowerShell Upload Template
 ```powershell
-$baseUrl = "http://109.199.125.98:3001"
+$baseUrl = "https://wcwiki.org"
 $apiKey  = "wk_<your-key>"
 
 $filePath = "C:\path\to\image.jpg"

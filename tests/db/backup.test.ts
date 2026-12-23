@@ -4,6 +4,7 @@ import type { AddressInfo } from "net";
 import os from "os";
 import path from "path";
 import zlib from "zlib";
+import { PrismaClient } from "@prisma/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as health } from "@/app/api/health/route";
 import { readStatus, restoreDrill, runBackup, verifyBackup } from "../../scripts/backup";
@@ -40,6 +41,27 @@ describe("database backups", () => {
     const drill = await restoreDrill();
     expect(drill, JSON.stringify(drill)).toMatchObject({ success: true, file: result.file, users: 1 });
     expect(readStatus()).toMatchObject({ success: true, restoreTest: { success: true } });
+  });
+
+  it("accepts a password with a percent sign that is not encoded, as Prisma does", async () => {
+    const db = new PrismaClient();
+    const url = new URL(process.env.DATABASE_URL!);
+    const raw = `postgresql://wcwiki_percent:a%b^c%21@${url.host}${url.pathname}`;
+    await db.$executeRawUnsafe("DROP ROLE IF EXISTS wcwiki_percent");
+    await db.$executeRawUnsafe("CREATE ROLE wcwiki_percent LOGIN SUPERUSER PASSWORD 'a%b^c!'");
+    const prisma = new PrismaClient({ datasourceUrl: raw });
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      vi.stubEnv("DATABASE_URL", raw);
+      const result = await runBackup();
+      expect(result, JSON.stringify(result)).toMatchObject({ success: true });
+      const drill = await restoreDrill();
+      expect(drill, JSON.stringify(drill)).toMatchObject({ success: true });
+    } finally {
+      await prisma.$disconnect();
+      await db.$executeRawUnsafe("DROP ROLE wcwiki_percent");
+      await db.$disconnect();
+    }
   });
 
   it("reports a failed dump, keeps every good copy, and never reveals the password", async () => {
@@ -139,6 +161,15 @@ describe("off-site copy", () => {
     expect((await runBackup()).offsite).toMatchObject({ success: true, copied: 1 });
     expect(puts).toContain("uploads/articles/c.webp");
     expect(puts).not.toContain("uploads/articles/a b.webp");
+  });
+
+  it("removes older local dumps only when they are stored off-site", async () => {
+    for (const age of [1, 2, 3, 4]) addOld(`wcwiki-${age}.sql.gz`, age);
+    stored.set("database/wcwiki-3.sql.gz", { body: Buffer.from("x"), time: new Date().toISOString() });
+    stored.set("database/wcwiki-4.sql.gz", { body: Buffer.from("other size"), time: new Date().toISOString() });
+    const { file } = await runBackup();
+    expect(backups().sort()).toEqual(["wcwiki-1.sql.gz", "wcwiki-2.sql.gz", "wcwiki-4.sql.gz", file].sort());
+    expect(readStatus().totalBackups).toBe(4);
   });
 
   it("keeps the local backup and reports when storage refuses", async () => {
