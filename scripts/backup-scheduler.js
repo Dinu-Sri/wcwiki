@@ -1,143 +1,38 @@
 #!/usr/bin/env node
-// In-container backup scheduler — runs as a background process alongside the server.
-// Triggers a daily pg_dump + gzip backup at ~3 AM UTC.
-// No host access, no SSH, no cron required. Managed entirely via Portainer redeploy.
+// Runs next to the server: a backup every day at 03:10 UTC and a test restore
+// after each Sunday's backup. See scripts/backup.js.
+const { runBackup, restoreDrill, readStatus } = require("./backup");
 
-const { execSync } = require("child_process");
-const fs = require("fs");
-const path = require("path");
+const DAY = 24 * 60 * 60 * 1000;
+const log = (message) => console.log(`[backup-scheduler] ${message}`);
 
-const BACKUP_DIR = process.env.BACKUP_DIR || "/opt/backups/wcwiki";
-const RETENTION_DAYS = parseInt(process.env.BACKUP_RETENTION_DAYS || "14", 10);
-const STATUS_FILE = path.join(BACKUP_DIR, "backup-status.json");
+async function backUp() {
+  const result = await runBackup();
+  if (!result.success) return console.error(`[backup-scheduler] FAILED: ${result.error}`);
+  log(`Saved ${result.file} (${result.size}), ${result.totalBackups} kept`);
+  if (!result.offsite.configured) log("Off-site copy is not configured");
+  else if (result.offsite.success) log(`Off-site copy done, ${result.offsite.copied} uploads copied`);
+  else console.error(`[backup-scheduler] OFF-SITE COPY FAILED: ${result.offsite.error}`);
 
-if (!fs.existsSync(BACKUP_DIR)) {
-  fs.mkdirSync(BACKUP_DIR, { recursive: true });
-}
-
-function msUntilNextBackup() {
-  // Target: 3:10 AM UTC daily
-  const now = new Date();
-  const target = new Date(now);
-  target.setUTCHours(3, 10, 0, 0);
-  if (target <= now) {
-    target.setUTCDate(target.getUTCDate() + 1);
-  }
-  return target.getTime() - now.getTime();
-}
-
-function runBackup() {
-  const timestamp = new Date()
-    .toISOString()
-    .replace(/[-:]/g, "")
-    .replace(/\..+/, "")
-    .replace("T", "-");
-  const fileName = `wcwiki-${timestamp}.sql.gz`;
-  const filePath = path.join(BACKUP_DIR, fileName);
-
-  try {
-    // Parse DATABASE_URL
-    const dbUrl = new URL(process.env.DATABASE_URL);
-    const host = dbUrl.hostname;
-    const port = dbUrl.port || "5432";
-    const user = dbUrl.username;
-    const pass = dbUrl.password;
-    const dbName = dbUrl.pathname.replace("/", "");
-
-    console.log(`[backup-scheduler] Starting backup: ${fileName}`);
-
-    // pg_dump + gzip directly (app container has network access to postgres)
-    execSync(
-      `PGPASSWORD="${pass}" pg_dump -h ${host} -p ${port} -U ${user} -d ${dbName} | gzip > "${filePath}"`,
-      { timeout: 300000, stdio: "pipe" }
-    );
-
-    // Get file size
-    const stats = fs.statSync(filePath);
-    const sizeMB = (stats.size / (1024 * 1024)).toFixed(1);
-
-    // Clean up old backups
-    const files = fs
-      .readdirSync(BACKUP_DIR)
-      .filter((f) => f.endsWith(".sql.gz") && f.startsWith("wcwiki-"));
-    const cutoff = Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000;
-
-    let deleted = 0;
-    for (const f of files) {
-      const fp = path.join(BACKUP_DIR, f);
-      if (fs.statSync(fp).mtimeMs < cutoff) {
-        fs.unlinkSync(fp);
-        deleted++;
-      }
-    }
-
-    const remaining = files.length - deleted;
-
-    // Write status
-    fs.writeFileSync(
-      STATUS_FILE,
-      JSON.stringify(
-        {
-          lastBackup: new Date().toISOString(),
-          lastFile: fileName,
-          lastSize: `${sizeMB} MB`,
-          totalBackups: remaining,
-          retentionDays: RETENTION_DAYS,
-          backupDir: BACKUP_DIR,
-          success: true,
-        },
-        null,
-        2
-      )
-    );
-
-    console.log(
-      `[backup-scheduler] Done: ${fileName} (${sizeMB} MB), ${remaining} backups kept` +
-        (deleted > 0 ? `, cleaned ${deleted} old` : "")
-    );
-  } catch (err) {
-    console.error(`[backup-scheduler] FAILED: ${err.message}`);
-
-    // Write failure status
-    try {
-      fs.writeFileSync(
-        STATUS_FILE,
-        JSON.stringify(
-          {
-            lastBackup: new Date().toISOString(),
-            lastFile: null,
-            lastSize: null,
-            totalBackups: 0,
-            retentionDays: RETENTION_DAYS,
-            backupDir: BACKUP_DIR,
-            success: false,
-            error: err.message,
-          },
-          null,
-          2
-        )
-      );
-    } catch {
-      // ignore status write failure
-    }
+  const tested = readStatus().restoreTest;
+  if (new Date().getUTCDay() === 0 || !tested?.success) {
+    const drill = await restoreDrill();
+    if (drill.success) log(`Test restore passed: ${drill.tables} tables`);
+    else console.error(`[backup-scheduler] TEST RESTORE FAILED: ${drill.error}`);
   }
 }
 
 function scheduleNext() {
-  const ms = msUntilNextBackup();
-  const hours = Math.round((ms / 3600000) * 10) / 10;
-  console.log(`[backup-scheduler] Next backup in ${hours}h (at ~03:10 UTC)`);
-
-  setTimeout(() => {
-    runBackup();
-    scheduleNext();
-  }, ms);
+  const next = new Date();
+  next.setUTCHours(3, 10, 0, 0);
+  if (next.getTime() <= Date.now()) next.setTime(next.getTime() + DAY);
+  log(`Next backup at ${next.toISOString()}`);
+  setTimeout(() => backUp().finally(scheduleNext), next.getTime() - Date.now());
 }
 
-// Wait for server to be ready, then start scheduling
-setTimeout(() => {
-  console.log("[backup-scheduler] Backup scheduler started");
+// A restart at the wrong moment must not skip a day.
+setTimeout(async () => {
+  const last = Date.parse(readStatus().lastSuccess || "") || 0;
+  if (Date.now() - last > DAY) await backUp();
   scheduleNext();
-}, 30000); // 30s delay for server startup
-
-console.log("[backup-scheduler] Initializing...");
+}, 60 * 1000);

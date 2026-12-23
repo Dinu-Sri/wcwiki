@@ -18,7 +18,7 @@ next-intl 4.8 + Cloudflare R2 + Cloudflare Tunnel + Docker/Portainer
 
 ## Deployment
 
-Local → `git push origin master` → GitHub Actions → GHCR image →
+Local → pull request with passing checks → merge to `master` → GitHub Actions → GHCR image →
 VPS `git pull` → Portainer redeploy → wcwiki.org
 
 Startup DB behavior: `entrypoint.sh` runs `prisma migrate deploy` first. The live

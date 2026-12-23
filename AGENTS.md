@@ -139,6 +139,8 @@ All of these must be set in production (Portainer stack env vars) and defined in
 | `MEILI_MASTER_KEY` | (master key) | Meilisearch master key (prod compose) |
 | `CF_TUNNEL_TOKEN` | (tunnel token) | Cloudflare Tunnel authentication |
 | `CRON_SECRET` | (random string) | Enables daily aggregation cron job |
+| `WCWIKI_TAG` | `latest` or `sha-<commit>` | Image to run. Set to an earlier `sha-` tag to roll back |
+| `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | (private R2 bucket) | Optional off-site backups. Never the public image bucket |
 
 ---
 
@@ -217,22 +219,23 @@ npm test                     # Must pass
 npm run build                # Must succeed
 git add .
 git commit -m "feat: ..."   # Follow format above
-git push origin master
+git push -u origin HEAD      # From a branch; master refuses direct pushes
+gh pr create --base master   # Merge once the checks pass
 ```
 
 ### GitHub → VPS (Portainer)
 1. GitHub Actions runs every check, then builds & pushes `ghcr.io/dinu-sri/wcwiki:latest` and `:sha-<commit>` on master push. If a check fails, no image is built
 2. SSH to VPS: `ssh user@vps`
 3. `cd /opt/wcwiki && git pull origin master`
-4. If auto-rebuild hook is installed, Docker rebuilds automatically
-5. Otherwise: in Portainer UI → Stacks → wcwiki → "Update the stack" → "Re-pull image and redeploy"
-6. Or CLI: `docker compose -f docker-compose.prod.yml up -d --build app`
-7. Verify: `docker logs wcwiki-app --tail 20`
+4. In Portainer UI → Stacks → wcwiki → "Update the stack" → "Re-pull image and redeploy"
+5. Or CLI: `docker compose -f docker-compose.prod.yml pull app && docker compose -f docker-compose.prod.yml up -d app`
+6. Verify: `https://wcwiki.org/api/health` shows `ok` and the new commit in `version`
 
 ### Rollback
 ```bash
 git revert <commit-hash>
-git push origin master
+git push -u origin HEAD      # From a branch; master refuses direct pushes
+gh pr create --base master   # Merge once the checks pass
 # Then redeploy via Portainer as above
 ```
 
@@ -247,6 +250,7 @@ git push origin master
 | `docs/KNOWN_ERRORS.md` | Catalog of known issues & workarounds |
 | `docs/TASK_LOG.md` | Running log of all changes with rollback notes |
 | `docs/SYSTEM_OVERVIEW.md` | Complete system overview for research/planning AI agents |
+| `docs/BACKUP_AND_RESTORE.md` | Backups, off-site copies and how to restore |
 | `docs/API.md` | Content API v1 reference |
 | `docs/SEARCH-RULES.md` | Search engine architecture & auto-suggest rules |
 | `docs/mobile/` | Mobile app specs, UI mockups, and Expo notes |
@@ -272,7 +276,7 @@ When stack, deployment, environment variables, known errors, or architecture cha
 
 - **Domain**: wcwiki.org (Cloudflare Tunnel → Nginx → Next.js:3000)
 - **VPS path**: `/opt/wcwiki`
-- **Git branch**: `master` (not `main`)
+- **Git branch**: `master` (not `main`). It is protected, for admins too: every change needs a pull request whose "Lint, types and tests" and "Compose files and secrets" checks pass. Renaming those jobs in `production-check.yml` blocks all merges until the protection rule is updated
 - **Image registry**: `ghcr.io/dinu-sri/wcwiki:latest`
 - **DB migrations**: `entrypoint.sh` runs `prisma migrate deploy` on every container start. Because the live DB predates migration history, startup currently falls back to `prisma db push --skip-generate` if deploy fails. This fallback is non-destructive (no `--accept-data-loss`) and should remain documented until production migration history is repaired in a maintenance window. Avoid schema changes that make `db push` require `--accept-data-loss`.
 - **First migration**: `prisma/migrations/20260607000000_initial_schema/` — full DDL snapshot of all 19 models
@@ -290,6 +294,8 @@ When stack, deployment, environment variables, known errors, or architecture cha
 - **Public uploads**: `/uploads/*` serves image files only; `logs/` is never served.
 - **Tests erase their database**: `TEST_DATABASE_URL` and `E2E_DATABASE_URL` must be local databases whose names end in `_test`; anything else is refused. They are test-only and never set in production.
 - **New API routes**: `tests/db/access.test.ts` calls every route signed out and fails unless it is refused or listed there as public.
+- **Backups**: `scripts/backup.js` is the only implementation, used by the nightly job and Admin > Backups. The image uses PostgreSQL 16 tools; keep them in step with the database version.
+- **Health**: `/api/health` returns 503 only when the database is down; search or low disk is `degraded`.
 - **Image tags**: Each build is pushed as `latest` and `sha-<commit>`. It is only built after lint, types, tests and browser tests pass.
 - **Search indexes**: `artists`, `paintings`, `articles`, `suggestions`
 - **Auto-suggest**: Uses past DB queries only (not content titles), 3-char min, 2-occurrence min, 90-day window

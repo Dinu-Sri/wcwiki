@@ -30,7 +30,8 @@ Local development → GitHub → Portainer (VPS). All deployment is done via Doc
 ```bash
 git add .
 git commit -m "feat: description of changes"
-git push origin master
+git push -u origin HEAD      # From a branch; master refuses direct pushes
+gh pr create --base master   # Merge once the checks pass
 ```
 
 - The GitHub repo is already connected and accessible from the VPS
@@ -211,7 +212,7 @@ When pushing a new version:
 
 1. **Local**: Test thoroughly — `npm run dev`, verify all features work
 2. **Local**: Run `npm run build` to catch build errors
-3. **Push**: `git add . && git commit -m "v0.x.x: description" && git push origin master`
+3. **Push**: `git add . && git commit -m "v0.x.x: description" `, then push the branch and merge a pull request
 4. **VPS**: `cd /opt/wcwiki && git pull origin master`
 5. **Portainer**: Go to stack → **Update the stack** → enable **Re-pull image and redeploy**
 6. **Verify**: Check the live site, test search, verify pages load

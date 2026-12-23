@@ -58,7 +58,7 @@ ROLLBACK: <how to undo>
 
 ## Deployment flow:
 
-Local VS Code → git push origin master → GitHub Actions builds GHCR image
+Local VS Code → pull request with passing checks → merge to master → GitHub Actions builds GHCR image
 → VPS git pull + Portainer redeploy stack → verify at wcwiki.org
 
 Start by confirming you've read the required files, then proceed with the task.

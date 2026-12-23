@@ -17,7 +17,7 @@ The Expo app in `mobile/` and specs in `docs/mobile/` are in the same GitHub rep
 
 ## Pre-Deployment Checklist (Local)
 
-Run these before every push to master:
+Run these before every pull request:
 
 - [ ] `npm run lint` — passes with zero errors
 - [ ] `npm run typecheck` and `npm test` — pass
@@ -30,7 +30,7 @@ Run these before every push to master:
 
 ---
 
-## Step 1: Push to GitHub
+## Step 1: Open and merge a pull request
 
 ```bash
 git add <changed-files>
@@ -40,7 +40,8 @@ ENV: none
 DB: none
 REDEPLOY: yes
 ROLLBACK: git revert <hash>"
-git push origin master
+git push -u origin HEAD      # From a branch; master refuses direct pushes
+gh pr create --base master   # Merge once the checks pass
 ```
 
 Wait for GitHub Actions to run the checks, then build & push the Docker image. If a check fails, no image is built and production is unaffected:
@@ -52,18 +53,7 @@ Wait for GitHub Actions to run the checks, then build & push the Docker image. I
 
 ## Step 2: Deploy to VPS via Portainer
 
-### Option A: Auto-Rebuild Hook (if installed)
-
-```bash
-ssh user@vps
-cd /opt/wcwiki
-git pull origin master
-# Auto-rebuild hook triggers Docker rebuild automatically
-```
-
-Skip rebuild: `WCWIKI_SKIP_AUTO_REBUILD=1 git pull origin master`
-
-### Option B: Manual Portainer Redeploy
+### Option A: Portainer Redeploy
 
 1. Open Portainer web UI
 2. Navigate to **Stacks** → **wcwiki** (or your stack name)
@@ -72,14 +62,14 @@ Skip rebuild: `WCWIKI_SKIP_AUTO_REBUILD=1 git pull origin master`
 5. Click **Update**
 6. Wait for all services to show "Running"
 
-### Option C: CLI Redeploy
+### Option B: CLI Redeploy
 
 ```bash
 ssh user@vps
 cd /opt/wcwiki
 git pull origin master
 docker compose -f docker-compose.prod.yml pull app
-docker compose -f docker-compose.prod.yml up -d --build app
+docker compose -f docker-compose.prod.yml up -d app
 ```
 
 ---
@@ -104,6 +94,7 @@ curl -I https://wcwiki.org
 ```
 
 ### Health Check Endpoints
+- `https://wcwiki.org/api/health` — `status` should be `ok` and `version` the deployed commit
 - `https://wcwiki.org` — Should return 200
 - `https://wcwiki.org/api/search?q=test` — Search API
 - `https://wcwiki.org/en/artists/jmw-turner` — Known content page
@@ -136,14 +127,12 @@ cd /opt/wcwiki
 
 # Option 1: Revert and redeploy
 git revert <bad-commit-hash>
-git push origin master
+git push -u origin HEAD      # From a branch; master refuses direct pushes
+gh pr create --base master   # Merge once the checks pass
 # Wait for new GHCR image, then redeploy
 
-# Option 2: Roll back to previous image
-docker compose -f docker-compose.prod.yml pull app  # pulls latest (good if fixed)
-# Or specify a previous image tag
-docker tag ghcr.io/dinu-sri/wcwiki:previous ghcr.io/dinu-sri/wcwiki:latest
-docker compose -f docker-compose.prod.yml up -d app
+# Option 2 (fastest): run an earlier image
+# In Portainer set WCWIKI_TAG=sha-<commit>, then "Update the stack". Remove it after the fix.
 ```
 
 ### Database Rollback
@@ -157,43 +146,9 @@ docker compose -f docker-compose.prod.yml up -d app
 
 ---
 
-## Database Backups (Before Risky Changes)
+## Database Backups
 
-### Automated (VPS cron — recommended)
-
-Install the cron job once on the VPS:
-
-```bash
-# Add to crontab: daily backup at 3 AM UTC
-crontab -e
-# Add this line:
-0 3 * * * /opt/wcwiki/scripts/backup-db.sh >> /var/log/wcwiki-backup.log 2>&1
-```
-
-The script (`scripts/backup-db.sh`):
-- Creates compressed dumps at `/opt/backups/wcwiki/`
-- Keeps 14 days of daily backups by default
-- Configurable via `BACKUP_DIR`, `RETENTION_DAYS`, `DB_CONTAINER` env vars
-
-### Manual (on-demand)
-
-```bash
-# On VPS
-docker exec wcwiki-postgres pg_dump -U wcwiki wcwiki > /opt/backups/wcwiki-$(date +%Y%m%d-%H%M%S).sql
-```
-
-### Restore from Backup
-
-```bash
-# 1. Stop the app to prevent writes during restore
-docker stop wcwiki-app
-
-# 2. Restore from compressed backup
-gunzip -c /opt/backups/wcwiki/wcwiki-20260607-030000.sql.gz | docker exec -i wcwiki-postgres psql -U wcwiki wcwiki
-
-# 3. Start the app
-docker start wcwiki-app
-```
+See `docs/BACKUP_AND_RESTORE.md`. Press **Backup Now** in Admin > Backups before any risky change.
 
 ---
 

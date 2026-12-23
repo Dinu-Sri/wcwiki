@@ -12,7 +12,8 @@ permissions:
 jobs:
   check:
     name: Lint, types and tests
-    runs-on: ubuntu-latest
+    # Has PostgreSQL 16 tools. Dumps made by newer ones do not restore into our version 16.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     services:
       postgres:
@@ -47,6 +48,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: pg_dump --version && psql --version
       - run: npm run test:db
       - name: Migrations match the schema
         run: npx prisma migrate diff --from-url "$TEST_DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
@@ -60,6 +62,23 @@ jobs:
           path: playwright-report
           retention-days: 7
           if-no-files-found: ignore
+
+  image:
+    name: Image starts, backs up and restores
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: wcwiki:test
+          build-args: GIT_SHA=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: sh tests/image-smoke.sh wcwiki:test
 
   repository-rules:
     name: Compose files and secrets
