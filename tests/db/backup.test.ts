@@ -37,7 +37,8 @@ describe("database backups", () => {
     const result = await runBackup();
     expect(result).toMatchObject({ success: true, offsite: { configured: false } });
     expect(backups()).toEqual([result.file]);
-    expect(await restoreDrill()).toMatchObject({ success: true, file: result.file, users: 1 });
+    const drill = await restoreDrill();
+    expect(drill, JSON.stringify(drill)).toMatchObject({ success: true, file: result.file, users: 1 });
     expect(readStatus()).toMatchObject({ success: true, restoreTest: { success: true } });
   });
 
