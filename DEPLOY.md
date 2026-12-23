@@ -283,8 +283,7 @@ Expected tunnel log output: `Registered tunnel connection` or `Connection establ
 
 ### Notes
 
-- The `port 3001:3000` mapping on the app container is kept for direct VPS access during debugging
-- With the tunnel active you can optionally firewall port 3001 from public access
+- Port 3001 is reachable only from the server itself, for debugging. The tunnel uses `http://app:3000`
 - `app:3000` is the internal Docker network address — the tunnel reaches the app without going through the host
 
 ---

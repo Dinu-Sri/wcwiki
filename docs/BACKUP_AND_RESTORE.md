@@ -32,6 +32,8 @@ Backups contain email addresses and password hashes. **Use a private bucket, nev
    them to `app`, as `docker-compose.prod.yml` does.
 5. Redeploy, press **Backup Now**, and check that Off-site Copy says OK.
 
+To save server space, only the newest three dumps stay on the server once older ones are stored off-site.
+
 Dumps go to `database/`. New and changed uploads go to `uploads/`, without logs. Photos deleted
 from the site stay in the off-site copy until removed by hand, including after account deletion.
 

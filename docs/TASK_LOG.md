@@ -18,6 +18,7 @@
 
 | Date | Task | Files Changed | Env Vars | DB Migration | Redeploy | Rollback |
 |------|------|--------------|----------|-------------|----------|----------|
+| 2026-12-23 | Backups work when the database password contains an unencoded percent sign; server keeps only the newest three dumps once older ones are off-site; port 3001 no longer public | scripts/backup.js, tests/db/backup.test.ts, docker-compose.prod.yml, docs | None | None | Yes; copy the port line into the stack | Revert the commit |
 | 2026-12-23 | Pin the test job to Ubuntu 24.04 so its PostgreSQL tools match the version 16 database | .github/workflows/production-check.yml, tests/db/backup.test.ts | None | None | No | Revert the commit |
 | 2026-12-22 | Backups and health (roadmap 3.1-3.4, 3.7, 3.10): checked dumps, weekly test restore, optional off-site copy, /api/health, version pins, rollback by tag, image tested before release. Retired the auto-rebuild hook | scripts/, Dockerfile, docker-compose.prod.yml, src/app/api/{health,admin/backups}, admin backups page, workflows, tests/, docs/BACKUP_AND_RESTORE.md | Optional: BACKUP_S3_ENDPOINT, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY_ID, BACKUP_S3_SECRET_ACCESS_KEY, WCWIKI_TAG | None | Yes | Revert the feat/phase-3-backups commit |
 | 2026-12-22 | Protect master: pull request and passing checks required, admins included | GitHub branch protection, workflow docs | None | None | No | GitHub > Settings > Branches > remove the rule |

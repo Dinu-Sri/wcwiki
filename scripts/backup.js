@@ -36,16 +36,26 @@ function saveStatus(changes) {
   return status;
 }
 
+/** Like Prisma, leave a "%" alone when it does not start a valid code: passwords may contain one. */
+const decodePart = (value) =>
+  value.replace(/(%[0-9a-f]{2})+/gi, (codes) => {
+    try {
+      return decodeURIComponent(codes);
+    } catch {
+      return codes;
+    }
+  });
+
 /** Start a PostgreSQL tool. The password goes in the environment, never in arguments or errors. */
 function postgres(tool, args, stdio, database) {
   const url = new URL(process.env.DATABASE_URL);
   const child = spawn(
     tool,
     [
-      "-h", url.hostname, "-p", url.port || "5432", "-U", decodeURIComponent(url.username),
-      "-d", database || decodeURIComponent(url.pathname.slice(1)), ...args,
+      "-h", url.hostname, "-p", url.port || "5432", "-U", decodePart(url.username),
+      "-d", database || decodePart(url.pathname.slice(1)), ...args,
     ],
-    { env: { ...process.env, PGPASSWORD: decodeURIComponent(url.password) }, stdio, timeout: TIMEOUT_MS }
+    { env: { ...process.env, PGPASSWORD: decodePart(url.password) }, stdio, timeout: TIMEOUT_MS }
   );
   let stderr = "";
   child.stderr.on("data", (chunk) => (stderr = (stderr + chunk).slice(-2000)));
@@ -200,6 +210,19 @@ async function listUploads(root, folder = "") {
   return files;
 }
 
+/** Save server space: keep only the newest dumps here once the older ones are stored off-site. */
+async function trimLocal(stored) {
+  const files = await listBackups();
+  let remaining = files.length;
+  for (const { name } of files.slice(KEEP_AT_LEAST)) {
+    const file = path.join(backupDir(), name);
+    if (stored.get(`database/${name}`)?.size !== (await fsp.stat(file)).size) continue;
+    await fsp.unlink(file);
+    remaining -= 1;
+  }
+  return remaining;
+}
+
 /** Copy the dump and any new or changed uploads. Nothing off-site is ever deleted from here. */
 async function copyOffsite(dumpName) {
   const target = offsiteTarget();
@@ -221,7 +244,7 @@ async function copyOffsite(dumpName) {
       copied += 1;
     }
     const offsite = { configured: true, success: true, at: new Date().toISOString(), uploads: names.length, copied };
-    saveStatus({ offsite });
+    saveStatus({ offsite, totalBackups: await trimLocal(await target.list("database/")) });
     return offsite;
   } catch (error) {
     const offsite = { configured: true, success: false, at: new Date().toISOString(), error: error.message };

@@ -66,7 +66,7 @@ must be designed for the live production environment at **wcwiki.org**.
 
 | Service | Container | Port | Notes |
 |---------|----------|------|-------|
-| `app` | `wcwiki-app` | 3000 (internal) / 3001 (host) | Next.js standalone server |
+| `app` | `wcwiki-app` | 3000 (internal) / 3001 (server only, not public) | Next.js standalone server |
 | `postgres` | `wcwiki-postgres` | 5432 | PostgreSQL 16 with health check |
 | `meilisearch` | `wcwiki-meilisearch` | 7700 | Meilisearch v1.12 |
 | `tunnel` | `wcwiki-tunnel` | — | Cloudflare Tunnel daemon |
