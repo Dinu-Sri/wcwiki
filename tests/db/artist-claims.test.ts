@@ -10,6 +10,7 @@ import { GET as entity } from "@/app/api/entity/route";
 import { DELETE as deleteProfile, GET as readProfile, PATCH as changeProfileRoute } from "@/app/api/admin/profiles/[id]/route";
 import { DELETE as staffRemoveImage, PATCH as staffChangeImage } from "@/app/api/admin/profiles/[id]/images/[imageId]/route";
 import { POST as publish } from "@/app/api/admin/profiles/[id]/publish/route";
+import { GET as readOwner } from "@/app/api/admin/profiles/[id]/owner/route";
 import { POST as staffUndo } from "@/app/api/admin/profiles/[id]/undo/route";
 import { GET as myPage, PATCH as saveMyPage } from "@/app/api/my-page/route";
 import { POST as addPainting } from "@/app/api/my-page/paintings/route";
@@ -601,5 +602,31 @@ describe("requests about facts", () => {
     expect((await listRequests()).status).toBe(403);
     expect((await answerRequest(request("PATCH", { action: "accept" }), params({ id }))).status).toBe(403);
     expect((await newAward()).status).toBe(403);
+  });
+});
+
+describe("status for the screens", () => {
+  const mineOnly = () => listClaims(new NextRequest("http://test.local/api/artist-claims?mine=true"));
+
+  it("a member sees the state of their own last claim only", async () => {
+    signOut();
+    expect((await mineOnly()).status).toBe(401);
+    const page = await painter();
+    await openClaim(page.artistId, (await createUser()).id);
+    const person = await signInAs("USER");
+    expect((await (await mineOnly()).json()).data).toBeNull();
+    await openClaim(page.artistId, person.id);
+    expect((await (await mineOnly()).json()).data).toEqual({ status: "PENDING", keeps: false, artist: { name: "Test Painter", slug: page.slug } });
+  });
+
+  it("staff see who keeps a page, and members do not", async () => {
+    const page = await verified();
+    expect((await (await mineOnly()).json()).data).toMatchObject({ status: "APPROVED", keeps: true });
+    const read = () => readOwner(request("GET"), params({ id: page.profileId }));
+    expect((await read()).status).toBe(403);
+    switchTo(page.staff);
+    expect((await (await read()).json()).data).toMatchObject({ claimId: page.claimId, name: page.owner.name, email: page.owner.email, proof: "WEBSITE_CODE", paintings: [], changes: [] });
+    await end(page.claimId);
+    expect((await (await read()).json()).data).toBeNull();
   });
 });

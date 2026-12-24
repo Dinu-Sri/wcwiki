@@ -19,7 +19,7 @@ const VERDICT_NAMES: Record<Verdict["result"], string> = {
   CONFIRMED: "Confirmed", ACCORDING_TO_ARTIST: "According to the artist", DISPUTED: "Sources disagree", BLOCKED: "Needs more sources",
 };
 
-const formFields = (kind: FactKind): FormField[] =>
+export const formFields = (kind: FactKind): FormField[] =>
   FACT_FIELDS[kind].map((field) =>
     field.type === "platform"
       ? { ...field, type: "select", options: PLATFORMS.map((value) => ({ value, label: value })) }

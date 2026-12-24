@@ -6,6 +6,7 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import { ClaimStatusCard } from "@/components/my-page/ClaimStatusCard";
 import { DashboardCommunity } from "@/components/community/DashboardCommunity";
 
 interface EditItem {
@@ -218,6 +219,8 @@ export default function DashboardPage() {
           <p className="text-sm text-muted mb-8">
             Welcome, {session.user.name || session.user.email}
           </p>
+
+          <ClaimStatusCard />
 
           {/* Stats */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">

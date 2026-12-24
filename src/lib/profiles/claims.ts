@@ -228,3 +228,13 @@ export async function forgetArtist(tx: Tx, userId: string): Promise<string[]> {
   await tx.artistClaim.deleteMany({ where: { userId } });
   return images.map((image) => image.url);
 }
+
+/** The last claim this person sent, for their dashboard. */
+export async function myClaim(userId: string) {
+  const claim = await db.artistClaim.findFirst({
+    where: { userId }, orderBy: { updatedAt: "desc" }, select: { status: true, artist: { select: { name: true, slug: true, connectedUserId: true } } },
+  });
+  if (!claim) return null;
+  const { connectedUserId, ...artist } = claim.artist;
+  return { status: claim.status, keeps: connectedUserId === userId, artist };
+}

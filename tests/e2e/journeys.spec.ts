@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { admin, approver, artist, editor, password } from "./accounts";
+import { admin, approver, artist, editor, member, password } from "./accounts";
 
 async function signIn(page: Page, email: string) {
   await page.goto("/auth/login");
@@ -252,4 +252,93 @@ test("staff publish an artist page", async ({ page, browser }) => {
   const report = page.getByRole("listitem").filter({ hasText: "The town name is wrong." });
   await report.getByRole("button", { name: "Mark as answered" }).click();
   await expect(report).toHaveCount(0);
+});
+
+test("an artist claims and keeps their page", async ({ page: staff, browser }) => {
+  await signIn(staff, approver.email);
+  const call = async (method: "post" | "patch", path: string, data: object) => {
+    const response = await staff.request[method](`/api/admin/profiles${path}`, { data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return (await response.json()).data;
+  };
+  const { id } = await call("post", "", { name: "Claimed Painter", kind: "LIVING" });
+  const source = await call("post", `/${id}/sources`, { level: "PRESS", title: "City Paper", url: "https://example.org/city", readAt: "2026-12-01" });
+  const { updatedAt } = await call("patch", `/${id}`, {
+    summary: `Paints harbours.[source:${source.id}]`, biography: [{ heading: "Early life", text: `Grew up by the sea.[source:${source.id}]` }], state: "IN_REVIEW",
+  });
+  await call("post", `/${id}/publish`, { seen: updatedAt });
+
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto("/artists/claimed-painter");
+  await visitor.getByRole("link", { name: "Claim this page" }).click();
+  await expect(visitor).toHaveURL(/auth\/login/);
+
+  const owner = await (await browser.newContext()).newPage();
+  await signIn(owner, member.email);
+  await owner.goto("/artists/claimed-painter/claim");
+  await owner.getByLabel("Your official website or profile").fill("https://painter.example.org");
+  const code = await owner.getByText(/^wcwiki-/).innerText();
+  await owner.getByRole("checkbox").check();
+  await owner.getByRole("button", { name: "Send claim" }).click();
+  await expect(owner.getByText("We have your claim")).toBeVisible();
+  await owner.goto("/dashboard");
+  await expect(owner.getByText("Staff are checking your claim")).toBeVisible();
+
+  await staff.goto("/admin/profiles");
+  const claim = staff.getByRole("listitem").filter({ hasText: "Claimed Painter" });
+  await expect(claim.getByText(code)).toBeVisible();
+  await expect(claim.getByText("not among the links we know")).toBeVisible();
+  await claim.getByRole("button", { name: "Approve claim" }).click();
+  await expect(claim).toHaveCount(0);
+
+  await owner.goto("/dashboard");
+  await owner.getByRole("link", { name: "Edit your artist page" }).click();
+  await owner.getByLabel("Statement").fill("I paint what the tide leaves.");
+  await owner.getByRole("button", { name: "Add workshop" }).click();
+  await owner.getByLabel("Workshop title").fill("Harbour light");
+  await owner.getByLabel("First day").fill("2090-05-01");
+  await owner.getByLabel("Place").fill("Perth");
+  await expect(owner.getByText("You have unsaved changes")).toBeVisible();
+  await owner.getByRole("button", { name: "Save changes" }).click();
+  await expect(owner.getByText("Saved. Visitors can see it now.")).toBeVisible();
+  const photo = await sharp({ create: { width: 1300, height: 800, channels: 3, background: "#4488aa" } }).jpeg().toBuffer();
+  await owner.getByLabel("Image file").setInputFiles({ name: "low-tide.jpg", mimeType: "image/jpeg", buffer: photo });
+  await owner.getByLabel("Title", { exact: true }).fill("Low tide");
+  await owner.getByLabel(/wcWIKI may show it/).check();
+  await owner.getByRole("button", { name: "Add painting" }).click();
+  await expect(owner.getByRole("listitem").filter({ hasText: "Low tide" }).first()).toBeVisible();
+
+  await visitor.goto("/artists/claimed-painter");
+  await expect(visitor.getByText("Verified by the artist")).toBeVisible();
+  await expect(visitor.getByText("I paint what the tide leaves.")).toBeVisible();
+  await expect(visitor.getByText("Harbour light")).toBeVisible();
+  await expect(visitor.getByRole("button", { name: "Enlarge Low tide" })).toBeVisible();
+  await expect(visitor.getByRole("link", { name: "Claim this page" })).toHaveCount(0);
+  await expect(visitor.getByRole("link", { name: "Edit your page" })).toHaveCount(0);
+
+  await owner.getByRole("button", { name: "Add an award or other fact" }).click();
+  await owner.getByLabel("Kind of fact").selectOption("AWARD");
+  await owner.getByLabel("Award", { exact: true }).fill("Gold medal");
+  await owner.getByRole("button", { name: "Send to staff" }).click();
+  await expect(owner.getByText("Staff are checking this")).toBeVisible();
+  await staff.goto("/admin/profiles");
+  const asked = staff.getByRole("listitem").filter({ hasText: "Gold medal" });
+  await asked.getByRole("button", { name: "Accept", exact: true }).click();
+  await expect(asked).toHaveCount(0);
+
+  await owner.getByRole("listitem").filter({ hasText: "Changed the statement" }).getByRole("button", { name: "Undo" }).click();
+  await expect(owner.getByLabel("Statement")).toHaveValue("");
+  await visitor.reload();
+  await expect(visitor.getByText("I paint what the tide leaves.")).toHaveCount(0);
+
+  await staff.goto(`/admin/profiles/${id}`);
+  await staff.getByRole("button", { name: "End verification" }).click();
+  await staff.getByLabel("Reason").fill("Test finished");
+  await staff.getByRole("button", { name: "End it" }).click();
+  await expect(staff.getByRole("button", { name: "End verification" })).toHaveCount(0);
+  await visitor.reload();
+  await expect(visitor.getByRole("link", { name: "Claim this page" })).toBeVisible();
+  await expect(visitor.getByText("Low tide")).toHaveCount(0);
+  await owner.goto("/my-page");
+  await expect(owner.getByText("Your account does not keep an artist page")).toBeVisible();
 });

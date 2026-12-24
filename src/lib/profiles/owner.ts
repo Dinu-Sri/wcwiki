@@ -3,7 +3,7 @@ import { rateLimit } from "@/lib/community";
 import { db } from "@/lib/db";
 import { syncArtist } from "@/lib/search/sync";
 import { type ArtistPart, EMPTY_PART, MAX_ARTIST_PAINTINGS, parseArtistPart, partOf, withArtistLinks } from "./artist-part";
-import { canBeCover, COVER_MIN_WIDTH, deleteProfileImage, parseImageDetails } from "./images";
+import { canBeCover, COVER_MIN_WIDTH, deleteProfileImage, parseImageDetails, smallImageUrl } from "./images";
 import { linkFields, updateSearch } from "./publish";
 import type { PublishedProfile } from "./published";
 import { memberRoute, recordChange, Refusal } from "./staff";
@@ -279,6 +279,9 @@ export async function undoChange(profileId: string, userId: string, changeId: un
   return { result };
 }
 
+type ChangeRow = Awaited<ReturnType<typeof listChanges>>[number];
+const withWho = ({ userId, ...change }: ChangeRow, ownerId: string) => ({ ...change, byStaff: userId !== ownerId });
+
 /** Everything the artist's own editor shows. */
 export async function loadMyPage({ userId, profileId, name, slug }: Owner) {
   const profile = await db.artistProfile.findUniqueOrThrow({ where: { id: profileId } });
@@ -296,6 +299,25 @@ export async function loadMyPage({ userId, profileId, name, slug }: Owner) {
     paintings: paintings.map(({ id, url, title, year, note, width, cover }) => ({ id, url, title, year, note, width, cover })),
     facts: copy.facts.filter((fact) => fact.kind !== "LINK"),
     requests,
-    changes: changes.map(({ userId: by, ...change }) => ({ ...change, byStaff: by !== userId })),
+    changes: changes.map((change) => withWho(change, userId)),
+  };
+}
+
+/** Who keeps a page and what they changed, for staff. Null when nobody does. */
+export async function loadOwner(profileId: string) {
+  const artist = await db.artist.findFirst({
+    where: { profile: { id: profileId }, connectedUserId: { not: null } },
+    select: {
+      connectedUser: { select: { id: true, name: true, email: true } },
+      artistClaims: { where: { status: "APPROVED" }, select: { id: true, userId: true, proof: true, proofUrl: true, reviewedAt: true } },
+    },
+  });
+  if (!artist?.connectedUser) return null;
+  const { id: ownerId, name, email } = artist.connectedUser;
+  const claim = artist.artistClaims.find((item) => item.userId === ownerId);
+  const [paintings, changes] = await Promise.all([listPaintings(db, profileId, ownerId), listChanges(profileId, ownerId)]);
+  return {
+    name, email, claimId: claim?.id ?? null, proof: claim?.proof ?? null, proofUrl: claim?.proofUrl ?? null, since: claim?.reviewedAt ?? null,
+    paintings: paintings.map((image) => ({ id: image.id, title: image.title, url: smallImageUrl(image) ?? image.url })), changes: changes.map((change) => withWho(change, ownerId)),
   };
 }

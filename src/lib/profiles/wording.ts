@@ -53,7 +53,7 @@ function trainingYears({ startYear, endYear }: FactValue) {
 }
 
 /** One fact in a few words, for lists. */
-export function factText({ kind, value }: PublishedFact): string {
+export function factText({ kind, value }: Pick<PublishedFact, "kind" | "value">): string {
   switch (kind) {
     case "BIRTH":
     case "DEATH": return joined(formatDate(String(value.date), value.about === true), value.place);
@@ -133,3 +133,9 @@ export function formatDays(starts: string, ends: string | null): string {
 
 /** Who keeps a verified page. A representative is never called the artist. */
 export const keeperName = (owner: "artist" | "representative" | null) => (owner === "representative" ? "the artist's representative" : "the artist");
+
+export const FACT_NAMES: Record<FactKind, string> = {
+  NAME: "Full name", BIRTH: "Born", DEATH: "Died", NATIONALITY: "Nationality", RESIDENCE: "Based in", TRAINING: "Training",
+  MEMBERSHIP: "Membership", AWARD: "Award", EXHIBITION: "Exhibition", COLLECTION: "Collection", BOOK: "Book", PRESS: "Press",
+  TEACHING: "Teaching", TECHNIQUE: "Technique", EVENT: "Event", LINK: "Link",
+};

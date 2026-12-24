@@ -112,3 +112,6 @@ export function parseFactValue(kind: FactKind, input: unknown): ParsedValue {
   }
   return { ok: true, value };
 }
+
+/** An artist can ask for these. Names and dates are disputes about a fact on the page, and links are their own to change. */
+export const NEW_FACT_KINDS = (Object.keys(FACT_FIELDS) as FactKind[]).filter((kind) => !["NAME", "BIRTH", "DEATH", "LINK"].includes(kind));

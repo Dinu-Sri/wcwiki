@@ -1,16 +1,13 @@
-import { ArtistRequestKind, type FactKind, Prisma } from "@prisma/client";
+import { ArtistRequestKind, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { allowOnly, type Input, requiredText, text, webAddress } from "./inputs";
 import { countChange, type Owner } from "./owner";
 import type { PublishedProfile } from "./published";
 import { changeProfile, recordChange, Refusal, returnToProposed } from "./staff";
-import { FACT_FIELDS, type FactValue, parseFactValue } from "./values";
+import { type FactValue, NEW_FACT_KINDS, parseFactValue } from "./values";
 
 const MAX_OPEN = 30;
 export const ANSWER_DAYS = 7;
-/** Names and dates are disputes about a fact on the page, and links are the artist's own to change. */
-const NOT_NEW: FactKind[] = ["NAME", "BIRTH", "DEATH", "LINK"];
-export const NEW_FACT_KINDS = (Object.keys(FACT_FIELDS) as FactKind[]).filter((kind) => !NOT_NEW.includes(kind));
 
 function parseRequest(input: Input, copy: PublishedProfile) {
   allowOnly(input, ["kind", "factKind", "value", "factId", "message", "proofUrl"]);

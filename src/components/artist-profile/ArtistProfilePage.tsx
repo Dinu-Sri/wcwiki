@@ -3,7 +3,7 @@ import { Fragment } from "react";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import type { LivePage } from "@/lib/profiles/load";
-import { factText, formatDate, keeperName, keyFacts, timeline } from "@/lib/profiles/wording";
+import { FACT_NAMES, factText, formatDate, keeperName, keyFacts, timeline } from "@/lib/profiles/wording";
 import styles from "./artist-profile.module.css";
 import { careerParts, CareerSections, careerTitle, pressTitle } from "./CareerSections";
 import { display } from "./fonts";
@@ -13,11 +13,6 @@ import { ProfileSources } from "./ProfileSources";
 import { ReportForm } from "./ReportForm";
 import { Cites, FactSources, Paragraphs } from "./SourcedText";
 
-const FACT_NAMES: Partial<Record<string, string>> = {
-  NAME: "Full name", BIRTH: "Born", DEATH: "Died", NATIONALITY: "Nationality", RESIDENCE: "Based in", TRAINING: "Training",
-  MEMBERSHIP: "Membership", AWARD: "Award", EXHIBITION: "Exhibition", COLLECTION: "Collection", BOOK: "Book", PRESS: "Press",
-  TEACHING: "Teaching", TECHNIQUE: "Technique", EVENT: "Event", LINK: "Link",
-};
 /** Dates from sources that disagree are typed as "1776" or "1776-05-02". */
 const otherText = (value: string) => (/^\d{4}(-\d{2}){0,2}$/.test(value) ? formatDate(value) : value);
 
