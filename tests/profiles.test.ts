@@ -1,0 +1,121 @@
+import type { ProfileKind, SourceLevel } from "@prisma/client";
+import { describe, expect, it } from "vitest";
+import { assessFact, type EvidenceInput } from "@/lib/profiles/rules";
+import { parseFactValue } from "@/lib/profiles/values";
+
+describe("parseFactValue", () => {
+  it.each([
+    ["NAME", { text: "J.M.W. Turner" }],
+    ["NATIONALITY", { text: "English" }],
+    ["RESIDENCE", { text: "Melbourne" }],
+    ["TECHNIQUE", { text: "Wet in wet" }],
+    ["BIRTH", { date: "1775-04-23", place: "London" }],
+    ["BIRTH", { date: "1775", about: true }],
+    ["DEATH", { date: "1851-12" }],
+    ["TRAINING", { institution: "Royal Academy Schools", startYear: 1789 }],
+    ["MEMBERSHIP", { organisation: "Royal Academy", role: "Academician", year: 1802 }],
+    ["AWARD", { title: "Gold medal", organisation: "Society", year: 2001 }],
+    ["EXHIBITION", { title: "Solo", venue: "Gallery", year: 2001, solo: true }],
+    ["COLLECTION", { institution: "Tate" }],
+    ["BOOK", { title: "Watercolour", isbn: "9780000000000" }],
+    ["PRESS", { title: "Interview", publication: "Magazine", url: "https://example.org/a" }],
+    ["TEACHING", { title: "Workshop" }],
+    ["EVENT", { year: 1842, text: "Paints the Rigi" }],
+    ["LINK", { platform: "instagram", url: "https://instagram.com/a" }],
+  ] as const)("accepts %s %o", (kind, value) => {
+    expect(parseFactValue(kind, value)).toEqual({ ok: true, value });
+  });
+
+  it("trims text and drops empty optional fields", () => {
+    expect(parseFactValue("COLLECTION", { institution: " Tate ", place: " " })).toEqual({
+      ok: true, value: { institution: "Tate" },
+    });
+  });
+
+  it.each([
+    ["an impossible day", "BIRTH", { date: "1775-02-30" }],
+    ["a future date", "BIRTH", { date: "2999" }],
+    ["a date in words", "BIRTH", { date: "April 1775" }],
+    ["an unknown field", "AWARD", { title: "x", organisation: "y", extra: 1 }],
+    ["a missing field", "AWARD", { title: "x" }],
+    ["an empty title", "AWARD", { title: " ", organisation: "y" }],
+    ["a year as text", "EVENT", { year: "1842", text: "x" }],
+    ["a script link", "LINK", { platform: "website", url: "javascript:alert(1)" }],
+    ["an unknown platform", "LINK", { platform: "myspace", url: "https://example.org" }],
+    ["text over the limit", "NAME", { text: "x".repeat(301) }],
+    ["nothing", "NAME", null],
+    ["a list", "NAME", ["x"]],
+  ] as const)("refuses %s", (_, kind, value) => {
+    expect(parseFactValue(kind, value).ok).toBe(false);
+  });
+});
+
+describe("assessFact", () => {
+  const from = (
+    level: SourceLevel, id: string, more: Partial<EvidenceInput> = {}, originGroup: string | null = null
+  ): EvidenceInput => ({
+    stance: "SUPPORTS", originalRecord: false, locator: null, otherValue: null, source: { id, level, originGroup }, ...more,
+  });
+  const award = { kind: "AWARD" as const, value: { title: "Gold medal", organisation: "Society" } };
+  const result = (fact: Parameters<typeof assessFact>[0], evidence: EvidenceInput[], kind: ProfileKind = "LIVING") =>
+    assessFact(fact, kind, evidence).result;
+
+  it.each([
+    ["nothing", [], "BLOCKED"],
+    ["one newspaper", [from("PRESS", "a")], "BLOCKED"],
+    ["two newspapers", [from("PRESS", "a"), from("PRESS", "b")], "CONFIRMED"],
+    ["the same text on two sites", [from("PRESS", "a", {}, "wire"), from("PRESS", "b", {}, "wire")], "BLOCKED"],
+    ["the award body's own record", [from("OFFICIAL", "a", { originalRecord: true })], "CONFIRMED"],
+    ["one museum page that is not the record", [from("OFFICIAL", "a")], "BLOCKED"],
+    ["the artist's site and book", [from("ARTIST", "a"), from("ARTIST", "b")], "BLOCKED"],
+    ["the artist and a newspaper", [from("ARTIST", "a"), from("PRESS", "b")], "CONFIRMED"],
+    ["the artist and a newspaper repeating them", [from("ARTIST", "a", {}, "cv"), from("PRESS", "b", {}, "cv")], "BLOCKED"],
+    ["a newspaper and Wikipedia", [from("PRESS", "a"), from("LEAD", "b")], "BLOCKED"],
+    ["a newspaper and a book with no page", [from("PRESS", "a"), from("BOOK", "b")], "BLOCKED"],
+    ["a newspaper and a book page", [from("PRESS", "a"), from("BOOK", "b", { locator: "p. 12" })], "CONFIRMED"],
+  ] as const)("an award from %s", (_, evidence, expected) => {
+    expect(result(award, [...evidence])).toBe(expected);
+  });
+
+  it.each([
+    ["TRAINING", { institution: "College" }, "ARTIST", "ACCORDING_TO_ARTIST"],
+    ["TRAINING", { institution: "College" }, "PRESS", "CONFIRMED"],
+    ["BIRTH", { date: "1952" }, "ARTIST", "ACCORDING_TO_ARTIST"],
+    ["LINK", { platform: "website", url: "https://example.org" }, "ARTIST", "CONFIRMED"],
+    ["TEACHING", { title: "Workshop" }, "ARTIST", "CONFIRMED"],
+    ["COLLECTION", { institution: "Museum" }, "ARTIST", "BLOCKED"],
+    ["MEMBERSHIP", { organisation: "Society" }, "ARTIST", "BLOCKED"],
+    ["TECHNIQUE", { text: "Wet in wet" }, "LEAD", "BLOCKED"],
+  ] as const)("%s %o from one %s source is %s", (kind, value, level, expected) => {
+    expect(result({ kind, value }, [from(level, "a")])).toBe(expected);
+  });
+
+  it("keeps a living artist's full birth date private unless they published it", () => {
+    const two = [from("PRESS", "a"), from("PRESS", "b")];
+    const full = { kind: "BIRTH" as const, value: { date: "1952-04-03" } };
+    expect(result(full, two)).toBe("BLOCKED");
+    expect(result({ kind: "BIRTH", value: { date: "1952" } }, two)).toBe("CONFIRMED");
+    expect(result(full, [...two, from("ARTIST", "c")])).toBe("CONFIRMED");
+    expect(result(full, two, "HISTORICAL")).toBe("CONFIRMED");
+  });
+
+  it("refuses a death on a living artist's profile", () => {
+    const death = { kind: "DEATH" as const, value: { date: "2020" } };
+    const two = [from("PRESS", "a"), from("PRESS", "b")];
+    expect(result(death, two)).toBe("BLOCKED");
+    expect(result(death, two, "HISTORICAL")).toBe("CONFIRMED");
+  });
+
+  it("marks a disagreement and needs the other version", () => {
+    const two = [from("PRESS", "a"), from("PRESS", "b")];
+    const against = (more: Partial<EvidenceInput>, level: SourceLevel = "PRESS") => from(level, "c", { stance: "CONTRADICTS", ...more });
+    expect(result(award, [...two, against({ otherValue: "Silver medal" })])).toBe("DISPUTED");
+    expect(result(award, [...two, against({})])).toBe("BLOCKED");
+    expect(result(award, [...two, against({ otherValue: "Silver" }, "LEAD")])).toBe("CONFIRMED");
+  });
+
+  it("explains every refusal and nothing else", () => {
+    expect(assessFact(award, "LIVING", []).reasons).not.toEqual([]);
+    expect(assessFact(award, "LIVING", [from("PRESS", "a"), from("PRESS", "b")]).reasons).toEqual([]);
+  });
+});
