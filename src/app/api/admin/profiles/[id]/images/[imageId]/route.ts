@@ -1,0 +1,43 @@
+import { NextRequest } from "next/server";
+import { deleteProfileImage, IMAGE_FIELDS, parseImageDetails } from "@/lib/profiles/images";
+import { changeProfile, readBody, recordChange, Refusal, staffRoute } from "@/lib/profiles/staff";
+
+type Context = { params: Promise<{ id: string; imageId: string }> };
+
+// PATCH /api/admin/profiles/[id]/images/[imageId]
+export async function PATCH(req: NextRequest, { params }: Context) {
+  return staffRoute(async (user) => {
+    const { id, imageId } = await params;
+    const body = await readBody(req);
+    return changeProfile(id, async (tx) => {
+      const before = await tx.profileImage.findFirst({ where: { id: imageId, profileId: id } });
+      if (!before) throw new Refusal(404, "Image not found");
+      // The saved size depends on the right, so a new right needs a new file.
+      if (body.right !== undefined && body.right !== before.right) {
+        throw new Refusal(400, "To change the right, remove the image and add it again");
+      }
+      const current = Object.fromEntries(IMAGE_FIELDS.map((name) => [name, before[name]]));
+      const parsed = parseImageDetails({ ...current, ...body });
+      if (!parsed.ok) throw new Refusal(400, parsed.error);
+      const image = await tx.profileImage.update({ where: { id: imageId }, data: parsed.value });
+      await recordChange(tx, { profileId: id, userId: user.id, action: "update", target: `image:${imageId}`, before, after: parsed.value });
+      return image;
+    });
+  });
+}
+
+// DELETE /api/admin/profiles/[id]/images/[imageId]
+export async function DELETE(_req: NextRequest, { params }: Context) {
+  return staffRoute(async (user) => {
+    const { id, imageId } = await params;
+    const image = await changeProfile(id, async (tx) => {
+      const before = await tx.profileImage.findFirst({ where: { id: imageId, profileId: id } });
+      if (!before) throw new Refusal(404, "Image not found");
+      await tx.profileImage.delete({ where: { id: imageId } });
+      await recordChange(tx, { profileId: id, userId: user.id, action: "delete", target: `image:${imageId}`, before });
+      return before;
+    });
+    await deleteProfileImage(image.url);
+    return { id: imageId };
+  });
+}

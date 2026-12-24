@@ -1,11 +1,18 @@
+import fs from "fs/promises";
+import os from "os";
+import path from "path";
 import type { UserRole } from "@prisma/client";
-import { beforeEach, describe, expect, it } from "vitest";
+import { NextRequest } from "next/server";
+import sharp from "sharp";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as list, POST as create } from "@/app/api/admin/profiles/route";
 import { GET as read, PATCH as change } from "@/app/api/admin/profiles/[id]/route";
 import { POST as addFact } from "@/app/api/admin/profiles/[id]/facts/route";
 import { DELETE as removeFact, PATCH as changeFact } from "@/app/api/admin/profiles/[id]/facts/[factId]/route";
 import { POST as addEvidence } from "@/app/api/admin/profiles/[id]/facts/[factId]/evidence/route";
 import { DELETE as removeEvidence } from "@/app/api/admin/profiles/[id]/facts/[factId]/evidence/[evidenceId]/route";
+import { POST as addImage } from "@/app/api/admin/profiles/[id]/images/route";
+import { DELETE as removeImage, PATCH as changeImage } from "@/app/api/admin/profiles/[id]/images/[imageId]/route";
 import { POST as postSource } from "@/app/api/admin/profiles/[id]/sources/route";
 import { DELETE as removeSource, PATCH as changeSource } from "@/app/api/admin/profiles/[id]/sources/[sourceId]/route";
 import { db } from "@/lib/db";
@@ -283,5 +290,93 @@ describe("facts and sources", () => {
       changeSource(request("PATCH", {}), params(all)), removeSource(request("DELETE"), params(all)),
     ]);
     expect(responses.map((response) => response.status)).toEqual(Array(8).fill(403));
+  });
+});
+
+describe("images", () => {
+  const commentary = {
+    role: "PAINTING", right: "COMMENTARY", title: "Harbour", credit: "© Painter",
+    sourceUrl: "https://example.org/harbour", note: "The washes are left to run together. ".repeat(3),
+  };
+  let id: string;
+  let folder: string;
+  let file: File;
+
+  beforeAll(async () => {
+    folder = await fs.mkdtemp(path.join(os.tmpdir(), "wcwiki-profiles-"));
+    vi.stubEnv("UPLOAD_DIR", folder);
+    const png = await sharp({ create: { width: 20, height: 10, channels: 3, background: "#456" } }).png().toBuffer();
+    file = new File([new Uint8Array(png)], "harbour.png", { type: "image/png" });
+  });
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    await fs.rm(folder, { recursive: true });
+  });
+  beforeEach(async () => {
+    await fs.rm(path.join(folder, "profiles"), { recursive: true, force: true });
+    await signInAs("APPROVER");
+    id = (await addProfile()).id;
+  });
+
+  const files = () => fs.readdir(path.join(folder, "profiles")).catch(() => []);
+  const upload = (details: unknown = commentary, picture: File = file) => {
+    const body = new FormData();
+    body.set("file", picture);
+    body.set("details", JSON.stringify(details));
+    return addImage(new NextRequest("http://test.local/", { method: "POST", body }), params({ id }));
+  };
+  const seed = (count: number) =>
+    db.profileImage.createMany({
+      data: Array.from({ length: count }, () => ({
+        ...commentary, role: "PAINTING" as const, right: "COMMENTARY" as const, profileId: id, url: "/uploads/profiles/x.webp", width: 1, height: 1,
+      })),
+    });
+
+  it("stops at eight commentary images but still takes public domain ones", async () => {
+    await seed(7);
+    expect((await upload()).status).toBe(201);
+    expect((await upload()).status).toBe(409);
+    expect(await files()).toHaveLength(1);
+    expect((await upload({ role: "PAINTING", right: "PUBLIC_DOMAIN", title: "Rigi", credit: "Museum" })).status).toBe(201);
+  });
+
+  it("saves only one of two sent at the same moment for the last place", async () => {
+    await seed(7);
+    const statuses = (await Promise.all([upload(), upload()])).map((response) => response.status).sort();
+    expect(statuses).toEqual([201, 409]);
+    expect(await db.profileImage.count()).toBe(8);
+    expect(await files()).toHaveLength(1);
+  });
+
+  it("refuses bad details and files that are not pictures", async () => {
+    expect((await upload({ ...commentary, note: "Nice" })).status).toBe(400);
+    expect((await upload(commentary, new File(["<svg/>"], "a.svg", { type: "image/svg+xml" }))).status).toBe(400);
+    expect((await upload(commentary, new File(["not a picture"], "a.png", { type: "image/png" }))).status).toBe(400);
+    expect(await files()).toEqual([]);
+  });
+
+  it("changes details but never the right, then removes the file", async () => {
+    const image = (await (await upload()).json()).data;
+    const context = params({ id, imageId: image.id });
+    const patch = (body: unknown) => changeImage(request("PATCH", body), context);
+    expect((await patch({ title: "Harbour at dawn", year: 1999 })).status).toBe(200);
+    expect(await db.profileImage.findFirst()).toMatchObject({ title: "Harbour at dawn", year: 1999, credit: "© Painter" });
+    expect((await patch({ right: "PUBLIC_DOMAIN" })).status).toBe(400);
+    expect((await patch({ note: "Nice" })).status).toBe(400);
+    expect((await removeImage(request("DELETE"), context)).status).toBe(200);
+    expect(await db.profileImage.count()).toBe(0);
+    expect(await files()).toEqual([]);
+  });
+
+  it("another profile's image gives 404, and others are refused", async () => {
+    const image = (await (await upload()).json()).data;
+    const other = await addProfile("Other");
+    const wrong = params({ id: other.id, imageId: image.id });
+    expect((await changeImage(request("PATCH", { title: "x" }), wrong)).status).toBe(404);
+    expect((await removeImage(request("DELETE"), wrong)).status).toBe(404);
+    await signInAs("EDITOR");
+    expect((await upload()).status).toBe(403);
+    expect((await removeImage(request("DELETE"), params({ id, imageId: image.id }))).status).toBe(403);
+    expect(await files()).toHaveLength(1);
   });
 });

@@ -1,5 +1,10 @@
+import fs from "fs/promises";
+import os from "os";
+import path from "path";
 import type { ProfileKind, SourceLevel } from "@prisma/client";
-import { describe, expect, it } from "vitest";
+import sharp from "sharp";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { deleteProfileImage, parseImageDetails, saveProfileImage } from "@/lib/profiles/images";
 import { assessFact, type EvidenceInput } from "@/lib/profiles/rules";
 import { parseBiography, parseQuestions, sourceIdsIn } from "@/lib/profiles/text";
 import { parseFactValue } from "@/lib/profiles/values";
@@ -138,5 +143,56 @@ describe("written text", () => {
     ["an extra field", [{ heading: "a", text: "b", html: "c" }]], ["13 sections", Array(13).fill({ heading: "a", text: "b" })],
   ])("refuses a biography that is %s", (_, input) => {
     expect(parseBiography(input)).toBeNull();
+  });
+});
+
+describe("profile images", () => {
+  const commentary = {
+    role: "PAINTING", right: "COMMENTARY", title: "Harbour", credit: "© Painter",
+    sourceUrl: "https://example.org/harbour", note: "The washes are left to run together. ".repeat(3),
+  };
+
+  it("accepts a commentary painting with its note, credit and source", () => {
+    expect(parseImageDetails(commentary)).toMatchObject({ ok: true, value: { title: "Harbour", year: null, rightNote: null } });
+  });
+
+  it.each([
+    ["a portrait shown for commentary", { role: "PORTRAIT" }], ["no title", { title: "" }], ["no credit", { credit: " " }],
+    ["no source", { sourceUrl: null }], ["a short note", { note: "Lovely painting." }], ["a padded note", { note: `Short${" ".repeat(90)}note` }],
+    ["a script link", { sourceUrl: "javascript:alert(1)" }], ["an unknown right", { right: "FAIR" }], ["a year in words", { year: "old" }],
+    ["an unknown field", { url: "/uploads/x.webp" }],
+    ["permission without saying whose", { right: "PERMITTED" }], ["an unnamed licence", { right: "OPEN_LICENCE" }],
+    ["an artist's image without saying when", { right: "ARTIST_PROVIDED" }],
+  ])("refuses %s", (_, change) => {
+    expect(parseImageDetails({ ...commentary, ...change }).ok).toBe(false);
+  });
+
+  it("accepts a public domain painting without a note", () => {
+    expect(parseImageDetails({ role: "PAINTING", right: "PUBLIC_DOMAIN", title: "Rigi", credit: "Museum", year: 1842 }).ok).toBe(true);
+  });
+
+  describe("saving", () => {
+    let folder: string;
+    beforeAll(async () => {
+      folder = await fs.mkdtemp(path.join(os.tmpdir(), "wcwiki-images-"));
+      vi.stubEnv("UPLOAD_DIR", folder);
+    });
+    afterAll(async () => {
+      vi.unstubAllEnvs();
+      await fs.rm(folder, { recursive: true });
+    });
+
+    it.each([
+      ["COMMENTARY", 2000, 1000, 600, 300], ["COMMENTARY", 1000, 2000, 300, 600], ["COMMENTARY", 200, 100, 200, 100],
+      ["PUBLIC_DOMAIN", 2000, 1000, 1920, 960],
+    ] as const)("fits a %s image of %i x %i to %i x %i, and can delete it", async (right, width, height, w, h) => {
+      const file = await sharp({ create: { width, height, channels: 3, background: "#456" } }).png().toBuffer();
+      const saved = await saveProfileImage(file, right);
+      expect(saved).toMatchObject({ width: w, height: h, url: expect.stringMatching(/^\/uploads\/profiles\/[\w-]+\.webp$/) });
+      const stored = path.join(folder, saved.url.replace("/uploads/", ""));
+      expect(await sharp(await fs.readFile(stored)).metadata()).toMatchObject({ width: w, height: h, format: "webp" });
+      await deleteProfileImage(saved.url);
+      await expect(fs.access(stored)).rejects.toThrow();
+    });
   });
 });
