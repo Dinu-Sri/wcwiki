@@ -290,6 +290,9 @@ When stack, deployment, environment variables, known errors, or architecture cha
 - **Admin role**: No email address gets a role automatically. Grant the first admin with `node scripts/grant-admin.js <email>` inside the app container.
 - **Google linking**: Linking Google to a local account whose email was never verified clears its password and ends its older sessions (`src/lib/account-linking.ts`).
 - **Edit proposals**: Only fields listed in `src/lib/editable-fields.ts` can be changed through `/api/edits`.
+- **Artist profiles**: Staff build them at `/admin/profiles`. Staff means `APPROVER` or `SUPER_ADMIN`, never `EDITOR`, because the public can apply for that role. Profiles are drafts and must not appear on public pages, in search, in the sitemap or in the app API until publishing is built.
+- **Fact sourcing**: `src/lib/profiles/rules.ts` decides if a fact has enough sources, and `values.ts` holds the fields of each kind of fact. Every write to a profile goes through `changeProfile` in `staff.ts`, which locks the profile. A change to an approved fact or its evidence returns the fact to proposed.
+- **Profile images**: `src/lib/profiles/image-rules.ts` holds the rights rules. At most 8 commentary images per artist, 600 px on the longest side, each with a credit, a source and a note of at least 80 characters.
 - **Stored HTML**: Always render it through `sanitizeRichHtml`, `highlightHtml` or `jsonLdHtml`. Never pass stored text straight to `dangerouslySetInnerHTML`.
 - **Public uploads**: `/uploads/*` serves image files only; `logs/` is never served.
 - **Tests erase their database**: `TEST_DATABASE_URL` and `E2E_DATABASE_URL` must be local databases whose names end in `_test`; anything else is refused. They are test-only and never set in production.
