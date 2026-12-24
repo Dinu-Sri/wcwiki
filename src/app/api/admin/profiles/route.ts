@@ -1,0 +1,45 @@
+import { ProfileKind } from "@prisma/client";
+import { NextRequest } from "next/server";
+import { db } from "@/lib/db";
+import { readBody, recordChange, Refusal, staffRoute, verdictOf, withEvidence } from "@/lib/profiles/staff";
+import { generateSlug } from "@/lib/slug";
+
+// GET /api/admin/profiles — every profile, with how many facts still need sources
+export async function GET() {
+  return staffRoute(async () => {
+    const profiles = await db.artistProfile.findMany({
+      orderBy: { updatedAt: "desc" },
+      include: { facts: { include: withEvidence } },
+    });
+    return profiles.map(({ id, name, slug, kind, state, updatedAt, facts }) => ({
+      id, name, slug, kind, state, updatedAt,
+      facts: facts.length,
+      blocked: facts.filter((fact) => verdictOf(fact, kind).result === "BLOCKED").length,
+    }));
+  });
+}
+
+async function startingPoint(body: Record<string, unknown>) {
+  if (typeof body.artistId === "string") {
+    const artist = await db.artist.findUnique({ where: { id: body.artistId } });
+    if (!artist) throw new Refusal(404, "Artist not found");
+    const kind = artist.deathYear ? ProfileKind.HISTORICAL : ProfileKind.LIVING;
+    return { artistId: artist.id, name: artist.name, slug: artist.slug, kind };
+  }
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const kind = Object.values(ProfileKind).find((item) => item === body.kind);
+  if (!name || name.length > 200 || !kind) throw new Refusal(400, "Give a name and say if the artist is living");
+  return { artistId: null, name, slug: await generateSlug(name, "artistProfile"), kind };
+}
+
+// POST /api/admin/profiles — start from { artistId } or { name, kind }
+export async function POST(req: NextRequest) {
+  return staffRoute(async (user) => {
+    const data = await startingPoint(await readBody(req));
+    return db.$transaction(async (tx) => {
+      const profile = await tx.artistProfile.create({ data });
+      await recordChange(tx, { profileId: profile.id, userId: user.id, action: "create", target: "profile", after: data });
+      return profile;
+    });
+  }, 201);
+}

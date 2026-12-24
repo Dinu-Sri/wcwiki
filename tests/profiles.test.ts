@@ -1,6 +1,7 @@
 import type { ProfileKind, SourceLevel } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import { assessFact, type EvidenceInput } from "@/lib/profiles/rules";
+import { parseBiography, parseQuestions, sourceIdsIn } from "@/lib/profiles/text";
 import { parseFactValue } from "@/lib/profiles/values";
 
 describe("parseFactValue", () => {
@@ -117,5 +118,25 @@ describe("assessFact", () => {
   it("explains every refusal and nothing else", () => {
     expect(assessFact(award, "LIVING", []).reasons).not.toEqual([]);
     expect(assessFact(award, "LIVING", [from("PRESS", "a"), from("PRESS", "b")]).reasons).toEqual([]);
+  });
+});
+
+describe("written text", () => {
+  it("lists each source once, in order", () => {
+    expect(sourceIdsIn("A [source:x]. B [source:y][source:x]")).toEqual(["x", "y"]);
+    expect(sourceIdsIn("No sources")).toEqual([]);
+  });
+
+  it("accepts sections and questions", () => {
+    expect(parseBiography([{ heading: " Early life ", text: "Born." }])).toEqual([{ heading: "Early life", text: "Born." }]);
+    expect(parseQuestions([{ question: "Who?", answer: "A painter." }])).toEqual([{ question: "Who?", answer: "A painter." }]);
+    expect(parseBiography([])).toEqual([]);
+  });
+
+  it.each([
+    ["an object", {}], ["text", "<p>x</p>"], ["no heading", [{ text: "x" }]], ["an empty heading", [{ heading: " ", text: "x" }]],
+    ["an extra field", [{ heading: "a", text: "b", html: "c" }]], ["13 sections", Array(13).fill({ heading: "a", text: "b" })],
+  ])("refuses a biography that is %s", (_, input) => {
+    expect(parseBiography(input)).toBeNull();
   });
 });

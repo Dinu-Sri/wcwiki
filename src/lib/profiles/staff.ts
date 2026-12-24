@@ -1,0 +1,85 @@
+import { Prisma, type ArtistProfile } from "@prisma/client";
+import { NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import { isReviewer } from "@/lib/content-visibility";
+import { db } from "@/lib/db";
+import { assessFact } from "./rules";
+import type { FactValue } from "./values";
+
+type Tx = Prisma.TransactionClient;
+
+/** Thrown inside a change to undo it and answer with this status. */
+export class Refusal extends Error {
+  constructor(readonly status: number, message: string, readonly reasons?: string[]) {
+    super(message);
+  }
+}
+
+/** Staff writers are approvers and super admins. Editor accounts come from public applications. */
+export async function requireStaff(): Promise<{ id: string } | NextResponse> {
+  const user = (await auth())?.user;
+  if (!user?.id) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
+  if (!isReviewer(user)) return NextResponse.json({ error: "Only wcWIKI staff can do this" }, { status: 403 });
+  return { id: user.id };
+}
+
+const isUniqueConflict = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+
+/** Check the person, run the work, and turn a Refusal into its answer. */
+export async function staffRoute(work: (user: { id: string }) => Promise<unknown>, status = 200) {
+  const user = await requireStaff();
+  if (user instanceof NextResponse) return user;
+  try {
+    return NextResponse.json({ data: await work(user) }, { status });
+  } catch (error) {
+    if (error instanceof Refusal) {
+      return NextResponse.json({ error: error.message, reasons: error.reasons }, { status: error.status });
+    }
+    if (isUniqueConflict(error)) {
+      return NextResponse.json({ error: "This already exists" }, { status: 409 });
+    }
+    throw error;
+  }
+}
+
+/**
+ * Change one profile in a transaction that holds its row, so two staff cannot
+ * pass a rule on information the other is changing at the same moment.
+ */
+export function changeProfile<T>(profileId: string, work: (tx: Tx, profile: ArtistProfile) => Promise<T>) {
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "ArtistProfile" WHERE "id" = ${profileId} FOR UPDATE`;
+    const profile = await tx.artistProfile.findUnique({ where: { id: profileId } });
+    if (!profile) throw new Refusal(404, "Profile not found");
+    const result = await work(tx, profile);
+    // Child changes also count as a change to the profile.
+    await tx.artistProfile.updateMany({ where: { id: profileId }, data: { updatedAt: new Date() } });
+    return result;
+  });
+}
+
+export async function readBody(req: Request): Promise<Record<string, unknown>> {
+  const body: unknown = await req.json().catch(() => null);
+  if (typeof body !== "object" || body === null || Array.isArray(body)) throw new Refusal(400, "Invalid request");
+  return body as Record<string, unknown>;
+}
+
+const json = (value: unknown) =>
+  value === undefined ? undefined : (JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue);
+
+export async function recordChange(
+  tx: Tx,
+  entry: { profileId: string; userId: string; action: string; target: string; before?: unknown; after?: unknown }
+) {
+  await tx.profileChange.create({ data: { ...entry, before: json(entry.before), after: json(entry.after) } });
+}
+
+export const withEvidence = {
+  evidence: { include: { source: true }, orderBy: { id: "asc" } },
+} satisfies Prisma.ProfileFactInclude;
+
+type FactWithEvidence = Prisma.ProfileFactGetPayload<{ include: typeof withEvidence }>;
+
+export const verdictOf = (fact: FactWithEvidence, profileKind: ArtistProfile["kind"]) =>
+  assessFact({ kind: fact.kind, value: fact.value as FactValue }, profileKind, fact.evidence);
