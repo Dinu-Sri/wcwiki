@@ -93,14 +93,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
   // Artist pages
   const artists = await db.artist.findMany({
-    select: { slug: true, updatedAt: true },
+    select: { slug: true, updatedAt: true, profile: { select: { publishedAt: true } } },
   });
   const artistPages: MetadataRoute.Sitemap = artists.map((artist) => ({
     url: `${baseUrl}/artists/${artist.slug}`,
-    lastModified: artist.updatedAt,
+    lastModified: artist.profile?.publishedAt ?? artist.updatedAt,
     changeFrequency: "weekly" as const,
     priority: 0.8,
-    alternates: buildAlternates(`/artists/${artist.slug}`),
+    // Published profiles are written in English only for now, so every language points to one page.
+    ...(!artist.profile?.publishedAt && { alternates: buildAlternates(`/artists/${artist.slug}`) }),
   }));
 
   // Painting pages

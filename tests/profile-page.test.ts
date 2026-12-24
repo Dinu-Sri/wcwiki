@@ -1,6 +1,7 @@
 import type { EvidenceStance, FactKind, FactStatus, SourceLevel } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import { buildPublished, type FullProfile, publishProblems } from "@/lib/profiles/published";
+import { profileDescription, profileSchemas, profileTitle } from "@/lib/profiles/schema";
 import { formatDate, keyFacts, lifeLine, plainText, splitMarkers, timeline } from "@/lib/profiles/wording";
 
 const when = new Date("2026-01-02T00:00:00Z");
@@ -178,5 +179,71 @@ describe("wording", () => {
   it("splits text at source numbers", () => {
     expect(splitMarkers("Born in [1842].[source:1][source:2] Died.")).toEqual(["Born in [1842].", 1, 2, " Died."]);
     expect(plainText("Born.[source:1][source:2] Died.")).toBe("Born. Died.");
+  });
+});
+
+describe("search data", () => {
+  const schemas = (more: Partial<FullProfile>) => {
+    const copy = buildPublished(profile(more));
+    return profileSchemas({ slug: "turner", profile: copy, firstPublishedAt: when, publishedAt: new Date("2026-03-04T00:00:00Z") }, "https://wiki.test");
+  };
+  const person = (more: Partial<FullProfile>) => (schemas(more)[0] as { mainEntity: Record<string, unknown> }).mainEntity;
+  const paintings = (more: Partial<FullProfile>) => schemas(more).filter((item) => item["@type"] === "VisualArtwork");
+
+  it("describes the page and the person", () => {
+    expect(schemas({})[0]).toMatchObject({
+      "@type": "ProfilePage", url: "https://wiki.test/artists/turner", dateCreated: when.toISOString(), dateModified: "2026-03-04T00:00:00.000Z",
+    });
+    expect(person({
+      facts: [
+        fact("BIRTH", { date: "1775-04-23", place: "London" }, [[tate]]), fact("AWARD", { title: "Medal", organisation: "Society" }, [[tate]]),
+        fact("MEMBERSHIP", { organisation: "Royal Academy" }, [[tate]]), fact("TRAINING", { institution: "RA Schools" }, [[paper]]),
+        fact("LINK", { platform: "ulan", url: "https://vocab.getty.edu/ulan/500026846" }, [[tate]]),
+      ],
+    })).toMatchObject({
+      "@type": "Person", name: "J.M.W. Turner", description: "An English painter.", birthDate: "1775-04-23",
+      birthPlace: { "@type": "Place", name: "London" }, award: ["Medal, Society"], memberOf: [{ "@type": "Organization", name: "Royal Academy" }],
+      alumniOf: [{ "@type": "EducationalOrganization", name: "RA Schools" }], sameAs: ["https://vocab.getty.edu/ulan/500026846"],
+    });
+  });
+
+  it("leaves out disputed and approximate facts and what only the artist says", () => {
+    const found = person({
+      facts: [
+        fact("BIRTH", { date: "1775", about: true }, [[tate]]), fact("DEATH", { date: "1851" }, [[tate], [paper, "CONTRADICTS", "1850"]]),
+        fact("AWARD", { title: "Medal", organisation: "Society" }, [[tate], [paper, "CONTRADICTS", "Silver"]]),
+        fact("TRAINING", { institution: "School" }, [[own]]),
+      ],
+    });
+    for (const name of ["birthDate", "deathDate", "award", "alumniOf"]) expect(found).not.toHaveProperty(name);
+  });
+
+  it("gives a free painting its image, credit and licence", () => {
+    expect(paintings({ images: [image("a", { right: "OPEN_LICENCE", rightNote: "CC BY-SA 4.0" })] })[0]).toMatchObject({
+      name: "Painting a", dateCreated: "1842",
+      image: { "@type": "ImageObject", contentUrl: "https://wiki.test/uploads/profiles/a.webp", creditText: "Museum", license: "https://creativecommons.org/licenses/by-sa/4.0/" },
+    });
+  });
+
+  it("gives an unknown licence name no licence address", () => {
+    expect(paintings({ images: [image("a", { right: "OPEN_LICENCE", rightNote: "Free for all" })] })[0]).not.toHaveProperty("image.license");
+  });
+
+  it("never gives a commentary painting an image", () => {
+    const text = JSON.stringify(schemas({ images: [image("a", { right: "COMMENTARY", width: 600 })] }));
+    expect(text).toContain("Painting a");
+    expect(text).not.toContain("/uploads/");
+  });
+
+  it("writes a title and a description that ends at a word", () => {
+    const facts = [
+      fact("NATIONALITY", { text: "English" }, [[tate]]), fact("BIRTH", { date: "1775" }, [[tate]]), fact("DEATH", { date: "1851" }, [[tate]]),
+    ];
+    expect(profileTitle(buildPublished(profile({ facts })))).toBe("J.M.W. Turner (1775–1851), English painter");
+    expect(profileTitle(buildPublished(profile({ kind: "LIVING", facts: facts.slice(0, 2) })))).toBe("J.M.W. Turner (born 1775), English painter");
+    const long = profileDescription(buildPublished(profile({ summary: `${"watercolour ".repeat(20)}[source:tate]` })));
+    expect(long.length).toBeLessThanOrEqual(160);
+    expect(long).toMatch(/watercolour…$/);
+    expect(profileDescription(buildPublished(profile()))).toBe("An English painter.");
   });
 });

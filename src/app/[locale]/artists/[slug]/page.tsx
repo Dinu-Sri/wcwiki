@@ -15,6 +15,10 @@ import {
 } from "@/lib/schema";
 import { getTranslations } from "@/lib/translations";
 import { auth } from "@/lib/auth";
+import { ArtistProfilePage } from "@/components/artist-profile/ArtistProfilePage";
+import { type LivePage, loadPublished } from "@/lib/profiles/load";
+import { profileDescription, profileSchemas, profileTitle } from "@/lib/profiles/schema";
+import { lifeLine } from "@/lib/profiles/wording";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +32,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!artist) return { title: "Artist Not Found" };
 
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://wcwiki.org";
+  const live = await loadPublished(slug);
+  if (live) return profileMetadata(live, baseUrl);
 
   const lifespan =
     artist.birthYear && artist.deathYear
@@ -74,8 +80,33 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+function profileMetadata({ slug, profile }: LivePage, baseUrl: string): Metadata {
+  const url = `${baseUrl}/artists/${slug}`;
+  const description = profileDescription(profile);
+  const card = `${baseUrl}/api/og?type=artist&title=${encodeURIComponent(profile.name)}&subtitle=${encodeURIComponent(lifeLine(profile))}`;
+  return {
+    title: profileTitle(profile),
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: "profile", title: profile.name, description, url, images: [{ url: card, width: 1200, height: 630, alt: profile.name }] },
+    twitter: { card: "summary_large_image", title: profile.name, description, images: [card] },
+  };
+}
+
 export default async function ArtistPage({ params }: Props) {
   const { locale, slug } = await params;
+  const live = await loadPublished(slug);
+  if (live) {
+    const schemas = profileSchemas(live, process.env.NEXT_PUBLIC_BASE_URL || "https://wcwiki.org");
+    return (
+      <>
+        {schemas.map((schema, index) => (
+          <script key={index} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(schema) }} />
+        ))}
+        <ArtistProfilePage page={live} />
+      </>
+    );
+  }
   const session = await auth();
   const canTranslate = session?.user && ["SUPER_ADMIN", "APPROVER", "EDITOR"].includes(session.user.role);
 

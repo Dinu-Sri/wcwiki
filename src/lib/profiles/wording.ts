@@ -52,6 +52,7 @@ export function factText({ kind, value }: PublishedFact): string {
     case "TRAINING": return joined(value.institution, value.place, trainingYears(value));
     case "MEMBERSHIP": return joined(value.organisation, value.role, value.year);
     case "COLLECTION": return joined(value.institution, value.place);
+    case "AWARD": return joined(value.title, value.organisation, value.year);
     case "LINK": return new URL(String(value.url)).hostname.replace(/^www\./, "");
     default: return String(value.text ?? value.title);
   }
@@ -61,16 +62,27 @@ export type KeyFact = { label: string; items: { text: string; href?: string; fac
 
 const KEY_FACTS: [string, FactKind][] = [
   ["Full name", "NAME"], ["Born", "BIRTH"], ["Died", "DEATH"], ["Nationality", "NATIONALITY"], ["Based in", "RESIDENCE"],
-  ["Trained", "TRAINING"], ["Memberships", "MEMBERSHIP"], ["Technique", "TECHNIQUE"], ["See the work", "COLLECTION"], ["Website", "LINK"],
+  ["Trained", "TRAINING"], ["Memberships", "MEMBERSHIP"], ["Technique", "TECHNIQUE"], ["See the work", "COLLECTION"],
 ];
+const RECORD_NAMES: Record<string, string> = { ulan: "Getty ULAN", wikidata: "Wikidata" };
+
+/** Links to the artist's own places online. Catalogue records are listed with the key facts. */
+export const artistLinks = (copy: PublishedProfile) => ofKind(copy, "LINK").filter(({ value }) => !RECORD_NAMES[String(value.platform)]);
 
 export function keyFacts(copy: PublishedProfile): KeyFact[] {
-  return KEY_FACTS.flatMap(([label, kind]) => {
-    const items = ofKind(copy, kind)
-      .filter(({ value }) => (kind === "NAME" ? value.text !== copy.name : kind === "LINK" ? value.platform === "website" : true))
-      .map((fact) => ({ text: factText(fact), href: kind === "LINK" ? String(fact.value.url) : undefined, fact }));
-    return items.length ? [{ label, items }] : [];
-  });
+  const rows: KeyFact[] = KEY_FACTS.map(([label, kind]) => ({
+    label,
+    items: ofKind(copy, kind).filter(({ value }) => kind !== "NAME" || value.text !== copy.name).map((fact) => ({ text: factText(fact), fact })),
+  }));
+  const links = ofKind(copy, "LINK").map((fact) => ({ platform: String(fact.value.platform), href: String(fact.value.url), fact }));
+  rows.push(
+    { label: "Website", items: links.filter((link) => link.platform === "website").map(({ href, fact }) => ({ text: factText(fact), href, fact })) },
+    {
+      label: "Catalogue records",
+      items: links.filter((link) => RECORD_NAMES[link.platform]).map(({ platform, href, fact }) => ({ text: RECORD_NAMES[platform], href, fact })),
+    },
+  );
+  return rows.filter((row) => row.items.length);
 }
 
 export type TimelineEntry = { year: number; text: string; fact: PublishedFact };

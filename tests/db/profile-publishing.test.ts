@@ -9,7 +9,11 @@ import { DELETE as removeProfile, GET as read, PATCH as change } from "@/app/api
 import { DELETE as takeDown, POST as publish } from "@/app/api/admin/profiles/[id]/publish/route";
 import { POST as addImage } from "@/app/api/admin/profiles/[id]/images/route";
 import { DELETE as removeImage, PATCH as changeImage } from "@/app/api/admin/profiles/[id]/images/[imageId]/route";
+import sitemap from "@/app/sitemap";
 import { db } from "@/lib/db";
+import { loadPublished } from "@/lib/profiles/load";
+import { loadFull } from "@/lib/profiles/publish";
+import { buildPublished } from "@/lib/profiles/published";
 import { removeArtist, syncArtist } from "@/lib/search/sync";
 import { params, request, signInAs } from "./helpers";
 
@@ -256,5 +260,60 @@ describe("publishing", () => {
     expect((await send(id)).status).toBe(200);
     expect(await copyOf(id)).not.toBeNull();
     log.mockRestore();
+  });
+});
+
+describe("the live page", () => {
+  const picture = (more: object = {}) => ({
+    role: "PAINTING" as const, right: "PUBLIC_DOMAIN" as const, url: "/uploads/profiles/a.webp", width: 800, height: 600, title: "A", credit: "Museum", ...more,
+  });
+  const live = async () => {
+    const artist = await db.artist.create({ data: { name: "P", slug: "p", image: "/uploads/profiles/portrait.webp" } });
+    const profile = await db.artistProfile.create({
+      data: { name: "P", slug: "p", kind: "LIVING", artistId: artist.id, state: "PUBLISHED", publishedAt: new Date("2026-03-04T00:00:00Z"), firstPublishedAt: new Date() },
+    });
+    for (const [title, url] of [["Kept", "k"], ["Hidden", "h"], ["Deleted", "d"], ["Portrait", "portrait"]]) {
+      await db.profileImage.create({ data: { ...picture({ title, url: `/uploads/profiles/${url}.webp` }), role: title === "Portrait" ? "PORTRAIT" : "PAINTING", profileId: profile.id } });
+    }
+    const full = await db.$transaction((tx) => loadFull(tx, profile.id));
+    await db.artistProfile.update({ where: { id: profile.id }, data: { published: buildPublished(full) } });
+    return { artist, id: profile.id, images: full.images };
+  };
+  const titles = async () => (await loadPublished("p"))?.profile.images.map((image) => image.title);
+
+  it("loses a hidden or deleted image at once", async () => {
+    const { id, images } = await live();
+    expect(await titles()).toEqual(["Kept", "Hidden", "Deleted", "Portrait"]);
+    const named = (title: string) => images.find((image) => image.title === title)!.id;
+    await db.profileImage.update({ where: { id: named("Hidden") }, data: { hiddenAt: new Date() } });
+    await removeImage(request("DELETE"), params({ id, imageId: named("Deleted") }));
+    expect(await titles()).toEqual(["Kept", "Portrait"]);
+    await removeImage(request("DELETE"), params({ id, imageId: named("Portrait") }));
+    expect((await db.artist.findFirst())?.image).toBeNull();
+  });
+
+  it("is empty for a draft, an unknown address and an artist without a profile", async () => {
+    const artist = await db.artist.create({ data: { name: "D", slug: "d" } });
+    await db.artist.create({ data: { name: "E", slug: "e" } });
+    await db.artistProfile.create({ data: { name: "D", slug: "d", kind: "LIVING", artistId: artist.id } });
+    for (const slug of ["d", "e", "missing"]) expect(await loadPublished(slug)).toBeNull();
+  });
+
+  it("can be claimed only while a living artist has no owner", async () => {
+    const { artist } = await live();
+    expect((await loadPublished("p"))?.claimable).toBe(true);
+    const user = await signInAs("USER");
+    await db.artist.update({ where: { id: artist.id }, data: { connectedUserId: user.id } });
+    expect((await loadPublished("p"))?.claimable).toBe(false);
+  });
+
+  it("gives the sitemap its publish date and no language copies", async () => {
+    await live();
+    await db.artist.create({ data: { name: "E", slug: "e" } });
+    const pages = await sitemap();
+    const page = pages.find((item) => item.url.endsWith("/artists/p"));
+    expect(page).toMatchObject({ lastModified: new Date("2026-03-04T00:00:00Z") });
+    expect(page).not.toHaveProperty("alternates");
+    expect(pages.find((item) => item.url.endsWith("/artists/e"))).toHaveProperty("alternates");
   });
 });

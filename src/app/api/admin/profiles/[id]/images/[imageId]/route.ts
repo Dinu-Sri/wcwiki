@@ -48,6 +48,7 @@ export async function DELETE(_req: NextRequest, { params }: Context) {
       const before = await tx.profileImage.findFirst({ where: { id: imageId, profileId: id } });
       if (!before) throw new Refusal(404, "Image not found");
       await tx.profileImage.delete({ where: { id: imageId } });
+      await tx.artist.updateMany({ where: { image: before.url }, data: { image: null } });
       await recordChange(tx, { profileId: id, userId: user.id, action: "delete", target: `image:${imageId}`, before });
       return before;
     });
