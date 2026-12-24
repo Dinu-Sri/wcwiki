@@ -1,0 +1,102 @@
+import type { FactKind } from "@prisma/client";
+import type { PublishedFact, PublishedProfile } from "./published";
+import type { FactValue } from "./values";
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+const dayAndMonth = (date: string) => {
+  const [, month, day] = date.split("-");
+  return [day && Number(day), month && MONTHS[Number(month) - 1]].filter(Boolean).join(" ");
+};
+
+/** "1775-04-23" as "23 April 1775". */
+export const formatDate = (date: string, about = false) =>
+  `${about ? "about " : ""}${[dayAndMonth(date), date.slice(0, 4)].filter(Boolean).join(" ")}`;
+
+/** Text with its source numbers apart: ["Born.", 1, " Died."] */
+export const splitMarkers = (text: string): (string | number)[] =>
+  text.split(/\[source:(\d+)\]/).flatMap((part, index): (string | number)[] => {
+    if (index % 2) return [Number(part)];
+    return part ? [part] : [];
+  });
+
+export const plainText = (text: string) => text.replace(/\[source:[^\]\s]+\]/g, "").trim();
+
+const joined = (...parts: unknown[]) => parts.filter(Boolean).join(", ");
+export const ofKind = (copy: PublishedProfile, ...kinds: FactKind[]) => copy.facts.filter((fact) => kinds.includes(fact.kind));
+const first = (copy: PublishedProfile, kind: FactKind) => ofKind(copy, kind)[0]?.value;
+const yearOf = (value: FactValue) => `${value.about ? "about " : ""}${String(value.date).slice(0, 4)}`;
+
+/** "English painter, 1775 to 1851" */
+export function lifeLine(copy: PublishedProfile): string {
+  const nationality = first(copy, "NATIONALITY");
+  const born = first(copy, "BIRTH");
+  const died = first(copy, "DEATH");
+  const home = first(copy, "RESIDENCE");
+  const who = nationality ? `${nationality.text} painter` : "Watercolour painter";
+  const years = born && died ? `${yearOf(born)} to ${yearOf(died)}` : born ? `born ${yearOf(born)}` : died ? `died ${yearOf(died)}` : "";
+  const line = joined(who, years);
+  return home && copy.kind === "LIVING" ? `${line}. Lives in ${home.text}.` : line;
+}
+
+function trainingYears({ startYear, endYear }: FactValue) {
+  if (startYear && endYear) return startYear === endYear ? startYear : `${startYear} to ${endYear}`;
+  return startYear ? `from ${startYear}` : endYear ? `until ${endYear}` : "";
+}
+
+/** One fact in a few words, for lists. */
+export function factText({ kind, value }: PublishedFact): string {
+  switch (kind) {
+    case "BIRTH":
+    case "DEATH": return joined(formatDate(String(value.date), value.about === true), value.place);
+    case "TRAINING": return joined(value.institution, value.place, trainingYears(value));
+    case "MEMBERSHIP": return joined(value.organisation, value.role, value.year);
+    case "COLLECTION": return joined(value.institution, value.place);
+    case "LINK": return new URL(String(value.url)).hostname.replace(/^www\./, "");
+    default: return String(value.text ?? value.title);
+  }
+}
+
+export type KeyFact = { label: string; items: { text: string; href?: string; fact: PublishedFact }[] };
+
+const KEY_FACTS: [string, FactKind][] = [
+  ["Full name", "NAME"], ["Born", "BIRTH"], ["Died", "DEATH"], ["Nationality", "NATIONALITY"], ["Based in", "RESIDENCE"],
+  ["Trained", "TRAINING"], ["Memberships", "MEMBERSHIP"], ["Technique", "TECHNIQUE"], ["See the work", "COLLECTION"], ["Website", "LINK"],
+];
+
+export function keyFacts(copy: PublishedProfile): KeyFact[] {
+  return KEY_FACTS.flatMap(([label, kind]) => {
+    const items = ofKind(copy, kind)
+      .filter(({ value }) => (kind === "NAME" ? value.text !== copy.name : kind === "LINK" ? value.platform === "website" : true))
+      .map((fact) => ({ text: factText(fact), href: kind === "LINK" ? String(fact.value.url) : undefined, fact }));
+    return items.length ? [{ label, items }] : [];
+  });
+}
+
+export type TimelineEntry = { year: number; text: string; fact: PublishedFact };
+
+function lifeEvent(word: string, value: FactValue) {
+  const place = value.place ? ` in ${value.place}` : "";
+  const day = dayAndMonth(String(value.date));
+  return value.about ? `${word}${place} about this year.` : `${joined(`${word}${place}`, day)}.`;
+}
+
+/** Dated facts in order. A living artist's awards have their own section, so only events are listed. */
+export function timeline(copy: PublishedProfile): TimelineEntry[] {
+  const entries = copy.facts.flatMap((fact): TimelineEntry[] => {
+    const { kind, value } = fact;
+    const entry = (year: unknown, text: string) => (year ? [{ year: Number(year), text, fact }] : []);
+    if (kind === "EVENT") return entry(value.year, String(value.text));
+    if (copy.kind === "LIVING") return [];
+    switch (kind) {
+      case "BIRTH": return entry(String(value.date).slice(0, 4), lifeEvent("Born", value));
+      case "DEATH": return entry(String(value.date).slice(0, 4), lifeEvent("Dies", value));
+      case "TRAINING": return entry(value.startYear, `Starts training: ${joined(value.institution, value.place)}.`);
+      case "MEMBERSHIP": return entry(value.year, `${joined(value.role ?? "Member", value.organisation)}.`);
+      case "AWARD": return entry(value.year, `${joined(value.title, value.organisation)}.`);
+      default: return [];
+    }
+  });
+  const rank = ({ fact }: TimelineEntry) => (fact.kind === "BIRTH" ? 0 : fact.kind === "DEATH" ? 2 : 1);
+  return entries.sort((a, b) => a.year - b.year || rank(a) - rank(b));
+}

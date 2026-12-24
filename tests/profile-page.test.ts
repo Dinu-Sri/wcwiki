@@ -47,15 +47,16 @@ describe("buildPublished", () => {
       biography: [{ heading: "Life", text: "Again.[source:paper]" }],
       facts: [fact("COLLECTION", { institution: "Tate" }, [[tate]])],
     }));
-    expect(copy.summary).toBe("One.[1] Two.[2]");
-    expect(copy.biography[0].text).toBe("Again.[1]");
+    expect(copy.summary).toBe("One.[source:1] Two.[source:2]");
+    expect(copy.biography[0].text).toBe("Again.[source:1]");
     expect(copy.facts[0].sources).toEqual([2]);
     expect(copy.sources.map((item) => item.title)).toEqual(["Title paper", "Title tate"]);
   });
 
   it("holds no private detail", () => {
+    const copied = source("copied", "PRESS", { originGroup: "SECRET-GROUP" });
     const text = JSON.stringify(buildPublished(profile({
-      facts: [fact("NAME", { text: "Turner" }, [[source("x", "PRESS", { originGroup: "SECRET-GROUP" })]])],
+      sources: [tate, copied], facts: [fact("NAME", { text: "Turner" }, [[copied]])],
       images: [image("a", { right: "ARTIST_PROVIDED", rightNote: "SECRET-NOTE" }), image("b", { right: "PERMITTED", rightNote: "SECRET-NOTE" })],
     })));
     expect(text).not.toContain("SECRET");
@@ -162,7 +163,7 @@ describe("wording", () => {
       ],
     }));
     expect(timeline(copy).map(({ year, text }) => [year, text])).toEqual([
-      [1775, "Born in London, 23 April."], [1789, "Trains at Royal Academy Schools."], [1842, "Paints the Rigi."], [1851, "Dies, 19 December."],
+      [1775, "Born in London, 23 April."], [1789, "Starts training: Royal Academy Schools."], [1842, "Paints the Rigi."], [1851, "Dies, 19 December."],
     ]);
   });
 
@@ -175,7 +176,7 @@ describe("wording", () => {
   });
 
   it("splits text at source numbers", () => {
-    expect(splitMarkers("Born.[1][2] Died.")).toEqual(["Born.", 1, 2, " Died."]);
-    expect(plainText("Born.[1][2] Died.")).toBe("Born. Died.");
+    expect(splitMarkers("Born in [1842].[source:1][source:2] Died.")).toEqual(["Born in [1842].", 1, 2, " Died."]);
+    expect(plainText("Born.[source:1][source:2] Died.")).toBe("Born. Died.");
   });
 });
