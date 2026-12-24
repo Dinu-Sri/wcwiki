@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { parseSource, SOURCE_FIELDS } from "@/lib/profiles/inputs";
 import {
-  changeProfile, findSource, readBody, recordChange, Refusal, returnToProposed, staffRoute,
+  changeProfile, findSource, readBody, recordChange, Refusal, returnToProposed, staffRoute, writerRoute,
 } from "@/lib/profiles/staff";
 import { sourceIdsIn } from "@/lib/profiles/text";
 
@@ -9,7 +9,7 @@ type Context = { params: Promise<{ id: string; sourceId: string }> };
 
 // PATCH /api/admin/profiles/[id]/sources/[sourceId]
 export async function PATCH(req: NextRequest, { params }: Context) {
-  return staffRoute(async (user) => {
+  return writerRoute(req, async (user) => {
     const { id, sourceId } = await params;
     const body = await readBody(req);
     return changeProfile(id, async (tx) => {
@@ -18,7 +18,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
       const data = parseSource({ ...current, readAt: before.readAt.toISOString(), ...body });
       const source = await tx.profileSource.update({ where: { id: sourceId }, data });
       await returnToProposed(tx, id, { evidence: { some: { sourceId } } });
-      await recordChange(tx, { profileId: id, userId: user.id, action: "update", target: `source:${sourceId}`, before, after: data });
+      await recordChange(tx, { profileId: id, userId: user.id, via: user.via, action: "update", target: `source:${sourceId}`, before, after: data });
       return source;
     });
   });

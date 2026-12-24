@@ -1,7 +1,7 @@
 import { FactStatus, type Prisma } from "@prisma/client";
 import { NextRequest } from "next/server";
 import {
-  changeProfile, findFact, readBody, recordChange, Refusal, returnToProposed, staffRoute, verdictOf,
+  changeProfile, findFact, readBody, recordChange, Refusal, returnToProposed, staffRoute, writerRoute, verdictOf,
 } from "@/lib/profiles/staff";
 import { parseFactValue } from "@/lib/profiles/values";
 
@@ -10,7 +10,7 @@ type Context = { params: Promise<{ id: string; factId: string }> };
 // PATCH /api/admin/profiles/[id]/facts/[factId] — one of { value }, { position } or { status }.
 // Approving also needs { seen }: the updatedAt of the profile the reviewer was looking at.
 export async function PATCH(req: NextRequest, { params }: Context) {
-  return staffRoute(async (user) => {
+  return writerRoute(req, async (user) => {
     const { id, factId } = await params;
     const body = await readBody(req);
     const [field, ...more] = Object.keys(body).filter((name) => name !== "seen");
@@ -37,6 +37,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
         const status = Object.values(FactStatus).find((item) => item === body.status);
         if (!status) throw new Refusal(400, "The status is not valid");
         if (status === "APPROVED") {
+          if (user.via) throw new Refusal(403, "Only a person can approve a fact");
           if (body.seen !== profile.updatedAt.toISOString()) {
             throw new Refusal(409, "This profile changed after you opened it. Check the fact again, then approve it.");
           }
@@ -50,7 +51,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
 
       const saved = await tx.profileFact.update({ where: { id: factId }, data });
       await recordChange(tx, {
-        profileId: id, userId: user.id, action: "update", target: `fact:${factId}`,
+        profileId: id, userId: user.id, via: user.via, action: "update", target: `fact:${factId}`,
         before: { value: fact.value, position: fact.position, status: fact.status },
         after: { value: saved.value, position: saved.position, status: saved.status },
       });

@@ -148,7 +148,7 @@ Steps 1 and 2 only add to the database. Existing pages keep working until their 
 
 ## Owner decisions
 
-Still open: which AI service and monthly budget the research tool should use. This is needed at step 5.
+Decided on 2026-12-24: Claude does the research through a small MCP server, so the site needs no AI service. Staff check and publish every page.
 
 Decided on 2026-12-24: up to 8 commentary images per artist, and "wcWIKI staff writer" as the byline for writing and review. A second reviewer can be required later.
 

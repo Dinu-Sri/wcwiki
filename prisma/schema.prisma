@@ -1133,6 +1133,8 @@ model ProfileChange {
 
   /// Whose part of the page this changed, also when staff did it.
   artistUserId String?
+  /// Name of the API key, when a tool made the change for this account.
+  via          String?
 
   action String
   target String

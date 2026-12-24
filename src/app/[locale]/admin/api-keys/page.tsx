@@ -166,7 +166,7 @@ export default function AdminApiKeysPage() {
             <div>
               <label className="text-xs font-medium text-foreground mb-1 block">Permissions</label>
               <div className="flex gap-3">
-                {["read", "write", "delete"].map((perm) => (
+                {["read", "write", "delete", "profiles"].map((perm) => (
                   <label key={perm} className="flex items-center gap-1.5 text-sm text-foreground cursor-pointer">
                     <input
                       type="checkbox"
@@ -174,7 +174,7 @@ export default function AdminApiKeysPage() {
                       onChange={() => togglePerm(perm)}
                       className="rounded"
                     />
-                    {perm}
+                    {perm === "profiles" ? "prepare artist profiles" : perm}
                   </label>
                 ))}
               </div>

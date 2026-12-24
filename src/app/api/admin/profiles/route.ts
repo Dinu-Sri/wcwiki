@@ -2,12 +2,12 @@ import { ProfileKind } from "@prisma/client";
 import { draftFrom } from "@/lib/profiles/starting-draft";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { readBody, recordChange, Refusal, staffRoute, verdictOf, withEvidence } from "@/lib/profiles/staff";
+import { readBody, recordChange, Refusal, writerRoute, verdictOf, withEvidence } from "@/lib/profiles/staff";
 import { generateSlug } from "@/lib/slug";
 
 // GET /api/admin/profiles — every profile, with how many facts still need sources
-export async function GET() {
-  return staffRoute(async () => {
+export async function GET(req: NextRequest) {
+  return writerRoute(req, async () => {
     const profiles = await db.artistProfile.findMany({
       orderBy: { updatedAt: "desc" },
       include: { facts: { include: withEvidence } },
@@ -41,13 +41,13 @@ async function startingPoint(body: Record<string, unknown>) {
 
 // POST /api/admin/profiles — start from { artistId } or { name, kind }
 export async function POST(req: NextRequest) {
-  return staffRoute(async (user) => {
+  return writerRoute(req, async (user) => {
     const { data, draft } = await startingPoint(await readBody(req));
     return db.$transaction(async (tx) => {
       const profile = await tx.artistProfile.create({
         data: { ...data, facts: { create: draft.facts }, sources: { create: draft.sources } },
       });
-      await recordChange(tx, { profileId: profile.id, userId: user.id, action: "create", target: "profile", after: data });
+      await recordChange(tx, { profileId: profile.id, userId: user.id, via: user.via, action: "create", target: "profile", after: data });
       return profile;
     });
   }, 201);

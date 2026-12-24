@@ -1,5 +1,6 @@
 import { Prisma, type ArtistProfile } from "@prisma/client";
-import { NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
+import { validateApiKey } from "@/lib/api-auth";
 import { auth } from "@/lib/auth";
 import { isReviewer } from "@/lib/content-visibility";
 import { db } from "@/lib/db";
@@ -46,6 +47,25 @@ export async function staffRoute(work: (user: { id: string }) => Promise<unknown
   return user instanceof NextResponse ? user : answerWith(() => work(user), status);
 }
 
+/** Who makes a change. "via" names the API key when a tool works for this person. */
+export type Writer = { id: string; via?: string };
+
+/**
+ * For preparing a draft: staff, or a tool with a "profiles" key that belongs to staff.
+ * Everything that decides or deletes stays with staffRoute.
+ */
+export async function writerRoute(req: NextRequest, work: (writer: Writer) => Promise<unknown>, status = 200) {
+  if (!req.headers.has("Authorization")) return staffRoute(work, status);
+  return answerWith(async () => {
+    const key = await validateApiKey(req);
+    if (!key) throw new Refusal(401, "Invalid or missing API key");
+    if (!key.permissions.includes("profiles")) throw new Refusal(403, "This key cannot prepare artist profiles");
+    const owner = await db.user.findUnique({ where: { id: key.id }, select: { role: true, suspendedAt: true } });
+    if (!owner || owner.suspendedAt || !isReviewer(owner)) throw new Refusal(403, "The owner of this key is not wcWIKI staff");
+    return work({ id: key.id, via: key.name });
+  }, status);
+}
+
 /** For any signed-in person whose account is active. */
 export function memberRoute(work: (user: { id: string }) => Promise<unknown>, status = 200) {
   return answerWith(async () => {
@@ -88,7 +108,7 @@ const json = (value: unknown) =>
 
 export async function recordChange(
   tx: Tx,
-  entry: { profileId: string; userId: string; artistUserId?: string; action: string; target: string; before?: unknown; after?: unknown }
+  entry: { profileId: string; userId: string; via?: string; artistUserId?: string; action: string; target: string; before?: unknown; after?: unknown }
 ) {
   await tx.profileChange.create({ data: { ...entry, before: json(entry.before), after: json(entry.after) } });
 }
