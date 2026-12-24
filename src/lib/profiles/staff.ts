@@ -53,6 +53,10 @@ export function changeProfile<T>(profileId: string, work: (tx: Tx, profile: Arti
     const profile = await tx.artistProfile.findUnique({ where: { id: profileId } });
     if (!profile) throw new Refusal(404, "Profile not found");
     const result = await work(tx, profile);
+    // Visitors keep seeing the published copy. What staff changed needs a new review.
+    if (profile.state === "PUBLISHED") {
+      await tx.artistProfile.updateMany({ where: { id: profileId, state: "PUBLISHED" }, data: { state: "DRAFT" } });
+    }
     // Child changes also count as a change to the profile.
     await tx.artistProfile.updateMany({ where: { id: profileId }, data: { updatedAt: new Date() } });
     return result;

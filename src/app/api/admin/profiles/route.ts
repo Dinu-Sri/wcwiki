@@ -12,8 +12,9 @@ export async function GET() {
       orderBy: { updatedAt: "desc" },
       include: { facts: { include: withEvidence } },
     });
-    return profiles.map(({ id, name, slug, kind, state, updatedAt, facts }) => ({
+    return profiles.map(({ id, name, slug, kind, state, updatedAt, facts, published }) => ({
       id, name, slug, kind, state, updatedAt,
+      live: published !== null,
       facts: facts.length,
       blocked: facts.filter((fact) => verdictOf(fact, kind).result === "BLOCKED").length,
     }));

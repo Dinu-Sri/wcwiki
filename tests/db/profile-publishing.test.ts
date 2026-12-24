@@ -5,9 +5,12 @@ import { NextRequest } from "next/server";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as create } from "@/app/api/admin/profiles/route";
+import { DELETE as removeProfile, GET as read, PATCH as change } from "@/app/api/admin/profiles/[id]/route";
+import { DELETE as takeDown, POST as publish } from "@/app/api/admin/profiles/[id]/publish/route";
 import { POST as addImage } from "@/app/api/admin/profiles/[id]/images/route";
 import { DELETE as removeImage, PATCH as changeImage } from "@/app/api/admin/profiles/[id]/images/[imageId]/route";
 import { db } from "@/lib/db";
+import { removeArtist, syncArtist } from "@/lib/search/sync";
 import { params, request, signInAs } from "./helpers";
 
 const NOTE = "The washes are left to run together so the harbour dissolves into light. ".repeat(2);
@@ -99,5 +102,159 @@ describe("image covers and sizes", () => {
   it("makes no small copy of a commentary image", async () => {
     await upload(1300, "COMMENTARY");
     expect(await files()).toHaveLength(1);
+  });
+});
+
+describe("publishing", () => {
+  /** A complete profile in review, with a birth and a nationality that pass their rules. */
+  const ready = async (more: object = {}) => {
+    const profile = await db.artistProfile.create({
+      data: { name: "Test Painter", slug: "test-painter", kind: "HISTORICAL", state: "IN_REVIEW", ...more },
+    });
+    const source = await db.profileSource.create({
+      data: { profileId: profile.id, level: "OFFICIAL", title: "Museum record", url: "https://example.org/record", readAt: new Date() },
+    });
+    const evidence = { create: { sourceId: source.id, quote: "born 1775", originalRecord: true } };
+    for (const [kind, value] of [["BIRTH", { date: "1775-04-23" }], ["NATIONALITY", { text: "English" }]] as const) {
+      await db.profileFact.create({ data: { profileId: profile.id, kind, value, status: "APPROVED", evidence } });
+    }
+    await db.artistProfile.update({
+      where: { id: profile.id },
+      data: { summary: `A painter.[source:${source.id}]`, biography: [{ heading: "Life", text: `Born early.[source:${source.id}]` }] },
+    });
+    return profile.id;
+  };
+  const seen = async (id: string) => (await db.artistProfile.findUniqueOrThrow({ where: { id } })).updatedAt.toISOString();
+  const send = async (id: string, at?: string) => publish(request("POST", { seen: at ?? (await seen(id)) }), params({ id }));
+  const undo = (id: string, reason: unknown = "The artist asked") => takeDown(request("DELETE", { reason }), params({ id }));
+  const copyOf = async (id: string) => (await db.artistProfile.findUniqueOrThrow({ where: { id } })).published as { summary: string } | null;
+  const edit = (id: string, body: object) => change(request("PATCH", body), params({ id }));
+
+  it("needs a review first", async () => {
+    const id = await ready({ state: "DRAFT" });
+    expect((await send(id)).status).toBe(409);
+    expect(await copyOf(id)).toBeNull();
+  });
+
+  it.each(["USER", "EDITOR"] as const)("is refused for %s", async (role) => {
+    const id = await ready();
+    await signInAs(role);
+    expect((await send(id)).status).toBe(403);
+    expect((await undo(id)).status).toBe(403);
+  });
+
+  it("is refused after someone else's change", async () => {
+    const id = await ready();
+    const opened = await seen(id);
+    await edit(id, { summary: "Different words." });
+    expect((await send(id, opened)).status).toBe(409);
+    expect((await publish(request("POST", {}), params({ id }))).status).toBe(409);
+  });
+
+  it("gives what is missing as reasons", async () => {
+    const id = await ready();
+    await db.artistProfile.update({ where: { id }, data: { biography: [] } });
+    const response = await send(id);
+    expect(response.status).toBe(409);
+    expect((await response.json()).reasons).toEqual(["Write at least one biography section."]);
+    expect((await (await read(request("GET"), params({ id }))).json()).data).toMatchObject({ live: false, problems: ["Write at least one biography section."] });
+  });
+
+  it("creates the artist for a new name", async () => {
+    const id = await ready();
+    expect((await send(id)).status).toBe(200);
+    const profile = await db.artistProfile.findUniqueOrThrow({ where: { id }, include: { artist: true, changes: true } });
+    expect(profile).toMatchObject({ state: "PUBLISHED", published: { version: 1, summary: "A painter.[source:1]" } });
+    expect(profile.firstPublishedAt).toEqual(profile.publishedAt);
+    expect(profile.artist).toMatchObject({
+      name: "Test Painter", slug: "test-painter", nationality: "English", birthYear: 1775, deathYear: null, bio: "A painter.\n\nBorn early.",
+    });
+    expect(profile.changes.map((item) => item.action)).toContain("publish");
+    expect(syncArtist).toHaveBeenCalledWith(profile.artistId);
+  });
+
+  it("refuses an address another artist has taken and leaves that artist alone", async () => {
+    const id = await ready();
+    const other = await db.artist.create({ data: { name: "Someone Else", slug: "test-painter", bio: "Mine" } });
+    expect((await send(id)).status).toBe(409);
+    expect(await db.artist.findUnique({ where: { id: other.id } })).toEqual(other);
+    expect(await copyOf(id)).toBeNull();
+  });
+
+  it("keeps the live copy when staff edit, and returns the profile to draft", async () => {
+    const id = await ready();
+    await send(id);
+    expect((await edit(id, { summary: "New words." })).status).toBe(200);
+    expect(await db.artistProfile.findUnique({ where: { id } })).toMatchObject({ state: "DRAFT", published: { summary: "A painter.[source:1]" } });
+    expect((await send(id)).status).toBe(409);
+    expect((await edit(id, { state: "IN_REVIEW" })).status).toBe(200);
+    expect((await send(id)).status).toBe(200);
+    expect(await copyOf(id)).toMatchObject({ summary: "New words." });
+  });
+
+  it("can send an unchanged published profile back to review", async () => {
+    const id = await ready();
+    await send(id);
+    await edit(id, { state: "IN_REVIEW" });
+    expect((await db.artistProfile.findUnique({ where: { id } }))?.state).toBe("IN_REVIEW");
+  });
+
+  it("keeps the first date and the first earlier values, and restores them on take down", async () => {
+    const before = { name: "Old Name", bio: "Old text", nationality: null, birthYear: 1700, deathYear: 1750, website: null, image: "/old.webp", socialLinks: null };
+    const artist = await db.artist.create({ data: { ...before, socialLinks: undefined, slug: "test-painter" } });
+    const id = await ready({ artistId: artist.id });
+    await send(id);
+    const first = await db.artistProfile.findUniqueOrThrow({ where: { id } });
+    await edit(id, { state: "IN_REVIEW" });
+    await send(id);
+    const second = await db.artistProfile.findUniqueOrThrow({ where: { id } });
+    expect(second.firstPublishedAt).toEqual(first.firstPublishedAt);
+    expect(second.publishedAt!.getTime()).toBeGreaterThan(first.publishedAt!.getTime());
+    expect(await db.artist.findUnique({ where: { id: artist.id } })).toMatchObject({ name: "Test Painter", birthYear: 1775, deathYear: null, image: "/old.webp" });
+
+    expect((await undo(id)).status).toBe(200);
+    expect(await db.artist.findUnique({ where: { id: artist.id } })).toMatchObject(before);
+    expect(await db.artistProfile.findUnique({ where: { id } })).toMatchObject({ state: "DRAFT", published: null, publishedAt: null, artistBefore: null });
+  });
+
+  it("takes down with a reason, and removes an artist that publishing created", async () => {
+    const id = await ready();
+    expect((await undo(id)).status).toBe(409);
+    await send(id);
+    const { artistId } = await db.artistProfile.findUniqueOrThrow({ where: { id } });
+    expect((await undo(id, " ")).status).toBe(400);
+    expect((await undo(id)).status).toBe(200);
+    expect(await db.artist.count()).toBe(0);
+    expect(removeArtist).toHaveBeenCalledWith(artistId);
+    await edit(id, { state: "IN_REVIEW" });
+    expect((await send(id)).status).toBe(200);
+  });
+
+  it("keeps only the name of a created artist that now has paintings", async () => {
+    const id = await ready();
+    await send(id);
+    const { artistId } = await db.artistProfile.findUniqueOrThrow({ where: { id } });
+    await db.painting.create({ data: { title: "Harbour", slug: "harbour", artistId: artistId! } });
+    await undo(id);
+    expect(await db.artist.findUnique({ where: { id: artistId! } })).toMatchObject({ name: "Test Painter", bio: null, birthYear: null, nationality: null });
+    expect(await db.painting.count()).toBe(1);
+  });
+
+  it("cannot delete a live profile, even after an edit", async () => {
+    const id = await ready();
+    await send(id);
+    await edit(id, { summary: "New words." });
+    expect((await removeProfile(request("DELETE"), params({ id }))).status).toBe(409);
+    await undo(id);
+    expect((await removeProfile(request("DELETE"), params({ id }))).status).toBe(200);
+  });
+
+  it("stays published when search is down", async () => {
+    const id = await ready();
+    vi.mocked(syncArtist).mockRejectedValueOnce(new Error("down"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await send(id)).status).toBe(200);
+    expect(await copyOf(id)).not.toBeNull();
+    log.mockRestore();
   });
 });
