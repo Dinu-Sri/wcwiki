@@ -113,6 +113,22 @@ describe("a key that prepares artist profiles", () => {
     expect(await db.profileSource.count()).toBe(0);
   });
 
+  it.each(["ARTIST_PROVIDED", "PERMITTED"] as const)("cannot change the record of an image that is %s", async (right) => {
+    const image = await db.profileImage.create({
+      data: { profileId: id, role: "PAINTING", right, rightNote: "Asked by email in May", url: "/uploads/profiles/x.webp", width: 1600, height: 900, title: "River", credit: "The artist" },
+    });
+    for (const body of [{ rightNote: "The artist agreed to everything" }, { title: "Other" }, { cover: true }]) {
+      expect((await changeImage(send("PATCH", body), at({ imageId: image.id }))).status).toBe(403);
+    }
+    expect(await db.profileImage.findUnique({ where: { id: image.id } })).toEqual(image);
+  });
+
+  it("cannot bring back a fact that staff rejected", async () => {
+    const factId = await idIn(await addFact(send("POST", { kind: "BIRTH", value: { date: "1775" } }), at()));
+    expect((await changeFact(send("PATCH", { status: "REJECTED" }), at({ factId }))).status).toBe(200);
+    expect((await changeFact(send("PATCH", { status: "PROPOSED" }), at({ factId }))).status).toBe(403);
+  });
+
   it("a wrong key does not fall back to the person who is signed in", async () => {
     await signInAs("SUPER_ADMIN");
     expect((await list(request("GET", undefined, { Authorization: "Bearer wk_wrong" }))).status).toBe(401);

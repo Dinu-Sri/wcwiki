@@ -34,6 +34,8 @@ export function ShareBar({ url, title, qr, pdf, preview, children }: {
   useEffect(() => setCanShare(typeof navigator.share === "function"), []);
 
   async function copy() {
+    // Screen readers say the message again only when it changes.
+    setMessage("");
     try {
       await navigator.clipboard.writeText(url);
       setMessage("Link copied.");

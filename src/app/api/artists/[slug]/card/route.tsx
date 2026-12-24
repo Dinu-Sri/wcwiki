@@ -31,7 +31,8 @@ async function draw(page: LivePage) {
   const [regular, semibold, display] = await Promise.all(
     (["Geist-Regular", "Geist-SemiBold", "LibreCaslonDisplay-Regular"] as const).map((name) => fs.readFile(fontFile(name)))
   );
-  const name = page.profile.name.slice(0, 160);
+  // Emoji would be fetched from another site.
+  const name = page.profile.name.replace(/\p{Extended_Pictographic}/gu, "").slice(0, 160);
   const size = painting ? nameSize(name, TEXT_WIDTH - 112, 300, 92) : nameSize(name, WIDTH - 144, 300, 132);
 
   const image = new ImageResponse(

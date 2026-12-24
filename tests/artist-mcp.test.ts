@@ -143,6 +143,17 @@ describe("the artist MCP server", () => {
     expect(readKey({ WCWIKI_KEY_FILE: file })).toBe(KEY);
   });
 
+  it("refuses a key file that is not one key, without showing it", async () => {
+    const file = path.join(folder, "bad.txt");
+    for (const content of ["wk_SECRET123\nfor the research tool", "key: wk_SECRET123", Buffer.from("\uFEFFwk_SECRET123", "utf16le")]) {
+      await fs.writeFile(file, content);
+      let message = "";
+      try { readKey({ WCWIKI_KEY_FILE: file }); } catch (error) { message = (error as Error).message; }
+      expect(message).toContain("only the key");
+      expect(message).not.toContain("SECRET123");
+    }
+  });
+
   it("speaks one line of JSON for each answer", async () => {
     const child = spawn(process.execPath, ["tools/artist-mcp/server.mjs"], { env: { ...process.env, WCWIKI_URL: base, WCWIKI_API_KEY: KEY } });
     let output = "";

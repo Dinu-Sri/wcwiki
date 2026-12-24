@@ -8,6 +8,8 @@ export const SMALL_WIDTH = 960;
 export const COVER_MIN_WIDTH = 1200;
 
 export const IMAGE_RIGHTS: ImageRight[] = ["PUBLIC_DOMAIN", "OPEN_LICENCE", "ARTIST_PROVIDED", "PERMITTED", "COMMENTARY"];
+/** Rights that rest on what an artist told a person, so a key cannot record or change them. */
+export const isFromArtist = (right: ImageRight) => right === "ARTIST_PROVIDED" || right === "PERMITTED";
 export const IMAGE_ROLES: ProfileImageRole[] = ["PAINTING", "PORTRAIT"];
 
 type Shown = { url: string; width: number; right: ImageRight };

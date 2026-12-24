@@ -12,12 +12,15 @@ const baseUrl = () => process.env.NEXT_PUBLIC_BASE_URL || "https://wcwiki.org";
 export const pageAddress = (slug: string) => `${baseUrl()}/artists/${slug}`;
 
 /** Commentary images stay on the page only, and a permission may not cover copies that people pass on. */
-export const mayLeavePage = (image: PublishedImage) => ["PUBLIC_DOMAIN", "OPEN_LICENCE", "ARTIST_PROVIDED"].includes(image.right);
+const mayLeavePage = (image: PublishedImage) => ["PUBLIC_DOMAIN", "OPEN_LICENCE", "ARTIST_PROVIDED"].includes(image.right);
 
-/** The painting that stands for this artist, or null for words only. A living artist chooses it, so it waits for them. */
-export function pictureFor({ profile, owner }: LivePage): PublishedImage | null {
-  if (profile.kind === "LIVING" && !owner) return null;
-  const free = profile.images.filter((image) => image.role === "PAINTING" && mayLeavePage(image));
+/** The images a card or PDF may show. A living artist decides about their paintings, so those wait for them. */
+export const freeImages = ({ profile, owner }: LivePage) =>
+  profile.images.filter((image) => mayLeavePage(image) && (image.role !== "PAINTING" || profile.kind !== "LIVING" || Boolean(owner)));
+
+/** The painting that stands for this artist, or null for words only. */
+export function pictureFor(page: LivePage): PublishedImage | null {
+  const free = freeImages(page).filter((image) => image.role === "PAINTING");
   return free.find((image) => image.cover) ?? free[0] ?? null;
 }
 

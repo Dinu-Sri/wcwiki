@@ -13,7 +13,7 @@ const building = new Map<string, Promise<Buffer>>();
 let queue: Promise<unknown> = Promise.resolve();
 
 /** A card or PDF that is made once for each version of a page. */
-export async function kept(slug: string, version: string, type: "jpg" | "pdf", build: () => Promise<Buffer>): Promise<Buffer> {
+export async function kept(slug: string, version: string, type: "jpg" | "pdf", build: () => Promise<Buffer>, limit = 30_000): Promise<Buffer> {
   const name = `${slug}.${version}.${type}`;
   const file = path.join(folder(), name);
   const ready = await fs.readFile(file).catch(() => null);
@@ -22,7 +22,7 @@ export async function kept(slug: string, version: string, type: "jpg" | "pdf", b
   const running = building.get(name);
   if (running) return running;
   const work = queue.then(async () => {
-    const data = await build();
+    const data = await within(limit, build());
     await save(slug, name, data).catch((error) => console.error("[share] the file was not kept", error));
     return data;
   });
@@ -33,6 +33,15 @@ export async function kept(slug: string, version: string, type: "jpg" | "pdf", b
   } finally {
     building.delete(name);
   }
+}
+
+/** One file that never finishes, for example while it waits for a font, must not stop the others. */
+async function within<T>(limit: number, work: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const tooLong = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("The file took too long to make")), limit);
+  });
+  return Promise.race([work, tooLong]).finally(() => clearTimeout(timer));
 }
 
 async function save(slug: string, name: string, data: Buffer) {

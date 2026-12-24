@@ -19,10 +19,12 @@ export function checkBase(address) {
 }
 
 export function readKey(env) {
-  if (env.WCWIKI_API_KEY) return env.WCWIKI_API_KEY.trim();
   const file = env.WCWIKI_KEY_FILE || path.join(os.homedir(), ".wcwiki", "key.txt");
-  const key = fs.existsSync(file) ? fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "").trim() : "";
+  const saved = () => (fs.existsSync(file) ? fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "") : "");
+  const key = (env.WCWIKI_API_KEY || saved()).trim();
   if (!key) throw new Error(`Save your wcWIKI key in ${file}`);
+  // Anything else would end up in an error message, together with the key.
+  if (!/^wk_\w+$/.test(key)) throw new Error(`${env.WCWIKI_API_KEY ? "WCWIKI_API_KEY" : file} must hold only the key, on one line, saved as UTF-8 text`);
   return key;
 }
 

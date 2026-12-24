@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { canBeCover, COVER_MIN_WIDTH, deleteProfileImage, IMAGE_FIELDS, parseImageDetails } from "@/lib/profiles/images";
+import { canBeCover, COVER_MIN_WIDTH, deleteProfileImage, IMAGE_FIELDS, isFromArtist, parseImageDetails } from "@/lib/profiles/images";
 import { staffRemovePainting } from "@/lib/profiles/owner";
 import { changeProfile, readBody, recordChange, Refusal, staffRoute, writerRoute } from "@/lib/profiles/staff";
 
@@ -13,6 +13,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
     return changeProfile(id, async (tx) => {
       const before = await tx.profileImage.findFirst({ where: { id: imageId, profileId: id, artistUserId: null } });
       if (!before) throw new Refusal(404, "Image not found");
+      if (user.via && isFromArtist(before.right)) throw new Refusal(403, "Only a person can change an image that the artist gave or permitted");
       if ("cover" in body) {
         const { cover } = body;
         if (typeof cover !== "boolean" || Object.keys(body).length > 1) throw new Refusal(400, "Change the page header on its own");

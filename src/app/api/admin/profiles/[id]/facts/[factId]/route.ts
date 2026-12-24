@@ -36,8 +36,8 @@ export async function PATCH(req: NextRequest, { params }: Context) {
       } else {
         const status = Object.values(FactStatus).find((item) => item === body.status);
         if (!status) throw new Refusal(400, "The status is not valid");
+        if (user.via && status !== "REJECTED") throw new Refusal(403, "Only a person can approve a fact or bring one back");
         if (status === "APPROVED") {
-          if (user.via) throw new Refusal(403, "Only a person can approve a fact");
           if (body.seen !== profile.updatedAt.toISOString()) {
             throw new Refusal(409, "This profile changed after you opened it. Check the fact again, then approve it.");
           }

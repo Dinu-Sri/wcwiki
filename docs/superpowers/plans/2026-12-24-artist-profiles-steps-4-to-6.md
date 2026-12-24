@@ -30,10 +30,10 @@
 
 ## Tasks
 
-- [ ] **1. Limited key.** `writerRoute(req, work, status?)` in `src/lib/profiles/staff.ts`; `ProfileChange.via String?`; `POST /api/admin/profiles/[id]/facts/approve { seen }` for staff; the key screen. Tests: `tests/db/profile-key.test.ts`.
-- [ ] **2. MCP.** `tools/artist-mcp/server.mjs`, `.mcp.json`. Tests: `tests/artist-mcp.test.ts`.
-- [ ] **3. Preview card.** `GET /api/artists/[slug]/card`, `src/lib/profiles/share.ts`. Tests: `tests/db/artist-sharing.test.ts`.
-- [ ] **4. Share panel.** `src/components/artist-profile/SharePanel.tsx`, QR code from the server. Browser test.
-- [ ] **5. PDF.** `GET /api/artists/[slug]/pdf`, `src/lib/profiles/pdf.ts`.
-- [ ] **6. Documents, all checks, one fresh review.**
+- [x] **1. Limited key.** `writerRoute(req, work, status?)` in `src/lib/profiles/staff.ts`; `ProfileChange.via String?`; `POST /api/admin/profiles/[id]/facts/approve { seen }` for staff; the key screen. Tests: `tests/db/profile-key.test.ts`.
+- [x] **2. MCP.** `tools/artist-mcp/server.mjs`, `.mcp.json`. Tests: `tests/artist-mcp.test.ts`.
+- [x] **3. Preview card.** `GET /api/artists/[slug]/card`, `src/lib/profiles/share.ts`. Tests: `tests/db/artist-sharing.test.ts`.
+- [x] **4. Share panel.** `src/components/artist-profile/ShareBar.tsx`, QR code from the server. Browser test.
+- [x] **5. PDF.** `GET /api/artists/[slug]/pdf`, `src/lib/profiles/pdf.ts`.
+- [x] **6. Documents, all checks, one fresh review.**
 - [ ] **7. After the redeploy:** research and fill Turner and Zbukvic, wait for the owner's comments on style, then Girtin, Cotman, Sargent, Homer, Zorn, Castagnet, Schaller and Haines.

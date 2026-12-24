@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { deleteProfileImage, MAX_COMMENTARY_IMAGES, parseImageDetails } from "@/lib/profiles/images";
+import { deleteProfileImage, isFromArtist, MAX_COMMENTARY_IMAGES, parseImageDetails } from "@/lib/profiles/images";
 import { changeProfile, recordChange, Refusal, writerRoute } from "@/lib/profiles/staff";
 import { readImageFile, storeImageFile } from "@/lib/profiles/upload";
 
@@ -22,7 +22,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const parsed = parseImageDetails(readDetails(form!.get("details")));
     if (!parsed.ok) throw new Refusal(400, parsed.error);
     const details = parsed.value;
-    if (user.via && ["ARTIST_PROVIDED", "PERMITTED"].includes(details.right)) {
+    if (user.via && isFromArtist(details.right)) {
       throw new Refusal(403, "Only a person can record that somebody gave permission");
     }
 
