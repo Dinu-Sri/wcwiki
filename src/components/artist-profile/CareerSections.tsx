@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { PublishedFact, PublishedProfile } from "@/lib/profiles/published";
-import { ofKind } from "@/lib/profiles/wording";
+import type { LivePage } from "@/lib/profiles/load";
+import { formatDays, ofKind } from "@/lib/profiles/wording";
 import styles from "./artist-profile.module.css";
 import { FactSources } from "./SourcedText";
 
@@ -63,7 +64,27 @@ export function pressTitle({ books, press }: ReturnType<typeof careerParts>) {
   return books.length && press.length ? "Press and books" : books.length ? "Books" : press.length ? "Press" : null;
 }
 
-export function CareerSections({ copy }: { copy: PublishedProfile }) {
+function Workshops({ workshops }: { workshops: LivePage["workshops"] }) {
+  if (!workshops.length) return null;
+  return (
+    <div className={styles.workshops}>
+      <h3 className={styles.subheading}>Upcoming workshops</h3>
+      <ul className={styles.record}>
+        {workshops.map(({ title, starts, ends, place, url }, index) => (
+          <li key={index}>
+            <time dateTime={starts}>{formatDays(starts, ends)}</time>
+            <div>
+              <strong>{url ? <a href={url} rel="noopener ugc nofollow">{title}</a> : title}</strong>
+              <p>{place}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function CareerSections({ page: { profile: copy, workshops } }: { page: LivePage }) {
   const parts = careerParts(copy);
   const career = careerTitle(parts);
   const press = pressTitle(parts);
@@ -77,7 +98,12 @@ export function CareerSections({ copy }: { copy: PublishedProfile }) {
           </div>
         </Section>
       ) : null}
-      {parts.teaching.length ? <Section id="teaching" title="Teaching" tone={styles.tint}><Rows facts={parts.teaching} /></Section> : null}
+      {parts.teaching.length || workshops.length ? (
+        <Section id="teaching" title="Teaching" tone={styles.tint}>
+          <Workshops workshops={workshops} />
+          <Rows heading={workshops.length ? "Teaching record" : undefined} facts={parts.teaching} />
+        </Section>
+      ) : null}
       {press ? (
         <Section id="press" title={press}>
           <div className={styles.columns}>

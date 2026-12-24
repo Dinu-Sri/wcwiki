@@ -96,18 +96,19 @@ function profileMetadata({ slug, profile }: LivePage, baseUrl: string): Metadata
 export default async function ArtistPage({ params }: Props) {
   const { locale, slug } = await params;
   const live = await loadPublished(slug);
+  const session = await auth();
   if (live) {
+    const isOwner = !!session?.user && !!live.owner && (await db.artist.count({ where: { slug, connectedUserId: session.user.id } })) > 0;
     const schemas = profileSchemas(live, process.env.NEXT_PUBLIC_BASE_URL || "https://wcwiki.org");
     return (
       <>
         {schemas.map((schema, index) => (
           <script key={index} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(schema) }} />
         ))}
-        <ArtistProfilePage page={live} />
+        <ArtistProfilePage page={live} isOwner={isOwner} />
       </>
     );
   }
-  const session = await auth();
   const canTranslate = session?.user && ["SUPER_ADMIN", "APPROVER", "EDITOR"].includes(session.user.role);
 
   const artist = await db.artist.findUnique({

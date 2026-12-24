@@ -123,3 +123,13 @@ export function timeline(copy: PublishedProfile): TimelineEntry[] {
 
 /** The later of the last review by staff and the last change by the artist. */
 export const lastChange = (publishedAt: Date, artistPartAt: Date | null) => (artistPartAt && artistPartAt > publishedAt ? artistPartAt : publishedAt);
+
+/** "1 to 3 May 2026", or one date when it is one day. */
+export function formatDays(starts: string, ends: string | null): string {
+  if (!ends || ends === starts) return formatDate(starts);
+  if (starts.slice(0, 7) === ends.slice(0, 7)) return `${Number(starts.slice(8))} to ${formatDate(ends)}`;
+  return `${starts.slice(0, 4) === ends.slice(0, 4) ? dayAndMonth(starts) : formatDate(starts)} to ${formatDate(ends)}`;
+}
+
+/** Who keeps a verified page. A representative is never called the artist. */
+export const keeperName = (owner: "artist" | "representative" | null) => (owner === "representative" ? "the artist's representative" : "the artist");
