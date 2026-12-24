@@ -113,6 +113,9 @@ export async function DELETE(_req: NextRequest, { params }: Context) {
     const { id } = await params;
     const images = await changeProfile(id, async (tx, profile) => {
       if (profile.published) throw new Refusal(409, "Take the public page down first");
+      if (await tx.artist.count({ where: { profile: { id }, connectedUserId: { not: null } } })) {
+        throw new Refusal(409, "A verified artist keeps this page. End the verification first.");
+      }
       const found = await tx.profileImage.findMany({ where: { profileId: id }, select: { url: true } });
       await tx.artistProfile.delete({ where: { id } });
       return found;

@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { returnPath } from "@/lib/utils";
 
-export default function RegisterPage() {
+function RegisterForm() {
   const router = useRouter();
+  const callbackUrl = returnPath(useSearchParams().get("callbackUrl"));
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -48,7 +50,7 @@ export default function RegisterPage() {
       if (signInRes?.error) {
         router.push("/auth/login");
       } else {
-        router.push("/");
+        router.push(callbackUrl);
         router.refresh();
       }
     } catch {
@@ -82,7 +84,7 @@ export default function RegisterPage() {
               setError("Accept the Terms of Use and Community Guidelines first.");
               return;
             }
-            signIn("google", { callbackUrl: "/" });
+            signIn("google", { callbackUrl });
           }}
           className="w-full flex items-center justify-center gap-3 px-4 py-2.5 bg-card border border-border rounded-xl text-sm font-medium text-foreground hover:bg-accent transition-colors mb-4 cursor-pointer"
         >
@@ -201,7 +203,7 @@ export default function RegisterPage() {
         <p className="text-center text-sm text-muted mt-6">
           Already have an account?{" "}
           <Link
-            href="/auth/login"
+            href={callbackUrl === "/" ? "/auth/login" : `/auth/login?callbackUrl=${encodeURIComponent(callbackUrl)}`}
             className="text-primary hover:underline font-medium"
           >
             Sign in
@@ -209,5 +211,13 @@ export default function RegisterPage() {
         </p>
       </div>
     </main>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense>
+      <RegisterForm />
+    </Suspense>
   );
 }

@@ -11,6 +11,9 @@ export function slugify(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+/** Where to go after signing in. Only pages on this site, never another address. */
+export const returnPath = (path: string | null) => (path && /^\/(?![/\\])/.test(path) ? path : "/");
+
 /**
  * Truncate text to a max length, ending at a word boundary.
  */

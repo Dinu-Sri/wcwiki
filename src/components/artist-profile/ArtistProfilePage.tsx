@@ -1,4 +1,3 @@
-import { Libre_Caslon_Display } from "next/font/google";
 import Link from "next/link";
 import { Fragment } from "react";
 import { Footer } from "@/components/layout/Footer";
@@ -8,13 +7,12 @@ import type { PublishedProfile } from "@/lib/profiles/published";
 import { factText, formatDate, keyFacts, timeline } from "@/lib/profiles/wording";
 import styles from "./artist-profile.module.css";
 import { careerParts, CareerSections, careerTitle, pressTitle } from "./CareerSections";
+import { display } from "./fonts";
 import { ProfileHero } from "./ProfileHero";
 import { ProfilePaintings } from "./ProfilePaintings";
 import { ProfileSources } from "./ProfileSources";
 import { ReportForm } from "./ReportForm";
 import { Cites, FactSources, Paragraphs } from "./SourcedText";
-
-const display = Libre_Caslon_Display({ weight: "400", subsets: ["latin"], variable: "--font-display", display: "swap" });
 
 const FACT_NAMES: Partial<Record<string, string>> = {
   NAME: "Full name", BIRTH: "Born", DEATH: "Died", NATIONALITY: "Nationality", RESIDENCE: "Based in", TRAINING: "Training",

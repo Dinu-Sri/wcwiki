@@ -1,5 +1,6 @@
 import path from "path";
 import { describe, expect, it } from "vitest";
+import { returnPath } from "@/lib/utils";
 import { canViewArticle } from "@/lib/content-visibility";
 import { parseEdit } from "@/lib/editable-fields";
 import { resolvePublicUpload } from "@/lib/public-uploads";
@@ -96,4 +97,10 @@ describe("safe text", () => {
     expect(html).not.toContain("<");
     expect(JSON.parse(html).name).toBe("</script><script>a()");
   });
+});
+
+describe("returnPath", () => {
+  it.each([["/artists/x/claim", "/artists/x/claim"], [null, "/"], ["", "/"], ["https://example.org", "/"], ["//example.org", "/"], ["/\\example.org", "/"], ["javascript:alert(1)", "/"]])(
+    "%s goes to %s", (given, expected) => expect(returnPath(given)).toBe(expected)
+  );
 });

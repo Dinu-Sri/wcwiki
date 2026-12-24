@@ -16,6 +16,7 @@ interface SiteSettings {
   socialYoutube: string | null;
   socialPinterest: string | null;
   socialLinkedin: string | null;
+  contactEmail: string | null;
   googleSiteVerification: string | null;
   googleAnalyticsId: string | null;
   googleTagManagerId: string | null;
@@ -40,6 +41,7 @@ const defaultSettings: SiteSettings = {
   socialYoutube: null,
   socialPinterest: null,
   socialLinkedin: null,
+  contactEmail: null,
   googleSiteVerification: null,
   googleAnalyticsId: null,
   googleTagManagerId: null,
@@ -225,6 +227,7 @@ export default function AdminSeoPage() {
               <Field label="YouTube" value={settings.socialYoutube || ""} onChange={(v) => update("socialYoutube", v || null)} placeholder="https://youtube.com/..." />
               <Field label="Pinterest" value={settings.socialPinterest || ""} onChange={(v) => update("socialPinterest", v || null)} placeholder="https://pinterest.com/..." />
               <Field label="LinkedIn" value={settings.socialLinkedin || ""} onChange={(v) => update("socialLinkedin", v || null)} placeholder="https://linkedin.com/..." />
+              <Field label="Contact email" value={settings.contactEmail || ""} onChange={(v) => update("contactEmail", v || null)} placeholder="name@wcwiki.org" help="Shown to artists who prove a claim by email. Fill it in only when the mailbox receives mail." />
             </div>
           </div>
         )}

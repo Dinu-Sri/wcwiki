@@ -82,6 +82,7 @@ model User {
   sessions             Session[]
   articles             Article[]
   artistClaims         ArtistClaim[]
+  reviewedClaims       ArtistClaim[]       @relation("ClaimReviewer")
   artistProfile        Artist?
   edits                EditHistory[]       @relation("EditAuthor")
   reviews              EditHistory[]       @relation("EditReviewer")
@@ -110,6 +111,8 @@ model User {
   approvedFacts            ProfileFact[]
   profileChanges           ProfileChange[]
   handledProfileReports    ProfileReport[]
+  artistRequests           ArtistRequest[]     @relation("RequestAuthor")
+  answeredArtistRequests   ArtistRequest[]     @relation("RequestReviewer")
 
   @@index([username])
 }
@@ -512,6 +515,16 @@ model ArtistClaim {
   status   ClaimStatus @default(PENDING)
   message  String?     @db.Text // Optional message from the claimer
 
+  proof      ClaimProof? // Empty on claims sent before proof was asked for
+  proofUrl   String?
+  code       String? // The code the claimer was shown: src/lib/profiles/claims.ts
+  correction String?     @db.Text
+
+  reviewedById String?
+  reviewedBy   User?     @relation("ClaimReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewNote   String?   @db.Text // Shown to the claimer
+  reviewedAt   DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -523,6 +536,13 @@ enum ClaimStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+enum ClaimProof {
+  WEBSITE_CODE
+  ACCOUNT_MESSAGE
+  WEBSITE_EMAIL
+  REPRESENTATIVE
 }
 
 // ─── Tag ───────────────────────────────────────────────────────────────────
@@ -707,6 +727,8 @@ model SiteSettings {
   socialPinterest String?
   socialLinkedin  String?
 
+  contactEmail String? // A mailbox that works. Artists may send claim proof to it
+
   // Tracking & Verification codes
   googleSiteVerification String? // Google Search Console meta tag value
   googleAnalyticsId      String? // GA4 measurement ID (G-XXXXXXX)
@@ -836,6 +858,8 @@ enum NotificationType {
   COMMUNITY_FOLLOW
   COMMUNITY_FOLLOW_PUBLISH
   COMMUNITY_COMMENT
+  ARTIST_CLAIM
+  ARTIST_REQUEST
 }
 
 // ─── Artist profiles ───────────────────────────────────────
@@ -921,6 +945,11 @@ model ArtistProfile {
   publishedAt      DateTime?
   artistBefore     Json? // Artist fields before the first publish, to restore on take down
 
+  // What the verified artist wrote. Shown only while that account keeps the page.
+  artistPart   Json? // Shape: src/lib/profiles/artist-part.ts
+  artistPartBy String? // User ID
+  artistPartAt DateTime? // Last change by the artist, paintings included
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -929,6 +958,7 @@ model ArtistProfile {
   images  ProfileImage[]
   changes ProfileChange[]
   reports ProfileReport[]
+  requests ArtistRequest[]
 
   @@index([state])
 }
@@ -1016,6 +1046,9 @@ model ProfileImage {
   hiddenAt  DateTime? // Someone asked us to remove it. Hidden until staff decide
   keptAt    DateTime? // Staff decided to keep it after a request
 
+  artistUserId String? // Set when the verified artist added it. Never part of the published copy
+  removedAt    DateTime? // The artist removed it. The file is kept for a while so that undo works
+
   createdAt DateTime @default(now())
 
   @@index([profileId])
@@ -1046,6 +1079,44 @@ model ProfileReport {
   handledById String?
   handledBy   User?     @relation(fields: [handledById], references: [id], onDelete: SetNull)
   handledAt   DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@index([profileId])
+}
+
+enum ArtistRequestKind {
+  NEW_FACT
+  DISPUTE
+}
+
+enum ArtistRequestStatus {
+  OPEN
+  ACCEPTED
+  DECLINED
+}
+
+/// A verified artist asks staff to add or check a fact.
+model ArtistRequest {
+  id        String        @id @default(cuid())
+  profileId String
+  profile   ArtistProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User          @relation("RequestAuthor", fields: [userId], references: [id], onDelete: Cascade)
+
+  kind     ArtistRequestKind
+  factId   String? // Kept after the fact is deleted
+  factKind FactKind?
+  value    Json?
+  message  String              @db.Text
+  proofUrl String?
+  status   ArtistRequestStatus @default(OPEN)
+
+  answer       String?   @db.Text // Shown to the artist
+  answeredById String?
+  answeredBy   User?     @relation("RequestReviewer", fields: [answeredById], references: [id], onDelete: SetNull)
+  answeredAt   DateTime?
 
   createdAt DateTime @default(now())
 
