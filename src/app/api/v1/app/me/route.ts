@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { appError, appOkPrivate } from "@/lib/app-api";
 import { loadAppUser, requireAppUser, serializeMe } from "@/lib/app-auth";
+import { forgetArtist } from "@/lib/profiles/claims";
+import { deleteProfileImage } from "@/lib/profiles/images";
 import { slugify } from "@/lib/utils";
 
 export async function GET(req: NextRequest) {
@@ -75,26 +77,27 @@ export async function DELETE(req: NextRequest) {
 
   try {
     const stamp = auth.id.slice(0, 10);
-    await db.$transaction([
-      db.refreshToken.deleteMany({ where: { userId: auth.id } }),
-      db.communityArtwork.deleteMany({ where: { authorId: auth.id } }),
-      db.communityFollow.deleteMany({
+    const images = await db.$transaction(async (tx) => {
+      const found = await forgetArtist(tx, auth.id);
+      await tx.refreshToken.deleteMany({ where: { userId: auth.id } });
+      await tx.communityArtwork.deleteMany({ where: { authorId: auth.id } });
+      await tx.communityFollow.deleteMany({
         where: { OR: [{ followerId: auth.id }, { followingId: auth.id }] },
-      }),
-      db.communityAppreciate.deleteMany({ where: { userId: auth.id } }),
-      db.communitySave.deleteMany({ where: { userId: auth.id } }),
-      db.communityReport.deleteMany({
+      });
+      await tx.communityAppreciate.deleteMany({ where: { userId: auth.id } });
+      await tx.communitySave.deleteMany({ where: { userId: auth.id } });
+      await tx.communityReport.deleteMany({
         where: { OR: [{ userId: auth.id }, { reportedUserId: auth.id }] },
-      }),
-      db.communityBlock.deleteMany({
+      });
+      await tx.communityBlock.deleteMany({
         where: { OR: [{ blockerId: auth.id }, { blockedId: auth.id }] },
-      }),
-      db.communityComment.deleteMany({ where: { userId: auth.id } }),
-      db.referenceSave.deleteMany({ where: { userId: auth.id } }),
-      db.notification.deleteMany({ where: { userId: auth.id } }),
-      db.account.deleteMany({ where: { userId: auth.id } }),
-      db.session.deleteMany({ where: { userId: auth.id } }),
-      db.user.update({
+      });
+      await tx.communityComment.deleteMany({ where: { userId: auth.id } });
+      await tx.referenceSave.deleteMany({ where: { userId: auth.id } });
+      await tx.notification.deleteMany({ where: { userId: auth.id } });
+      await tx.account.deleteMany({ where: { userId: auth.id } });
+      await tx.session.deleteMany({ where: { userId: auth.id } });
+      await tx.user.update({
         where: { id: auth.id },
         data: {
           name: "Deleted member",
@@ -108,8 +111,10 @@ export async function DELETE(req: NextRequest) {
           specializations: [],
           mediaInterests: [],
         },
-      }),
-    ]);
+      });
+      return found;
+    });
+    await Promise.all(images.map(deleteProfileImage));
     return appOkPrivate({ deleted: true });
   } catch (error) {
     console.error("[app/me DELETE]", error);

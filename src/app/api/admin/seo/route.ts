@@ -47,6 +47,7 @@ export async function PUT(req: NextRequest) {
     "socialYoutube",
     "socialPinterest",
     "socialLinkedin",
+    "contactEmail",
     "googleSiteVerification",
     "googleAnalyticsId",
     "googleTagManagerId",

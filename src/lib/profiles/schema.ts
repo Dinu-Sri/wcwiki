@@ -28,7 +28,7 @@ const listed = <T,>(name: string, items: T[]) => (items.length ? { [name]: items
 
 /** Structured data for search engines. Only facts the page shows as certain are included. */
 export function profileSchemas(
-  { slug, profile, firstPublishedAt, publishedAt }: Pick<LivePage, "slug" | "profile" | "firstPublishedAt" | "publishedAt">,
+  { slug, profile, firstPublishedAt, updatedAt, workshops = [] }: Pick<LivePage, "slug" | "profile" | "firstPublishedAt" | "updatedAt"> & Partial<Pick<LivePage, "workshops">>,
   baseUrl: string
 ): Record<string, unknown>[] {
   const url = `${baseUrl}/artists/${slug}`;
@@ -47,7 +47,7 @@ export function profileSchemas(
     const license = licenceUrl(image);
     return {
       "@type": "ImageObject", contentUrl: `${baseUrl}${image.url}`, width: image.width, height: image.height,
-      caption: image.title, creditText: image.credit, ...(license && { license }),
+      caption: image.title, creditText: image.credit, ...(image.byArtist && { copyrightNotice: image.credit }), ...(license && { license }),
     };
   };
   const portrait = profile.images.find((image) => image.role === "PORTRAIT");
@@ -69,7 +69,7 @@ export function profileSchemas(
   return [
     {
       "@context": "https://schema.org", "@type": "ProfilePage", "@id": url, url, name: profileTitle(profile), inLanguage: "en",
-      dateCreated: firstPublishedAt.toISOString(), dateModified: publishedAt.toISOString(), mainEntity: person,
+      dateCreated: firstPublishedAt.toISOString(), dateModified: updatedAt.toISOString(), mainEntity: person,
     },
     ...profile.images.filter((image) => image.role === "PAINTING").map((image) => ({
       "@context": "https://schema.org", "@type": "VisualArtwork", name: image.title, artform: "Painting",
@@ -78,6 +78,12 @@ export function profileSchemas(
       ...(image.note && { description: plainText(image.note) }),
       // We may discuss a commentary image, not offer it to image search.
       ...(image.right !== "COMMENTARY" && { image: imageObject(image) }),
+    })),
+    ...workshops.map((workshop) => ({
+      "@context": "https://schema.org", "@type": "EducationEvent", name: workshop.title, startDate: workshop.starts,
+      ...(workshop.ends && { endDate: workshop.ends }), ...(workshop.url && { url: workshop.url }),
+      location: { "@type": "Place", name: workshop.place, address: workshop.place },
+      performer: { "@type": "Person", "@id": personId, name: profile.name },
     })),
     generateBreadcrumbSchema(baseUrl, [
       { name: "Home", url: "/" }, { name: "Artists", url: "/artists" }, { name: profile.name, url: `/artists/${slug}` },

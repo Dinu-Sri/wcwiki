@@ -4,8 +4,10 @@ import type { ProfileKind, ProfileState } from "@prisma/client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ClaimsPanel } from "./ClaimsPanel";
 import { ErrorText, FieldsForm } from "./FieldsForm";
 import { ReportsPanel } from "./ReportsPanel";
+import { RequestsPanel } from "./RequestsPanel";
 import { sendToProfiles } from "./send";
 
 type Row = { id: string; name: string; kind: ProfileKind; state: ProfileState; live: boolean; facts: number; blocked: number };
@@ -33,6 +35,8 @@ export function ProfileList({ artists }: { artists: { id: string; name: string }
   return (
     <div className="max-w-4xl space-y-8">
       <h1 className="text-2xl font-bold text-foreground">Artist profiles</h1>
+      <ClaimsPanel />
+      <RequestsPanel />
       <ReportsPanel />
       <div className="grid gap-4 md:grid-cols-2">
         <section className="p-4 bg-card border border-border rounded-lg space-y-3">

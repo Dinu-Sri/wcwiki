@@ -20,7 +20,8 @@ export async function GET(req: NextRequest) {
     case "artist": {
       const artist = await db.artist.findUnique({ where: { slug } });
       if (!artist) return NextResponse.json({ error: "Not found" }, { status: 404 });
-      return NextResponse.json({ ...artist, managed: await isManagedArtist(artist.id) });
+      const { connectedUserId, ...shown } = artist;
+      return NextResponse.json({ ...shown, verified: connectedUserId !== null, managed: await isManagedArtist(artist.id) });
     }
     case "painting": {
       const painting = await db.painting.findUnique({

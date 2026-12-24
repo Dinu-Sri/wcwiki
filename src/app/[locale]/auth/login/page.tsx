@@ -4,11 +4,12 @@ import { Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { returnPath } from "@/lib/utils";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/";
+  const callbackUrl = returnPath(searchParams.get("callbackUrl"));
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -134,7 +135,7 @@ function LoginForm() {
         <p className="text-center text-sm text-muted mt-6">
           Don&apos;t have an account?{" "}
           <Link
-            href="/auth/register"
+            href={callbackUrl === "/" ? "/auth/register" : `/auth/register?callbackUrl=${encodeURIComponent(callbackUrl)}`}
             className="text-primary hover:underline font-medium"
           >
             Create one

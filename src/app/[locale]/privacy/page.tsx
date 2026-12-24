@@ -23,7 +23,7 @@ export default function PrivacyPolicyPage() {
         </nav>
 
         <h1 className="text-3xl font-bold text-foreground mb-2">Privacy Policy</h1>
-        <p className="text-sm text-muted mb-8">Last updated: 27 August 2026</p>
+        <p className="text-sm text-muted mb-8">Last updated: 24 December 2026</p>
 
         <div className="space-y-8 text-muted leading-relaxed text-sm">
           <section>
@@ -74,6 +74,18 @@ export default function PrivacyPolicyPage() {
                 They do not upload unless you publish a painting.
               </li>
               <li>A sign-in token on the device (Android) or session cookie (website)</li>
+            </ul>
+            <h3 className="text-base font-medium text-foreground mt-3 mb-1">Artist pages</h3>
+            <ul className="list-disc pl-6 mt-2 space-y-1">
+              <li>
+                If you claim a page about you: the proof you choose, the address you give, and your messages. Only our staff see these and your
+                account email.
+              </li>
+              <li>
+                If we verify you: the statement, links, contact, workshops, and paintings you add. These are public. A contact email you add can be
+                seen by anyone, so use one you are happy to share.
+              </li>
+              <li>What you changed on your page and when, so that a change can be undone</li>
             </ul>
             <h3 className="text-base font-medium text-foreground mt-3 mb-1">Technical</h3>
             <ul className="list-disc pl-6 mt-2 space-y-1">
@@ -136,6 +148,10 @@ export default function PrivacyPolicyPage() {
             <ul className="list-disc pl-6 space-y-1">
               <li>Account and public community posts stay until you delete them or we remove them for policy reasons</li>
               <li>Reports are kept long enough to review and document the decision</li>
+              <li>
+                Claims stay with your account, so that we can check who may edit an artist page. Paintings you remove from your artist page, or
+                leave behind when you no longer keep it, are deleted after about 30 days
+              </li>
               <li>Session tokens expire; refresh tokens can be revoked on sign-out</li>
               <li>Server logs are kept only as needed for security and operations</li>
             </ul>
@@ -149,7 +165,8 @@ export default function PrivacyPolicyPage() {
               account</strong>. On the website: Profile edit → Delete my account, or email contact@wcwiki.org.
             </p>
             <p className="mt-2">
-              Deletion removes community paintings, comments, follows, saves, reports you filed, login, and
+              Deletion removes community paintings, comments, follows, saves, reports you filed, artist claims and what
+              you added to your artist page, login, and
               profile. Encyclopedia catalog edits may remain as public knowledge, attributed to a “Deleted
               member”. Studio files on the phone are removed when you uninstall the app or we clear that
               account’s local folder after sign-out of a deleted user.

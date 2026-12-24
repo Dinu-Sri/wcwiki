@@ -1,65 +1,27 @@
-import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { NextRequest } from "next/server";
+import { approveClaim, declineClaim, endVerification } from "@/lib/profiles/claims";
+import { requiredText } from "@/lib/profiles/inputs";
+import { readBody, Refusal, staffRoute } from "@/lib/profiles/staff";
 
-// PATCH /api/artist-claims/[id] — Approve or reject a claim
-export async function PATCH(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const session = await auth();
-  if (
-    !session?.user ||
-    !["APPROVER", "SUPER_ADMIN"].includes(session.user.role as string)
-  ) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+type Context = { params: Promise<{ id: string }> };
 
-  const { id } = await params;
-  const { status } = await req.json();
-
-  if (!["APPROVED", "REJECTED"].includes(status)) {
-    return NextResponse.json(
-      { error: "Status must be APPROVED or REJECTED" },
-      { status: 400 }
-    );
-  }
-
-  const claim = await db.artistClaim.findUnique({
-    where: { id },
-    select: { id: true, artistId: true, userId: true, status: true },
+// PATCH /api/artist-claims/[id] — staff only: { action: "approve" } or { action: "decline", note }
+export async function PATCH(req: NextRequest, { params }: Context) {
+  return staffRoute(async (user) => {
+    const { id } = await params;
+    const body = await readBody(req);
+    if (body.action === "approve") return approveClaim(id, user.id);
+    if (body.action !== "decline") throw new Refusal(400, "Approve or decline the claim");
+    const note = requiredText(body, "note", "The reason", 1000);
+    if (note.length < 10) throw new Refusal(400, "Write a reason of at least 10 characters. The person will read it.");
+    return declineClaim(id, user.id, note);
   });
+}
 
-  if (!claim) {
-    return NextResponse.json({ error: "Claim not found" }, { status: 404 });
-  }
-
-  if (claim.status !== "PENDING") {
-    return NextResponse.json(
-      { error: "Claim has already been reviewed" },
-      { status: 400 }
-    );
-  }
-
-  // Update claim status
-  await db.artistClaim.update({
-    where: { id },
-    data: { status },
+// DELETE /api/artist-claims/[id] — staff only: { reason }. Ends the verification that this claim gave
+export async function DELETE(req: NextRequest, { params }: Context) {
+  return staffRoute(async (user) => {
+    const reason = requiredText(await readBody(req), "reason", "The reason", 1000);
+    return endVerification((await params).id, user.id, reason);
   });
-
-  // If approved, connect the user to the artist
-  if (status === "APPROVED") {
-    await db.artist.update({
-      where: { id: claim.artistId },
-      data: { connectedUserId: claim.userId },
-    });
-
-    // Also update user flags
-    await db.user.update({
-      where: { id: claim.userId },
-      data: { isArtist: true, artistVerified: true },
-    });
-  }
-
-  return NextResponse.json({ success: true });
 }

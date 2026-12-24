@@ -1,45 +1,38 @@
-import { Libre_Caslon_Display } from "next/font/google";
 import Link from "next/link";
 import { Fragment } from "react";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import type { LivePage } from "@/lib/profiles/load";
-import type { PublishedProfile } from "@/lib/profiles/published";
-import { factText, formatDate, keyFacts, timeline } from "@/lib/profiles/wording";
+import { FACT_NAMES, factText, formatDate, keeperName, keyFacts, timeline } from "@/lib/profiles/wording";
 import styles from "./artist-profile.module.css";
 import { careerParts, CareerSections, careerTitle, pressTitle } from "./CareerSections";
-import { ProfileHero } from "./ProfileHero";
+import { display } from "./fonts";
+import { contactLink, ProfileHero } from "./ProfileHero";
 import { ProfilePaintings } from "./ProfilePaintings";
 import { ProfileSources } from "./ProfileSources";
 import { ReportForm } from "./ReportForm";
 import { Cites, FactSources, Paragraphs } from "./SourcedText";
 
-const display = Libre_Caslon_Display({ weight: "400", subsets: ["latin"], variable: "--font-display", display: "swap" });
-
-const FACT_NAMES: Partial<Record<string, string>> = {
-  NAME: "Full name", BIRTH: "Born", DEATH: "Died", NATIONALITY: "Nationality", RESIDENCE: "Based in", TRAINING: "Training",
-  MEMBERSHIP: "Membership", AWARD: "Award", EXHIBITION: "Exhibition", COLLECTION: "Collection", BOOK: "Book", PRESS: "Press",
-  TEACHING: "Teaching", TECHNIQUE: "Technique", EVENT: "Event", LINK: "Link",
-};
 /** Dates from sources that disagree are typed as "1776" or "1776-05-02". */
 const otherText = (value: string) => (/^\d{4}(-\d{2}){0,2}$/.test(value) ? formatDate(value) : value);
 
-function sectionsOf(copy: PublishedProfile, events: number) {
+function sectionsOf({ profile: copy, workshops }: LivePage, events: number) {
   const career = careerParts(copy);
   return [
     ["biography", copy.kind === "LIVING" ? "About" : "Biography"],
     ["paintings", copy.images.some((image) => image.role === "PAINTING") && "Paintings"],
     ["timeline", events > 0 && "Timeline"],
     ["career", careerTitle(career)],
-    ["teaching", career.teaching.length > 0 && "Teaching"],
+    ["teaching", (career.teaching.length > 0 || workshops.length > 0) && "Teaching"],
     ["press", pressTitle(career)],
     ["questions", copy.questions.length > 0 && "Questions"],
     ["sources", "Sources"],
   ].filter((item): item is [string, string] => !!item[1]);
 }
 
-export function ArtistProfilePage({ page, preview }: { page: LivePage; preview?: boolean }) {
-  const { profile: copy, slug } = page;
+export function ArtistProfilePage({ page, preview, isOwner }: { page: LivePage; preview?: boolean; isOwner?: boolean }) {
+  const { profile: copy, slug, owner, statement, contact } = page;
+  const updated = page.updatedAt.toISOString();
   const facts = keyFacts(copy);
   const events = timeline(copy);
   const disputed = copy.facts.filter((fact) => fact.result === "DISPUTED");
@@ -58,13 +51,20 @@ export function ArtistProfilePage({ page, preview }: { page: LivePage; preview?:
           </div>
         ) : null}
 
-        <ProfileHero page={page} />
+        <ProfileHero page={page} isOwner={isOwner} />
 
         <div className={styles.bar}>
           <nav aria-label="On this page" className={styles.wrap}>
-            {sectionsOf(copy, events.length).map(([id, name]) => <a key={id} href={`#${id}`}>{name}</a>)}
+            {sectionsOf(page, events.length).map(([id, name]) => <a key={id} href={`#${id}`}>{name}</a>)}
           </nav>
         </div>
+
+        {statement ? (
+          <figure className={`${styles.wrap} ${styles.statement}`}>
+            <blockquote><Paragraphs text={statement} /></blockquote>
+            <figcaption>{owner === "representative" ? `Written for wcWIKI by ${copy.name}'s representative` : `${copy.name}, written for wcWIKI`}</figcaption>
+          </figure>
+        ) : null}
 
         <section id="biography" className={`${styles.wrap} ${styles.block} ${styles.life}`}>
           <article className={styles.prose}>
@@ -84,7 +84,10 @@ export function ArtistProfilePage({ page, preview }: { page: LivePage; preview?:
                   <div key={label}>
                     <dt>{label}</dt>
                     {items.map(({ text, href, fact }) => (
-                      <dd key={fact.id}>{href ? <a href={href} rel="noopener">{text}</a> : text}<FactSources fact={fact} /></dd>
+                      <dd key={fact.id}>
+                        {href ? <a href={href} rel="noopener">{text}</a> : text}
+                        {fact.byArtist ? <span className={styles.quiet}> (added by {keeperName(owner)})</span> : <FactSources fact={fact} />}
+                      </dd>
                     ))}
                   </div>
                 ))}
@@ -106,7 +109,7 @@ export function ArtistProfilePage({ page, preview }: { page: LivePage; preview?:
           </section>
         ) : null}
 
-        <CareerSections copy={copy} />
+        <CareerSections page={page} />
 
         {disputed.length ? (
           <section id="disagree" className={styles.sand}>
@@ -154,11 +157,32 @@ export function ArtistProfilePage({ page, preview }: { page: LivePage; preview?:
           </section>
         ) : null}
 
+        {contact ? (
+          <section className={styles.sand}>
+            <div className={`${styles.wrap} ${styles.block} ${styles.work}`}>
+              <div>
+                <h2 className={styles.heading}>Work with {copy.name}</h2>
+                <p>Ask about commissions, exhibitions or workshops. Your message goes to {keeperName(owner)}, not to wcWIKI.</p>
+              </div>
+              <a href={contactLink(contact)} rel="noopener ugc nofollow" className={styles.primary}>
+                {contact.kind === "email" ? "Send an email" : "Open the contact page"}
+              </a>
+            </div>
+          </section>
+        ) : null}
+
         <section id="sources" className={styles.tint}>
           <div className={`${styles.wrap} ${styles.block} ${styles.split}`}>
             <div>
               <h2 className={styles.heading}>Sources</h2>
-              <p className={styles.small}>Written and reviewed by wcWIKI staff writers. Each key fact links to the source it came from.</p>
+              <p className={styles.small}>
+                {owner ? (
+                  <>
+                    Written by wcWIKI staff writers and maintained by {keeperName(owner)}. Facts added by {keeperName(owner)} are marked.
+                    Last updated <time dateTime={updated}>{formatDate(updated.slice(0, 10))}</time>.
+                  </>
+                ) : "Written and reviewed by wcWIKI staff writers. Each key fact links to the source it came from."}
+              </p>
               {preview ? null : <ReportForm slug={slug} />}
             </div>
             <ProfileSources sources={copy.sources} />

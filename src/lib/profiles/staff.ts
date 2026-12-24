@@ -26,12 +26,10 @@ export async function requireStaff(): Promise<{ id: string } | NextResponse> {
 const isUniqueConflict = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 
-/** Check the person, run the work, and turn a Refusal into its answer. */
-export async function staffRoute(work: (user: { id: string }) => Promise<unknown>, status = 200) {
-  const user = await requireStaff();
-  if (user instanceof NextResponse) return user;
+/** Run the work, and turn a Refusal into its answer. */
+export async function answerWith(work: () => Promise<unknown>, status = 200) {
   try {
-    return NextResponse.json({ data: await work(user) }, { status });
+    return NextResponse.json({ data: await work() }, { status });
   } catch (error) {
     if (error instanceof Refusal) {
       return NextResponse.json({ error: error.message, reasons: error.reasons }, { status: error.status });
@@ -41,6 +39,22 @@ export async function staffRoute(work: (user: { id: string }) => Promise<unknown
     }
     throw error;
   }
+}
+
+export async function staffRoute(work: (user: { id: string }) => Promise<unknown>, status = 200) {
+  const user = await requireStaff();
+  return user instanceof NextResponse ? user : answerWith(() => work(user), status);
+}
+
+/** For any signed-in person whose account is active. */
+export function memberRoute(work: (user: { id: string }) => Promise<unknown>, status = 200) {
+  return answerWith(async () => {
+    const id = (await auth())?.user?.id;
+    const user = id ? await db.user.findUnique({ where: { id }, select: { id: true, suspendedAt: true } }) : null;
+    if (!user) throw new Refusal(401, "Sign in first");
+    if (user.suspendedAt) throw new Refusal(403, "This account is suspended");
+    return work({ id: user.id });
+  }, status);
 }
 
 /**
@@ -74,7 +88,7 @@ const json = (value: unknown) =>
 
 export async function recordChange(
   tx: Tx,
-  entry: { profileId: string; userId: string; action: string; target: string; before?: unknown; after?: unknown }
+  entry: { profileId: string; userId: string; artistUserId?: string; action: string; target: string; before?: unknown; after?: unknown }
 ) {
   await tx.profileChange.create({ data: { ...entry, before: json(entry.before), after: json(entry.after) } });
 }

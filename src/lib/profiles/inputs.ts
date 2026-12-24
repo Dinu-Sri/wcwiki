@@ -2,27 +2,27 @@ import { EvidenceStance, SourceLevel } from "@prisma/client";
 import { isHttpUrl } from "@/lib/editable-fields";
 import { Refusal } from "./staff";
 
-type Input = Record<string, unknown>;
+export type Input = Record<string, unknown>;
 
-function allowOnly(input: Input, names: readonly string[]) {
+export function allowOnly(input: Input, names: readonly string[]) {
   const unknown = Object.keys(input).find((name) => !names.includes(name));
   if (unknown) throw new Refusal(400, `Unknown field: ${unknown}`);
 }
 
-function text(input: Input, name: string, label: string, limit = 300): string | null {
+export function text(input: Input, name: string, label: string, limit = 300): string | null {
   const value = input[name];
   if (value === undefined || value === null) return null;
   if (typeof value !== "string" || value.length > limit) throw new Refusal(400, `${label} is not valid`);
   return value.trim() || null;
 }
 
-function requiredText(input: Input, name: string, label: string, limit?: number): string {
+export function requiredText(input: Input, name: string, label: string, limit?: number): string {
   const value = text(input, name, label, limit);
   if (!value) throw new Refusal(400, `${label} is required`);
   return value;
 }
 
-function webAddress(input: Input, name: string, label: string) {
+export function webAddress(input: Input, name: string, label: string) {
   const value = text(input, name, label, 1000);
   if (value && !isHttpUrl(value)) throw new Refusal(400, `${label} must start with http:// or https://`);
   return value;

@@ -1,6 +1,7 @@
 import type { ProfileReportKind } from "@prisma/client";
 import { db } from "@/lib/db";
 import { rateLimit } from "@/lib/community";
+import { EMAIL } from "./artist-part";
 import { deleteProfileImage, MAX_COMMENTARY_IMAGES } from "./images";
 import { changeProfile, recordChange, Refusal } from "./staff";
 
@@ -8,7 +9,6 @@ const MAX_OPEN_MISTAKES = 20;
 const MAX_OPEN_PER_IMAGE = 5;
 /** Enough for an artist to ask about every commentary image on a page, twice. */
 const PER_HOUR = { MISTAKE: 5, REMOVE_IMAGE: 2 * MAX_COMMENTARY_IMAGES };
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Report = { slug: string; kind: ProfileReportKind; message: string; imageId: string | null; name: string | null; email: string | null };
 

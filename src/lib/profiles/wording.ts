@@ -53,7 +53,7 @@ function trainingYears({ startYear, endYear }: FactValue) {
 }
 
 /** One fact in a few words, for lists. */
-export function factText({ kind, value }: PublishedFact): string {
+export function factText({ kind, value }: Pick<PublishedFact, "kind" | "value">): string {
   switch (kind) {
     case "BIRTH":
     case "DEATH": return joined(formatDate(String(value.date), value.about === true), value.place);
@@ -120,3 +120,22 @@ export function timeline(copy: PublishedProfile): TimelineEntry[] {
   const rank = ({ fact }: TimelineEntry) => (fact.kind === "BIRTH" ? 0 : fact.kind === "DEATH" ? 2 : 1);
   return entries.sort((a, b) => a.year - b.year || rank(a) - rank(b));
 }
+
+/** The later of the last review by staff and the last change by the artist. */
+export const lastChange = (publishedAt: Date, artistPartAt: Date | null) => (artistPartAt && artistPartAt > publishedAt ? artistPartAt : publishedAt);
+
+/** "1 to 3 May 2026", or one date when it is one day. */
+export function formatDays(starts: string, ends: string | null): string {
+  if (!ends || ends === starts) return formatDate(starts);
+  if (starts.slice(0, 7) === ends.slice(0, 7)) return `${Number(starts.slice(8))} to ${formatDate(ends)}`;
+  return `${starts.slice(0, 4) === ends.slice(0, 4) ? dayAndMonth(starts) : formatDate(starts)} to ${formatDate(ends)}`;
+}
+
+/** Who keeps a verified page. A representative is never called the artist. */
+export const keeperName = (owner: "artist" | "representative" | null) => (owner === "representative" ? "the artist's representative" : "the artist");
+
+export const FACT_NAMES: Record<FactKind, string> = {
+  NAME: "Full name", BIRTH: "Born", DEATH: "Died", NATIONALITY: "Nationality", RESIDENCE: "Based in", TRAINING: "Training",
+  MEMBERSHIP: "Membership", AWARD: "Award", EXHIBITION: "Exhibition", COLLECTION: "Collection", BOOK: "Book", PRESS: "Press",
+  TEACHING: "Teaching", TECHNIQUE: "Technique", EVENT: "Event", LINK: "Link",
+};

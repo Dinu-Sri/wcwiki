@@ -10,7 +10,7 @@ const { auth, db } = vi.hoisted(() => {
     auth: vi.fn(),
     db: {
       user: model(), account: model(), refreshToken: model(), article: model(),
-      artist: model(), painting: model(), editHistory: model(), artistProfile: { count: vi.fn() }, $transaction: vi.fn(),
+      artist: { ...model(), count: vi.fn() }, painting: model(), editHistory: model(), $transaction: vi.fn(),
     },
   };
 });

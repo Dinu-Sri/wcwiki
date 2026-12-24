@@ -11,6 +11,15 @@ export function slugify(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+/** Where to go after signing in. Only pages on this site, never another address. */
+export function returnPath(path: string | null): string {
+  // Browsers drop tabs and line breaks from an address, so read it as they do and then compare the site.
+  const here = "https://here.invalid";
+  if (!path?.startsWith("/") || !URL.canParse(path, here)) return "/";
+  const { origin, pathname, search, hash } = new URL(path, here);
+  return origin === here && !pathname.startsWith("//") ? pathname + search + hash : "/";
+}
+
 /**
  * Truncate text to a max length, ending at a word boundary.
  */

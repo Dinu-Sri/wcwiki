@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { LivePage } from "@/lib/profiles/load";
 import type { PublishedImage } from "@/lib/profiles/published";
+import { keeperName } from "@/lib/profiles/wording";
 import styles from "./artist-profile.module.css";
 import { EnlargeImage } from "./EnlargeImage";
 import { captionOf, creditOf } from "./ProfileHero";
@@ -19,12 +20,21 @@ export function ProfilePaintings({ page, preview }: { page: LivePage; preview?: 
   const paintings = page.profile.images.filter((image) => image.role === "PAINTING");
   const discussed = paintings.filter((image) => image.right === "COMMENTARY");
   const free = paintings.filter((image) => image.right !== "COMMENTARY");
+  const own = free.filter((image) => image.byArtist);
+  const keeper = keeperName(page.owner);
   if (!paintings.length) return null;
 
   return (
     <section id="paintings" className={styles.white}>
       <div className={`${styles.wrap} ${styles.block}`}>
         <h2 className={styles.heading}>Paintings</h2>
+        {own.length ? (
+          <p className={styles.lead}>
+            {own.length === free.length
+              ? `Chosen by ${keeper}. All images © ${page.profile.name}.`
+              : `Paintings marked © ${page.profile.name} were added by ${keeper}.`}
+          </p>
+        ) : null}
         {free.length ? (
           <div className={styles.rows}>
             {free.map((image) => (

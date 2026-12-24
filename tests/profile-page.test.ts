@@ -27,7 +27,7 @@ const fact = (kind: FactKind, value: object, cites: Cite[], status: FactStatus =
 const image = (id: string, more: Partial<Image> = {}): Image => ({
   id, profileId: "p", role: "PAINTING", right: "PUBLIC_DOMAIN", url: `/uploads/profiles/${id}.webp`, width: 1600, height: 900,
   title: `Painting ${id}`, year: 1842, credit: "Museum", sourceUrl: null, rightNote: null, note: null, position: 0,
-  cover: false, hiddenAt: null, keptAt: null, createdAt: when, ...more,
+  cover: false, hiddenAt: null, keptAt: null, artistUserId: null, removedAt: null, createdAt: when, ...more,
 });
 
 const tate = source("tate", "OFFICIAL");
@@ -37,7 +37,7 @@ const own = source("own", "ARTIST");
 const profile = (more: Partial<FullProfile> = {}): FullProfile => ({
   id: "p", artistId: null, name: "J.M.W. Turner", slug: "turner", kind: "HISTORICAL", state: "IN_REVIEW",
   summary: "An English painter.[source:tate]", biography: [{ heading: "Early life", text: "Born in London.[source:tate]" }],
-  questions: [], published: null, firstPublishedAt: null, publishedAt: null, artistBefore: null, createdAt: when, updatedAt: when,
+  questions: [], published: null, firstPublishedAt: null, publishedAt: null, artistBefore: null, artistPart: null, artistPartBy: null, artistPartAt: null, createdAt: when, updatedAt: when,
   sources: [tate, paper, weekly, own], facts: [], images: [], openRemovals: 0, ...more,
 });
 
@@ -185,7 +185,7 @@ describe("wording", () => {
 describe("search data", () => {
   const schemas = (more: Partial<FullProfile>) => {
     const copy = buildPublished(profile(more));
-    return profileSchemas({ slug: "turner", profile: copy, firstPublishedAt: when, publishedAt: new Date("2026-03-04T00:00:00Z") }, "https://wiki.test");
+    return profileSchemas({ slug: "turner", profile: copy, firstPublishedAt: when, updatedAt: new Date("2026-03-04T00:00:00Z") }, "https://wiki.test");
   };
   const person = (more: Partial<FullProfile>) => (schemas(more)[0] as { mainEntity: Record<string, unknown> }).mainEntity;
   const paintings = (more: Partial<FullProfile>) => schemas(more).filter((item) => item["@type"] === "VisualArtwork");

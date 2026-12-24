@@ -6,6 +6,7 @@ import { ActionButton } from "./ActionButton";
 import { ErrorText, FieldsForm, quietButtonClass } from "./FieldsForm";
 import { FactsPanel } from "./FactsPanel";
 import { ImagesPanel } from "./ImagesPanel";
+import { OwnerPanel } from "./OwnerPanel";
 import { PublishPanel } from "./PublishPanel";
 import { sendToProfiles } from "./send";
 import { SourcesPanel } from "./SourcesPanel";
@@ -87,6 +88,7 @@ export function ProfileEditor({ id }: { id: string }) {
         <ErrorText>{error}</ErrorText>
       </header>
       <PublishPanel profile={profile} send={send} unsaved={unsaved} />
+      <OwnerPanel profileId={id} />
 
       <div role="tablist" aria-label="Profile parts" className="flex flex-wrap gap-1 border-b border-border">
         {TABS.map(({ name }, index) => (

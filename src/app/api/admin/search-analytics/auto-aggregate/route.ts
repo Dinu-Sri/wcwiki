@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { deleteOldPaintings } from "@/lib/profiles/owner";
 
 // POST /api/admin/search-analytics/auto-aggregate
 // Called by cron/scheduler with x-cron-secret header
-// Aggregates yesterday's search data by query + day + country + category
+// Aggregates yesterday's search data by query + day + country + category,
+// and deletes paintings that artists removed from their page over 30 days ago
 export async function POST(req: NextRequest) {
   const secret = req.headers.get("x-cron-secret");
   if (!secret || secret !== process.env.CRON_SECRET) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  await deleteOldPaintings().catch((error) => console.error("[cron] old paintings were not deleted", error));
 
   // Aggregate yesterday's data (full day, not partial)
   const now = new Date();

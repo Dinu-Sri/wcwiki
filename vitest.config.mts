@@ -6,7 +6,7 @@ const resolve = { alias: { "@": path.resolve(import.meta.dirname, "src") } };
 export default defineConfig({
   test: {
     projects: [
-      { resolve, test: { name: "unit", environment: "node", include: ["tests/*.test.ts"] } },
+      { resolve, oxc: { jsx: { runtime: "automatic" } }, test: { name: "unit", environment: "node", include: ["tests/*.test.ts"] } },
       {
         // Needs TEST_DATABASE_URL. Files share one database, so they run one at a time.
         resolve,

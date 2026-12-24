@@ -662,7 +662,31 @@ Visitors report problems, and staff answer them:
 | GET | `/api/admin/profile-reports` | Staff only. Open reports, oldest first |
 | PATCH | `/api/admin/profile-reports/{id}` | Staff only. `{ action }`: `close` for a mistake, `keep` or `remove` for an image |
 
-While an artist has a published profile, `/api/edits`, approving an older proposal, and `PATCH` or `DELETE /api/v1/artists/{id}` answer 409.
+Artists claim a page about them, and staff answer:
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/artist-claims` | Any member. `{ artistId, proof, proofUrl, correction?, message?, confirmed: true }`. `proof` is `WEBSITE_CODE`, `ACCOUNT_MESSAGE`, `WEBSITE_EMAIL` or `REPRESENTATIVE`, which needs a `message`. 409 when the page has an owner or the account already keeps one |
+| GET | `/api/artist-claims` | Staff only. Open claims, oldest first. `?answered=true` gives the last 100 answered. `?mine=true` gives any member the state of their own last claim |
+| PATCH | `/api/artist-claims/{id}` | Staff only. `{ action: "approve" }` or `{ action: "decline", note }`. Approving needs a published page of a living artist without an owner. Staff cannot approve their own claim |
+| DELETE | `/api/artist-claims/{id}` | Staff only. `{ reason }`. Ends the verification. What the artist added disappears from the page |
+| GET | `/api/admin/profiles/{id}/owner` | Staff only. Who keeps the page, their paintings and recent changes, or null |
+| POST | `/api/admin/profiles/{id}/undo` | Staff only. `{ changeId }` undoes a change by the artist |
+| GET | `/api/admin/artist-requests` | Staff only. Open requests, oldest first, with `dueAt` (7 days) and `late` |
+| PATCH | `/api/admin/artist-requests/{id}` | Staff only. `{ action: "accept" \| "decline", answer? }`. Declining needs an answer. Accepting changes only the draft |
+
+A verified artist edits their own part. The page comes from the session, so no route takes its ID. 403 when the account keeps no page, and 429 after 60 changes an hour:
+
+| Method | Path under `/api/my-page` | Notes |
+|---|---|---|
+| GET | `/` | The artist's part, paintings, facts, requests and last 50 changes |
+| PATCH | `/` | `{ part, before }`. `part` is `{ statement, links, workshops, contact }`. `before` is the part the editor started from: 409 when it is no longer the saved one |
+| POST | `/paintings` | Form data: `file`, `title`, `year`, `note`, `permission=yes`. 24 paintings at most |
+| PATCH / DELETE | `/paintings/{id}` | `{ title, year, note }`, `{ cover }` or `{ move: "earlier" \| "later" }`. A removed painting is kept for 30 days so that it can be restored |
+| POST | `/undo` | `{ changeId }` |
+| POST | `/requests` | `{ kind: "NEW_FACT", factKind, value, message?, proofUrl? }` or `{ kind: "DISPUTE", factId, message, proofUrl? }`. 30 open at most |
+
+While an artist has a published profile or a connected account, `/api/edits`, approving an older proposal, and `PATCH` or `DELETE /api/v1/artists/{id}` answer 409.
 
 ---
 
