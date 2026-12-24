@@ -8,8 +8,10 @@ import { GET as listClaims, POST as send } from "@/app/api/artist-claims/route";
 import { POST as proposeEdit } from "@/app/api/edits/route";
 import { GET as entity } from "@/app/api/entity/route";
 import { DELETE as deleteProfile, GET as readProfile, PATCH as changeProfileRoute } from "@/app/api/admin/profiles/[id]/route";
+
+import { DELETE as deleteAccount } from "@/app/api/v1/app/me/route";
 import { DELETE as staffRemoveImage, PATCH as staffChangeImage } from "@/app/api/admin/profiles/[id]/images/[imageId]/route";
-import { POST as publish } from "@/app/api/admin/profiles/[id]/publish/route";
+import { DELETE as takeDown, POST as publish } from "@/app/api/admin/profiles/[id]/publish/route";
 import { GET as readOwner } from "@/app/api/admin/profiles/[id]/owner/route";
 import { POST as staffUndo } from "@/app/api/admin/profiles/[id]/undo/route";
 import { GET as myPage, PATCH as saveMyPage } from "@/app/api/my-page/route";
@@ -22,6 +24,7 @@ import { POST as sendRequest } from "@/app/api/my-page/requests/route";
 import { POST as undo } from "@/app/api/my-page/undo/route";
 import { db } from "@/lib/db";
 import { type ArtistPart, EMPTY_PART } from "@/lib/profiles/artist-part";
+import { deleteOldPaintings } from "@/lib/profiles/owner";
 import { loadPublished } from "@/lib/profiles/load";
 import { claimCode, claimOptions, forgetArtist } from "@/lib/profiles/claims";
 import { Prisma } from "@prisma/client";
@@ -188,6 +191,21 @@ describe("answering claims", () => {
       expect.objectContaining({ matches: false, others: 1 }),
     ]);
     expect(data[0].user).toMatchObject({ name: person.name, email: person.email });
+  });
+
+  it("compares the whole address on sites that many people share", async () => {
+    const compare = async (known: string, claimed: string) => {
+      await db.artist.update({ where: { id: page.artistId }, data: { website: known } });
+      await db.artistClaim.update({ where: { id: claimId }, data: { proofUrl: claimed } });
+      return (await (await listClaims(request("GET"))).json()).data[0].matches;
+    };
+    expect(await compare("https://www.youtube.com/channel/UCreal", "https://youtube.com/channel/UCreal/")).toBe(true);
+    expect(await compare("https://painter.example.org", "https://painter.example.org/contact")).toBe(true);
+    for (const [known, claimed] of [
+      ["https://youtube.com/channel/UCreal", "https://youtube.com/channel/UCfake"], ["https://facebook.com/profile.php?id=1", "https://facebook.com/profile.php?id=2"],
+      ["https://sites.google.com/view/real", "https://sites.google.com/view/fake"], ["https://linktr.ee/real", "https://linktr.ee/fake"],
+      ["https://instagram.com/", "https://instagram.com/fake"],
+    ]) expect(await compare(known, claimed), claimed).toBe(false);
   });
 
   it("connects the account and tells the artist", async () => {
@@ -401,6 +419,83 @@ describe("the artist's part", () => {
     expect(await db.profileChange.count({ where: { target: { startsWith: "artist:" } } })).toBe(0);
   });
 
+  it("deleting the account leaves none of their words or files, also after staff undid something", async () => {
+    await save(words("Write to me", { contact: { kind: "email", value: "private@example.org" } }));
+    await save(words("Again"), words("Write to me", { contact: { kind: "email", value: "private@example.org" } }));
+    await paint();
+    const { changes } = await mine();
+    switchTo(page.staff);
+    expect((await staffUndo(request("POST", { changeId: changes[1].id }), params({ id: page.profileId }))).status).toBe(200);
+    await end(page.claimId);
+    switchTo(page.owner);
+    expect((await deleteAccount(request("DELETE"))).status).toBe(200);
+    expect(JSON.stringify(await db.profileChange.findMany())).not.toContain("private@example.org");
+    expect(await files()).toEqual([]);
+    expect(await db.artistClaim.count()).toBe(0);
+  });
+
+  it("deletes the paintings of a former owner after 30 days, unless they are approved again", async () => {
+    await paint("Mine");
+    switchTo(page.staff);
+    await end(page.claimId);
+    const later = () => db.profileChange.updateMany({ where: { action: "end verification" }, data: { createdAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) } });
+    await deleteOldPaintings();
+    expect(await files()).toHaveLength(2);
+    await db.artistClaim.updateMany({ data: { status: "PENDING" } });
+    await approve(page.claimId);
+    await later();
+    await deleteOldPaintings();
+    expect(await titles()).toEqual(["Mine"]);
+    await end(page.claimId);
+    await later();
+    await deleteOldPaintings();
+    expect(await files()).toEqual([]);
+    expect(await db.profileImage.count()).toBe(0);
+  });
+
+  it("deletes a former owner's paintings also when somebody else keeps the page now", async () => {
+    await paint("Old owner");
+    switchTo(page.staff);
+    await end(page.claimId);
+    const next = await createUser();
+    await approve((await openClaim(page.artistId, next.id)).id);
+    switchTo(next);
+    await paint("New owner");
+    await db.profileChange.updateMany({ where: { action: "end verification" }, data: { createdAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) } });
+    await deleteOldPaintings();
+    expect((await db.profileImage.findMany()).map((image) => image.title)).toEqual(["New owner"]);
+  });
+
+  it("a returning artist's links are in the lists again", async () => {
+    await save(words("", { links: [{ platform: "website", url: "https://new.example.org" }] }));
+    switchTo(page.staff);
+    await end(page.claimId);
+    await db.artistClaim.updateMany({ data: { status: "PENDING" } });
+    await approve(page.claimId);
+    expect((await db.artist.findUnique({ where: { id: page.artistId } }))?.website).toBe("https://new.example.org");
+  });
+
+  it("staff must end the verification before the page becomes historical", async () => {
+    switchTo(page.staff);
+    const at = () => params({ id: page.profileId });
+    const source = await db.profileSource.create({ data: { profileId: page.profileId, level: "PRESS", title: "Paper", url: SITE, readAt: new Date() } });
+    const text = { kind: "HISTORICAL", summary: "Painted rivers.", biography: [{ heading: "Life", text: `Grew up here.[source:${source.id}]` }] };
+    await changeProfileRoute(request("PATCH", text), at());
+    await changeProfileRoute(request("PATCH", { state: "IN_REVIEW" }), at());
+    const tryPublish = async () => publish(request("POST", { seen: (await (await readProfile(request("GET"), at())).json()).data.updatedAt }), at());
+    const refused = await tryPublish();
+    expect([refused.status, (await refused.json()).error]).toEqual([409, expect.stringContaining("End the verification")]);
+    await end(page.claimId);
+    expect((await tryPublish()).status).toBe(200);
+  });
+
+  it("can be ended after the page was taken down", async () => {
+    switchTo(page.staff);
+    expect((await takeDown(request("DELETE", { reason: "Not the artist" }), params({ id: page.profileId }))).status).toBe(200);
+    expect((await readOwner(request("GET"), params({ id: page.profileId }))).status).toBe(200);
+    expect((await end(page.claimId)).status).toBe(200);
+  });
+
   it("adds paintings with their right recorded", async () => {
     expect((await paint("No permission", { permission: "" })).status).toBe(400);
     expect((await paint("")).status).toBe(400);
@@ -580,6 +675,19 @@ describe("requests about facts", () => {
     expect((await (await myPage()).json()).data.requests).toEqual([expect.objectContaining({ status: "DECLINED", answer: "Two registers say Australian." })]);
   });
 
+  it("requests close when the verification ends, so the next owner can ask", async () => {
+    await dispute();
+    switchTo(page.staff);
+    await end(page.claimId);
+    expect((await (await listRequests()).json()).data).toEqual([]);
+    expect((await answer({ action: "accept" })).status).toBe(409);
+    const next = await createUser();
+    const claimed = await openClaim(page.artistId, next.id);
+    await approve(claimed.id);
+    switchTo(next);
+    expect((await dispute()).status).toBe(201);
+  });
+
   it.each([
     ["a birth as a new fact", { kind: "NEW_FACT", factKind: "BIRTH", value: { date: "1950" } }],
     ["a link as a new fact", { kind: "NEW_FACT", factKind: "LINK", value: { platform: "website", url: SITE } }],
@@ -631,6 +739,12 @@ describe("status for the screens", () => {
     expect((await (await mineOnly()).json()).data).toBeNull();
     await openClaim(page.artistId, person.id);
     expect((await (await mineOnly()).json()).data).toEqual({ status: "PENDING", keeps: false, artist: { name: "Test Painter", slug: page.slug } });
+  });
+
+  it("the page a person keeps comes before a later claim", async () => {
+    const page = await verified();
+    await openClaim((await painter()).artistId, page.owner.id, { status: "REJECTED" });
+    expect((await (await mineOnly()).json()).data).toMatchObject({ keeps: true, artist: { slug: page.slug } });
   });
 
   it("staff see who keeps a page, and members do not", async () => {

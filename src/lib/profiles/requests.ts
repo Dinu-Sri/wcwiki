@@ -35,6 +35,9 @@ export async function sendRequest(owner: Owner, input: Input) {
   return db.$transaction(async (tx) => {
     // One at a time for each page, so the limit holds.
     await tx.$queryRaw`SELECT "id" FROM "ArtistProfile" WHERE "id" = ${owner.profileId} FOR UPDATE`;
+    if (!(await tx.artist.count({ where: { id: owner.artistId, connectedUserId: owner.userId } }))) {
+      throw new Refusal(403, "This account does not keep the page now");
+    }
     const open = { profileId: owner.profileId, status: "OPEN" as const };
     if ((await tx.artistRequest.count({ where: open })) >= MAX_OPEN) {
       throw new Refusal(429, "Staff are still checking your earlier requests. Try again when they have answered some.");

@@ -52,7 +52,7 @@ async function changePart<T>(
       where: { id: profileId }, data: part ? { ...data, artistPart: part as unknown as Prisma.InputJsonValue, artistPartBy: keeper } : data,
     });
     if (part) await refreshLinks(tx, artist.id);
-    await recordChange(tx, { profileId, userId, ...change });
+    await recordChange(tx, { profileId, userId, artistUserId: keeper, ...change });
     return { result, artistId: part ? artist.id : null };
   });
   if (artistId) await updateSearch(() => syncArtist(artistId));
@@ -145,13 +145,17 @@ export async function addPainting(owner: Owner, form: FormData | null) {
       });
       return { result: image, change: { action: "add", target: `artist:painting:${image.id}`, after: detailsOf(image) } };
     });
-    await deleteOldPaintings(owner.profileId);
+    await cleanUp(owner.profileId);
     return result;
   } catch (error) {
     await deleteProfileImage(saved.url);
     throw error;
   }
 }
+
+/** The change is saved already, so a problem here must not undo or hide it. */
+const cleanUp = (profileId: string) =>
+  deleteOldPaintings(profileId).catch((error) => console.error("[my-page] old paintings were not deleted", error));
 
 /** One change at a time: the details, { cover } or { move }. */
 export async function changePainting(owner: Owner, id: string, body: Record<string, unknown>) {
@@ -207,20 +211,27 @@ async function hidePainting(tx: Tx, profileId: string, ownerId: string, id: stri
 export async function removePainting(owner: Owner, id: string) {
   countChange(owner);
   const result = await changePart(owner.profileId, owner.userId, owner.userId, (tx) => hidePainting(tx, owner.profileId, owner.userId, id));
-  await deleteOldPaintings(owner.profileId);
+  await cleanUp(owner.profileId);
   return result;
 }
 
-/** Delete paintings that were removed long ago. For one page, also all but the latest ones, to save space. */
+/** Delete paintings that were removed long ago, or whose owner lost the page long ago. For one page, also all but the latest removed ones. */
 export async function deleteOldPaintings(profileId?: string) {
   const limit = new Date(Date.now() - KEEP_REMOVED_DAYS * 24 * 60 * 60 * 1000);
   const old = await db.profileImage.findMany({ where: { removedAt: { lt: limit } } });
   const extra = profileId
     ? await db.profileImage.findMany({ where: { profileId, removedAt: { gte: limit } }, orderBy: { removedAt: "desc" }, skip: KEEP_REMOVED_COUNT })
     : [];
-  for (const image of [...old, ...extra]) {
-    // It may have been restored a moment ago.
-    const { count } = await db.profileImage.deleteMany({ where: { id: image.id, removedAt: image.removedAt } });
+  const shown = await db.profileImage.findMany({
+    where: { artistUserId: { not: null }, removedAt: null, profile: { changes: { none: { action: "end verification", createdAt: { gte: limit } } } } },
+    include: { profile: { select: { artist: { select: { connectedUserId: true } } } } },
+  });
+  const left = shown.filter((image) => image.profile.artist?.connectedUserId !== image.artistUserId);
+  for (const image of [...old, ...extra, ...left]) {
+    // It may have been restored, or its owner approved again, a moment ago.
+    const { count } = await db.profileImage.deleteMany({
+      where: { id: image.id, removedAt: image.removedAt, ...(!image.removedAt && { NOT: { profile: { artist: { connectedUserId: image.artistUserId } } } }) },
+    });
     if (count) await deleteProfileImage(image.url);
   }
 }
@@ -230,18 +241,18 @@ export async function staffRemovePainting(profileId: string, id: string, staffId
   const image = await db.profileImage.findFirst({ where: { id, profileId, artistUserId: { not: null } } });
   if (!image) return false;
   await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "ArtistProfile" WHERE "id" = ${profileId} FOR UPDATE`;
     await tx.profileImage.deleteMany({ where: { id } });
-    await recordChange(tx, { profileId, userId: staffId, action: "remove for good", target: `artist:painting:${id}`, before: detailsOf(image) });
+    await recordChange(tx, { profileId, userId: staffId, artistUserId: image.artistUserId!, action: "remove for good", target: `artist:painting:${id}`, before: detailsOf(image) });
   });
   await deleteProfileImage(image.url);
   return true;
 }
 
-/** Changes since this account was approved. Earlier ones belong to someone else. */
+/** Changes to what this account added. A former owner's changes belong to someone else. */
 export async function listChanges(profileId: string, ownerId: string, tx: Tx = db) {
-  const claim = await tx.artistClaim.findFirst({ where: { userId: ownerId, status: "APPROVED", artist: { profile: { id: profileId } } }, select: { reviewedAt: true } });
   return tx.profileChange.findMany({
-    where: { profileId, target: { startsWith: "artist:" }, ...(claim?.reviewedAt && { createdAt: { gte: claim.reviewedAt } }) },
+    where: { profileId, artistUserId: ownerId },
     orderBy: { createdAt: "desc" }, take: 50,
     select: { id: true, action: true, target: true, before: true, after: true, createdAt: true, userId: true },
   });

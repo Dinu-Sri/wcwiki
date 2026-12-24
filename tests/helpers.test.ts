@@ -100,7 +100,7 @@ describe("safe text", () => {
 });
 
 describe("returnPath", () => {
-  it.each([["/artists/x/claim", "/artists/x/claim"], [null, "/"], ["", "/"], ["https://example.org", "/"], ["//example.org", "/"], ["/\\example.org", "/"], ["javascript:alert(1)", "/"]])(
+  it.each([["/artists/x/claim", "/artists/x/claim"], [null, "/"], ["", "/"], ["https://example.org", "/"], ["//example.org", "/"], ["/\\example.org", "/"], ["javascript:alert(1)", "/"], ["/\t/example.org", "/"], ["/\n\\example.org", "/"], ["/a?b=/c#d", "/a?b=/c#d"]])(
     "%s goes to %s", (given, expected) => expect(returnPath(given)).toBe(expected)
   );
 });

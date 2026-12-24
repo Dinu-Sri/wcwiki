@@ -33,6 +33,9 @@ ADD COLUMN     "artistPartAt" TIMESTAMP(3),
 ADD COLUMN     "artistPartBy" TEXT;
 
 -- AlterTable
+ALTER TABLE "ProfileChange" ADD COLUMN     "artistUserId" TEXT;
+
+-- AlterTable
 ALTER TABLE "ProfileImage" ADD COLUMN     "artistUserId" TEXT,
 ADD COLUMN     "removedAt" TIMESTAMP(3);
 

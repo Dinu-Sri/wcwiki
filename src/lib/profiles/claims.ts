@@ -96,12 +96,21 @@ export async function sendClaim(input: Input, userId: string) {
   return { id, status };
 }
 
-/** The site, or the account when many people share the site. */
-function placeOf(address: string) {
-  const { hostname, pathname } = new URL(address);
-  const host = hostname.replace(/^www\./, "").toLowerCase();
-  const shared = ["instagram.com", "facebook.com", "youtube.com", "x.com", "twitter.com", "pinterest.com", "behance.net"].includes(host);
-  return shared ? `${host}/${pathname.split("/")[1]?.toLowerCase()}` : host;
+/** Sites where the first part of the address says nothing about who owns a page. */
+const SHARED_SITES = [
+  "instagram.com", "facebook.com", "youtube.com", "x.com", "twitter.com", "pinterest.com", "behance.net", "tiktok.com", "linkedin.com", "linktr.ee",
+  "sites.google.com", "medium.com", "patreon.com", "etsy.com", "saatchiart.com", "deviantart.com", "flickr.com", "vimeo.com",
+];
+
+/** The same page, or a page on the artist's own website. In doubt staff see a warning, never the other way round. */
+function samePlace(known: string, claimed: string) {
+  const [a, b] = [known, claimed].map((address) => {
+    const { hostname, pathname, searchParams } = new URL(address);
+    return { host: hostname.replace(/^(www|m)\./, "").toLowerCase(), path: pathname.replace(/\/+$/, ""), id: searchParams.get("id") };
+  });
+  if (a.host !== b.host) return false;
+  if (SHARED_SITES.includes(a.host)) return a.path !== "" && a.path === b.path && a.id === b.id;
+  return a.path === b.path || !a.path || !b.path;
 }
 
 function knownLinks(artist: { website: string | null; socialLinks: Prisma.JsonValue; profile: { published: Prisma.JsonValue } | null }) {
@@ -130,7 +139,7 @@ export async function listClaims(answered: boolean) {
     const known = knownLinks(artist);
     return {
       ...claim, user: { ...user, suspended: suspendedAt !== null }, known,
-      matches: !!claim.proofUrl && known.some((link) => placeOf(link) === placeOf(claim.proofUrl!)),
+      matches: !!claim.proofUrl && known.some((link) => samePlace(link, claim.proofUrl!)),
       others: artist.artistClaims.filter((other) => other.id !== claim.id).length,
       artist: {
         name: artist.name, slug: artist.slug, profileId: artist.profile?.id ?? null, live: !!artist.profile?.published, owned: artist.connectedUserId !== null,
@@ -148,16 +157,22 @@ async function holdPage(tx: Tx, artistId: string) {
   await tx.$queryRaw`SELECT "id" FROM "Artist" WHERE "id" = ${artistId} FOR UPDATE`;
 }
 
+/** An account that is being deleted cannot receive a page. Taken before the page, and it does not block other work of this person. */
+const holdPerson = (tx: Tx, userId: string) => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+
 /** Two answers about one page wait for each other. */
 async function findClaim(tx: Tx, id: string) {
-  const [found] = await tx.$queryRaw<{ artistId: string }[]>`SELECT "artistId" FROM "ArtistClaim" WHERE "id" = ${id}`;
+  const [found] = await tx.$queryRaw<{ artistId: string; userId: string }[]>`SELECT "artistId", "userId" FROM "ArtistClaim" WHERE "id" = ${id}`;
   if (!found) throw new Refusal(404, "Claim not found");
+  await holdPerson(tx, found.userId);
   await holdPage(tx, found.artistId);
-  return tx.artistClaim.findUniqueOrThrow({ where: { id }, include: { artist: { select: claimArtist }, user: { select: { suspendedAt: true } } } });
+  const claim = await tx.artistClaim.findUnique({ where: { id }, include: { artist: { select: claimArtist }, user: { select: { suspendedAt: true } } } });
+  if (!claim) throw new Refusal(404, "Claim not found");
+  return claim;
 }
 
-export function approveClaim(id: string, staffId: string) {
-  return db.$transaction(async (tx) => {
+export async function approveClaim(id: string, staffId: string) {
+  const { artistId } = await db.$transaction(async (tx) => {
     const { artist, artistId, userId, user, status, proof } = await findClaim(tx, id);
     if (status !== "PENDING") throw new Refusal(409, "This claim is already answered");
     if (userId === staffId) throw new Refusal(403, "Another member of staff must check your own claim");
@@ -173,8 +188,11 @@ export function approveClaim(id: string, staffId: string) {
     await tx.user.update({ where: { id: userId }, data: { isArtist: true, artistVerified: true } });
     await recordChange(tx, { profileId: artist.profile.id, userId: staffId, action: "approve claim", target: "owner", after: { userId, proof } });
     await notify(tx, userId, `Your page is verified. You can now edit ${artist.name}.`, "/my-page");
-    return { id };
+    await refreshLinks(tx, artistId); // someone who kept this page before gets their links back
+    return { artistId };
   });
+  await updateSearch(() => syncArtist(artistId));
+  return { id };
 }
 
 export function declineClaim(id: string, staffId: string, note: string) {
@@ -191,6 +209,9 @@ export function declineClaim(id: string, staffId: string, note: string) {
 async function disconnect(tx: Tx, artist: { id: string }, userId: string) {
   await tx.artist.update({ where: { id: artist.id }, data: { connectedUserId: null } });
   await refreshLinks(tx, artist.id);
+  await tx.artistRequest.updateMany({
+    where: { userId, status: "OPEN" }, data: { status: "DECLINED", answer: "This account no longer keeps the page.", answeredAt: new Date() },
+  });
   await tx.user.update({ where: { id: userId }, data: { artistVerified: false } });
 }
 
@@ -215,6 +236,7 @@ export async function endVerification(id: string, staffId: string, reason: strin
  * added is removed. Gives back the image files to delete once this is saved.
  */
 export async function forgetArtist(tx: Tx, userId: string): Promise<string[]> {
+  await holdPerson(tx, userId);
   const artist = await tx.artist.findUnique({ where: { connectedUserId: userId }, select: claimArtist });
   if (artist) {
     await holdPage(tx, artist.id);
@@ -223,16 +245,17 @@ export async function forgetArtist(tx: Tx, userId: string): Promise<string[]> {
   const images = await tx.profileImage.findMany({ where: { artistUserId: userId }, select: { url: true } });
   await tx.profileImage.deleteMany({ where: { artistUserId: userId } });
   await tx.artistProfile.updateMany({ where: { artistPartBy: userId }, data: { artistPart: Prisma.DbNull, artistPartBy: null, artistPartAt: null } });
-  await tx.profileChange.deleteMany({ where: { userId, target: { startsWith: "artist:" } } });
+  await tx.profileChange.deleteMany({ where: { artistUserId: userId } });
   await tx.artistRequest.deleteMany({ where: { userId } });
   await tx.artistClaim.deleteMany({ where: { userId } });
   return images.map((image) => image.url);
 }
 
-/** The last claim this person sent, for their dashboard. */
+/** The page this person keeps, or else the last claim they sent. For their dashboard. */
 export async function myClaim(userId: string) {
+  const kept = await db.artist.findUnique({ where: { connectedUserId: userId }, select: { id: true } });
   const claim = await db.artistClaim.findFirst({
-    where: { userId }, orderBy: { updatedAt: "desc" }, select: { status: true, artist: { select: { name: true, slug: true, connectedUserId: true } } },
+    where: { userId, ...(kept && { artistId: kept.id }) }, orderBy: { updatedAt: "desc" }, select: { status: true, artist: { select: { name: true, slug: true, connectedUserId: true } } },
   });
   if (!claim) return null;
   const { connectedUserId, ...artist } = claim.artist;

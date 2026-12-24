@@ -88,7 +88,7 @@ const json = (value: unknown) =>
 
 export async function recordChange(
   tx: Tx,
-  entry: { profileId: string; userId: string; action: string; target: string; before?: unknown; after?: unknown }
+  entry: { profileId: string; userId: string; artistUserId?: string; action: string; target: string; before?: unknown; after?: unknown }
 ) {
   await tx.profileChange.create({ data: { ...entry, before: json(entry.before), after: json(entry.after) } });
 }

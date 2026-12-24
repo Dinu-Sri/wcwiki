@@ -109,23 +109,35 @@ export function MyPageEditor() {
   const [problem, setProblem] = useState<string | null>(null);
   const unsaved = !!start && !!draft && !same(start, draft);
 
-  const open = useCallback((page: MyPage | null) => {
-    if (!page) return;
-    setStart(page.part);
-    setDraft(page.part);
+  /** Continue from what the server has. Words typed since "seen" stay in the boxes as unsaved. */
+  const open = useCallback((part: ArtistPart, seen: ArtistPart | null) => {
+    setStart(part);
+    setDraft((now) => (now === seen ? part : now));
   }, []);
   const opened = useRef(false);
   useEffect(() => {
     if (!data || opened.current) return;
     opened.current = true;
-    open(data);
+    open(data.part, null);
   }, [data, open]);
 
   useEffect(() => {
     if (!unsaved) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    // Links inside the site do not reload the page, so the browser gives no warning for them.
+    const ask = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!link || link.getAttribute("target") === "_blank" || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (window.confirm("You have unsaved changes. Leave without saving them?")) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    document.addEventListener("click", ask, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", ask, true);
+    };
   }, [unsaved]);
 
   async function save(event: FormEvent) {
@@ -133,14 +145,16 @@ export function MyPageEditor() {
     if (!draft) return;
     setSaving(true);
     const result = await sendTo("PATCH", ADDRESS, { part: tidy(draft), before: start });
-    if (!result.error) open(await load());
+    if (!result.error) open(result.data as ArtistPart, draft);
     setSaving(false);
     setProblem(result.error);
     setSaved(!result.error);
+    if (!result.error) await load(); // the list of changes
   }
   async function undo(changeId: string) {
     const result = await sendTo("POST", `${ADDRESS}/undo`, { changeId });
-    open(await load());
+    const page = await load();
+    if (page && !result.error) open(page.part, draft);
     return result.error;
   }
 

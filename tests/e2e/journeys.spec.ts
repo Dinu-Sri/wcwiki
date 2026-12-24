@@ -301,8 +301,24 @@ test("an artist claims and keeps their page", async ({ page: staff, browser }) =
   await owner.getByLabel("First day").fill("2090-05-01");
   await owner.getByLabel("Place").fill("Perth");
   await expect(owner.getByText("You have unsaved changes")).toBeVisible();
+  // Words typed while the save is on its way stay, and leaving the page asks first.
+  await owner.route("**/api/my-page", async (route) => {
+    if (route.request().method() === "PATCH") await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await owner.getByRole("button", { name: "Save changes" }).click();
+  const saving = owner.waitForResponse((response) => response.request().method() === "PATCH");
+  await owner.getByLabel("Instagram").fill("https://instagram.com/tide");
+  expect((await saving).status()).toBe(200);
+  await owner.waitForTimeout(1000);
+  await expect(owner.getByLabel("Instagram")).toHaveValue("https://instagram.com/tide");
+  await expect(owner.getByText("You have unsaved changes")).toBeVisible();
+  owner.once("dialog", (dialog) => dialog.dismiss());
+  await owner.getByRole("link", { name: "See your page" }).click();
+  await expect(owner).toHaveURL(/my-page/);
   await owner.getByRole("button", { name: "Save changes" }).click();
   await expect(owner.getByText("Saved. Visitors can see it now.")).toBeVisible();
+  await owner.unroute("**/api/my-page");
   const photo = await sharp({ create: { width: 1300, height: 800, channels: 3, background: "#4488aa" } }).jpeg().toBuffer();
   await owner.getByLabel("Image file").setInputFiles({ name: "low-tide.jpg", mimeType: "image/jpeg", buffer: photo });
   await owner.getByLabel("Title", { exact: true }).fill("Low tide");

@@ -88,7 +88,7 @@ export function ProfileEditor({ id }: { id: string }) {
         <ErrorText>{error}</ErrorText>
       </header>
       <PublishPanel profile={profile} send={send} unsaved={unsaved} />
-      {profile.live ? <OwnerPanel profileId={id} /> : null}
+      <OwnerPanel profileId={id} />
 
       <div role="tablist" aria-label="Profile parts" className="flex flex-wrap gap-1 border-b border-border">
         {TABS.map(({ name }, index) => (

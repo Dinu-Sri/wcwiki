@@ -1131,6 +1131,9 @@ model ProfileChange {
   userId    String?
   user      User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
 
+  /// Whose part of the page this changed, also when staff did it.
+  artistUserId String?
+
   action String
   target String
   before Json?

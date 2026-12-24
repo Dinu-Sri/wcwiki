@@ -81,6 +81,9 @@ export async function publishProfile(id: string, userId: string, seen: unknown) 
     let before: Before;
     if (artistId) {
       const artist = await tx.artist.findUniqueOrThrow({ where: { id: artistId } });
+      if (copy.kind === "HISTORICAL" && artist.connectedUserId) {
+        throw new Refusal(409, "An artist keeps this page, and only staff keep historical pages. End the verification first.");
+      }
       before = Object.fromEntries(ARTIST_FIELDS.map((name) => [name, artist[name]])) as ArtistFields;
       // Lists show the links the artist chose, as the page does.
       const links = linkFields(withArtistLinks(copy, partOf(profile, artist.connectedUserId)));

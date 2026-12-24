@@ -50,7 +50,7 @@ export function OwnerPanel({ profileId }: { profileId: string }) {
       </div>
       {ending ? (
         <FieldsForm submitLabel="End it" onCancel={() => setEnding(false)} onSubmit={(values) => change("DELETE", `/api/artist-claims/${owner.claimId}`, values)}
-          fields={[{ name: "reason", label: "Reason", type: "longText", required: true, hint: "The person will read it. What they added disappears from the page at once." }]} />
+          fields={[{ name: "reason", label: "Reason", type: "longText", required: true, hint: "The person will read it. What they added disappears from the page at once, and their paintings are deleted after 30 days. Remove a painting above first if it must go now." }]} />
       ) : owner.claimId ? <button type="button" onClick={() => setEnding(true)} className={quietButtonClass}>End verification</button> : null}
       <ErrorText>{error}</ErrorText>
     </section>

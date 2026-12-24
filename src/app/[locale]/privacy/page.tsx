@@ -149,8 +149,8 @@ export default function PrivacyPolicyPage() {
               <li>Account and public community posts stay until you delete them or we remove them for policy reasons</li>
               <li>Reports are kept long enough to review and document the decision</li>
               <li>
-                Claims stay with your account, so that we can check who may edit an artist page. Paintings you remove from your artist page are
-                deleted after about 30 days
+                Claims stay with your account, so that we can check who may edit an artist page. Paintings you remove from your artist page, or
+                leave behind when you no longer keep it, are deleted after about 30 days
               </li>
               <li>Session tokens expire; refresh tokens can be revoked on sign-out</li>
               <li>Server logs are kept only as needed for security and operations</li>

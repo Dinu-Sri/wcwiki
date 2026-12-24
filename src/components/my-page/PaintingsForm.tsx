@@ -41,7 +41,7 @@ function AddPainting({ change }: { change: Change }) {
         {input("year", "Year", { type: "number" })}
         {input("note", "Size and medium", { type: "text", maxLength: 300, placeholder: "38 x 56 cm, watercolour on paper" })}
       </div>
-      <p className="text-sm text-muted">10 MB at most. We store a copy up to 1,600 px wide, which visitors can open.</p>
+      <p className="text-sm text-muted">10 MB at most. We store a copy up to 1,920 px on its longest side, which visitors can open.</p>
       <label className="flex items-start gap-2 text-sm text-foreground">
         <input type="checkbox" name="permission" value="yes" required className="mt-1" />
         The artist of this page painted this, and wcWIKI may show it here.
