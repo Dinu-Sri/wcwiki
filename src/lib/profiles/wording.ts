@@ -27,15 +27,23 @@ export const ofKind = (copy: PublishedProfile, ...kinds: FactKind[]) => copy.fac
 const first = (copy: PublishedProfile, kind: FactKind) => ofKind(copy, kind)[0]?.value;
 const yearOf = (value: FactValue) => `${value.about ? "about " : ""}${String(value.date).slice(0, 4)}`;
 
-/** "English painter, 1775 to 1851" */
-export function lifeLine(copy: PublishedProfile): string {
+/** "English painter" */
+export function painterOf(copy: PublishedProfile): string {
   const nationality = first(copy, "NATIONALITY");
+  return nationality ? `${nationality.text} painter` : "Watercolour painter";
+}
+
+/** "1775 to 1851" or "born 1960" */
+export function lifeYears(copy: PublishedProfile): string {
   const born = first(copy, "BIRTH");
   const died = first(copy, "DEATH");
+  return born && died ? `${yearOf(born)} to ${yearOf(died)}` : born ? `born ${yearOf(born)}` : died ? `died ${yearOf(died)}` : "";
+}
+
+/** "English painter, 1775 to 1851" */
+export function lifeLine(copy: PublishedProfile): string {
   const home = first(copy, "RESIDENCE");
-  const who = nationality ? `${nationality.text} painter` : "Watercolour painter";
-  const years = born && died ? `${yearOf(born)} to ${yearOf(died)}` : born ? `born ${yearOf(born)}` : died ? `died ${yearOf(died)}` : "";
-  const line = joined(who, years);
+  const line = joined(painterOf(copy), lifeYears(copy));
   return home && copy.kind === "LIVING" ? `${line}. Lives in ${home.text}.` : line;
 }
 

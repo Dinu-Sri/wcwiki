@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useState } from "react";
+import { type ComponentType, useCallback, useEffect, useId, useState } from "react";
 import { ActionButton } from "./ActionButton";
 import { ErrorText, FieldsForm, quietButtonClass } from "./FieldsForm";
 import { FactsPanel } from "./FactsPanel";
@@ -12,7 +12,9 @@ import { SourcesPanel } from "./SourcesPanel";
 import type { ProfileItem, Send } from "./types";
 import { WritingPanel } from "./WritingPanel";
 
-const TABS = [
+type PanelProps = { profile: ProfileItem; send: Send; onUnsaved: (unsaved: boolean) => void };
+
+const TABS: { name: string; Panel: ComponentType<PanelProps> }[] = [
   { name: "Sources", Panel: SourcesPanel },
   { name: "Facts", Panel: FactsPanel },
   { name: "Paintings and portrait", Panel: ImagesPanel },
@@ -24,6 +26,7 @@ export function ProfileEditor({ id }: { id: string }) {
   const [profile, setProfile] = useState<ProfileItem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState(0);
+  const [unsaved, setUnsaved] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const router = useRouter();
 
@@ -83,7 +86,7 @@ export function ProfileEditor({ id }: { id: string }) {
         </div>
         <ErrorText>{error}</ErrorText>
       </header>
-      <PublishPanel profile={profile} send={send} />
+      <PublishPanel profile={profile} send={send} unsaved={unsaved} />
 
       <div role="tablist" aria-label="Profile parts" className="flex flex-wrap gap-1 border-b border-border">
         {TABS.map(({ name }, index) => (
@@ -97,7 +100,7 @@ export function ProfileEditor({ id }: { id: string }) {
       {/* Every panel stays in the page so that switching tabs never loses typed text. */}
       {TABS.map(({ name, Panel }, index) => (
         <div key={name} role="tabpanel" id={`${tabId}-panel-${index}`} aria-labelledby={`${tabId}-tab-${index}`} hidden={tab !== index}>
-          <Panel profile={profile} send={send} />
+          <Panel profile={profile} send={send} onUnsaved={setUnsaved} />
         </div>
       ))}
     </div>

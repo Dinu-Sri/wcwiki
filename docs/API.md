@@ -658,7 +658,7 @@ Visitors report problems, and staff answer them:
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/profile-reports` | No session needed. `{ slug, kind, message, name?, email? }`. `kind` is `MISTAKE`, or `REMOVE_IMAGE` with `imageId` and `email`, which hides a commentary image at once unless staff already kept it. 429 after 5 reports an hour from one address, or 20 open reports on one page |
+| POST | `/api/profile-reports` | No session needed. `{ slug, kind, message, name?, email? }`. `kind` is `MISTAKE`, or `REMOVE_IMAGE` with `imageId` and `email`, which hides a commentary image at once unless staff already kept it. 429 after 5 mistakes or 16 removal requests an hour from one address, or, for mistakes only, while 20 are open on one page |
 | GET | `/api/admin/profile-reports` | Staff only. Open reports, oldest first |
 | PATCH | `/api/admin/profile-reports/{id}` | Staff only. `{ action }`: `close` for a mistake, `keep` or `remove` for an image |
 

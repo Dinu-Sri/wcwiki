@@ -1,5 +1,7 @@
 import { type Artist, Prisma } from "@prisma/client";
 import { removeArtist, syncArtist } from "@/lib/search/sync";
+import { db } from "@/lib/db";
+import { addMissingSmallCopies } from "./images";
 import { buildPublished, type FullProfile, fullProfile, type PublishedProfile, publishProblems } from "./published";
 import { recordChange, Refusal, changeProfile } from "./staff";
 import { ofKind, plainText } from "./wording";
@@ -58,6 +60,7 @@ async function updateSearch(work: () => Promise<unknown>) {
 }
 
 export async function publishProfile(id: string, userId: string, seen: unknown) {
+  await addMissingSmallCopies(await db.profileImage.findMany({ where: { profileId: id } }));
   const result = await changeProfile(id, async (tx, profile) => {
     if (profile.state !== "IN_REVIEW") throw new Refusal(409, "Send this profile to review first");
     if (seen !== profile.updatedAt.toISOString()) {

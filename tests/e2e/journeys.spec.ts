@@ -53,6 +53,11 @@ test("an editor's change appears only after approval", async ({ page, browser })
   const reviewer = await (await browser.newContext()).newPage();
   await signIn(reviewer, approver.email);
   await reviewer.goto("/admin/edits");
+  const refusal = "wcWIKI staff keep this page.";
+  await reviewer.route("**/api/admin/edits", (route) => route.fulfill({ status: 409, json: { error: refusal } }));
+  await reviewer.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(reviewer.getByText(refusal)).toBeVisible();
+  await reviewer.unroute("**/api/admin/edits");
   await reviewer.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(reviewer.getByText("No pending edits to review.")).toBeVisible();
 
@@ -192,12 +197,16 @@ test("staff publish an artist page", async ({ page, browser }) => {
   await panel.getByRole("button", { name: "Add section" }).click();
   await panel.getByLabel("Heading 1").fill("Early life");
   await write("Section 1", "Grew up by the sea.");
+  await expect(page.getByText("You have unsaved writing")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Preview" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send to review" })).toHaveCount(0);
   await panel.getByRole("button", { name: "Save writing" }).click();
   await expect(page.getByText("Ready to publish after review")).toBeVisible();
 
   const [preview] = await Promise.all([page.waitForEvent("popup"), page.getByRole("link", { name: "Preview" }).click()]);
   await expect(preview.getByText("Visitors cannot see this version")).toBeVisible();
   await expect(preview.getByRole("heading", { name: "Published Painter", level: 1 })).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Report a mistake" })).toHaveCount(0);
 
   const context = await browser.newContext();
   const visitor = await context.newPage();

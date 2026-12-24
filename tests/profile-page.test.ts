@@ -203,8 +203,13 @@ describe("search data", () => {
     })).toMatchObject({
       "@type": "Person", name: "J.M.W. Turner", description: "An English painter.", birthDate: "1775-04-23",
       birthPlace: { "@type": "Place", name: "London" }, award: ["Medal, Society"], memberOf: [{ "@type": "Organization", name: "Royal Academy" }],
-      alumniOf: [{ "@type": "EducationalOrganization", name: "RA Schools" }], sameAs: ["https://vocab.getty.edu/ulan/500026846"],
+      sameAs: ["https://vocab.getty.edu/ulan/500026846"],
     });
+  });
+
+  it("never calls a teacher a school", () => {
+    const text = JSON.stringify(schemas({ facts: [fact("TRAINING", { institution: "Thomas Malton" }, [[tate]])] }));
+    expect(text).not.toContain("Thomas Malton");
   });
 
   it("leaves out disputed and approximate facts and what only the artist says", () => {
@@ -241,6 +246,8 @@ describe("search data", () => {
     ];
     expect(profileTitle(buildPublished(profile({ facts })))).toBe("J.M.W. Turner (1775–1851), English painter");
     expect(profileTitle(buildPublished(profile({ kind: "LIVING", facts: facts.slice(0, 2) })))).toBe("J.M.W. Turner (born 1775), English painter");
+    const mixed = [fact("NATIONALITY", { text: "English, later French" }, [[tate]]), ...facts.slice(1)];
+    expect(profileTitle(buildPublished(profile({ facts: mixed })))).toBe("J.M.W. Turner (1775–1851), English, later French painter");
     const long = profileDescription(buildPublished(profile({ summary: `${"watercolour ".repeat(20)}[source:tate]` })));
     expect(long.length).toBeLessThanOrEqual(160);
     expect(long).toMatch(/watercolour…$/);

@@ -15,7 +15,7 @@ const Picture = ({ image }: { image: PublishedImage }) => (
   <img src={image.smallUrl ?? image.url} alt={image.title} width={image.width} height={image.height} loading="lazy" decoding="async" />
 );
 
-export function ProfilePaintings({ page }: { page: LivePage }) {
+export function ProfilePaintings({ page, preview }: { page: LivePage; preview?: boolean }) {
   const paintings = page.profile.images.filter((image) => image.role === "PAINTING");
   const discussed = paintings.filter((image) => image.right === "COMMENTARY");
   const free = paintings.filter((image) => image.right !== "COMMENTARY");
@@ -52,7 +52,7 @@ export function ProfilePaintings({ page }: { page: LivePage }) {
                     <h3 className={styles.subheading}>{captionOf(image)}</h3>
                     {image.note ? <Paragraphs text={image.note} /> : null}
                     <p className={styles.small}>{creditOf(image)}<SourceLink image={image} /></p>
-                    <div><ReportForm slug={page.slug} image={{ id: image.id, title: image.title }} /></div>
+                    {preview ? null : <div><ReportForm slug={page.slug} image={{ id: image.id, title: image.title }} /></div>}
                   </figcaption>
                 </figure>
               ))}

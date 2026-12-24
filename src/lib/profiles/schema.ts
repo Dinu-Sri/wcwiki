@@ -1,7 +1,7 @@
 import { generateBreadcrumbSchema } from "@/lib/schema";
 import type { LivePage } from "./load";
 import type { PublishedImage, PublishedProfile } from "./published";
-import { factText, lifeLine, ofKind, plainText } from "./wording";
+import { factText, lifeYears, ofKind, painterOf, plainText } from "./wording";
 
 const PUBLIC_DOMAIN_MARK = "https://creativecommons.org/publicdomain/mark/1.0/";
 
@@ -15,9 +15,8 @@ function licenceUrl({ right, licence }: PublishedImage) {
 }
 
 export function profileTitle(copy: PublishedProfile) {
-  const [who, ...rest] = lifeLine(copy).replace(/\. Lives in .*$/, "").split(", ");
-  const years = rest.join(", ").replace(" to ", "–");
-  return `${copy.name}${years ? ` (${years})` : ""}, ${who}`;
+  const years = lifeYears(copy).replace(" to ", "–");
+  return `${copy.name}${years ? ` (${years})` : ""}, ${painterOf(copy)}`;
 }
 
 export function profileDescription(copy: PublishedProfile) {
@@ -36,8 +35,6 @@ export function profileSchemas(
   const personId = `${url}#artist`;
   const certain = { ...profile, facts: profile.facts.filter((fact) => fact.result === "CONFIRMED") };
   const first = (kind: "NATIONALITY" | "NAME") => ofKind(certain, kind)[0]?.value.text;
-  const named = (type: string, kind: "TRAINING" | "MEMBERSHIP", field: string) =>
-    ofKind(certain, kind).map(({ value }) => ({ "@type": type, name: value[field] }));
 
   const life = (kind: "BIRTH" | "DEATH", word: "birth" | "death") => {
     const value = ofKind(certain, kind)[0]?.value;
@@ -63,8 +60,8 @@ export function profileSchemas(
     ...life("BIRTH", "birth"), ...life("DEATH", "death"),
     ...(nationality && { nationality }),
     ...(portrait && { image: imageObject(portrait) }),
-    ...listed("alumniOf", named("EducationalOrganization", "TRAINING", "institution")),
-    ...listed("memberOf", named("Organization", "MEMBERSHIP", "organisation")),
+    // No alumniOf: a training fact may name a teacher, and a teacher is not a school.
+    ...listed("memberOf", ofKind(certain, "MEMBERSHIP").map(({ value }) => ({ "@type": "Organization", name: value.organisation }))),
     ...listed("award", ofKind(certain, "AWARD").map((fact) => factText(fact))),
     ...listed("sameAs", ofKind(certain, "LINK").map((fact) => fact.value.url)),
   };

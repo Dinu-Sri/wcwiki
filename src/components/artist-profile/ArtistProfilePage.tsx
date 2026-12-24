@@ -93,7 +93,7 @@ export function ArtistProfilePage({ page, preview }: { page: LivePage; preview?:
           ) : null}
         </section>
 
-        <ProfilePaintings page={page} />
+        <ProfilePaintings page={page} preview={preview} />
 
         {events.length ? (
           <section id="timeline" className={`${styles.wrap} ${styles.block} ${styles.split}`}>
@@ -159,7 +159,7 @@ export function ArtistProfilePage({ page, preview }: { page: LivePage; preview?:
             <div>
               <h2 className={styles.heading}>Sources</h2>
               <p className={styles.small}>Written and reviewed by wcWIKI staff writers. Each key fact links to the source it came from.</p>
-              <ReportForm slug={slug} />
+              {preview ? null : <ReportForm slug={slug} />}
             </div>
             <ProfileSources sources={copy.sources} />
           </div>

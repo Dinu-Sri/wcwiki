@@ -7,7 +7,7 @@ import type { ProfileItem, Send } from "./types";
 
 const day = (date: string) => new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
-export function PublishPanel({ profile, send }: { profile: ProfileItem; send: Send }) {
+export function PublishPanel({ profile, send, unsaved }: { profile: ProfileItem; send: Send; unsaved: boolean }) {
   const [takingDown, setTakingDown] = useState(false);
   const { live, problems, state } = profile;
   const waiting = profile.facts.filter((fact) => fact.status === "PROPOSED").length;
@@ -36,9 +36,11 @@ export function PublishPanel({ profile, send }: { profile: ProfileItem; send: Se
         <p className="text-sm text-muted">{waiting === 1 ? "1 proposed fact" : `${waiting} proposed facts`} will stay out until approved.</p>
       ) : null}
 
+      {unsaved ? <p role="status" className="text-sm font-medium text-foreground">You have unsaved writing. Save it before you preview or publish.</p> : null}
+
       <div className="flex flex-wrap items-center gap-2">
-        <a href={`/artist-preview/${profile.id}`} target="_blank" className={quietButtonClass}>Preview</a>
-        {state === "IN_REVIEW" ? (
+        {unsaved ? null : <a href={`/artist-preview/${profile.id}`} target="_blank" className={quietButtonClass}>Preview</a>}
+        {unsaved ? null : state === "IN_REVIEW" ? (
           <>
             <ActionButton primary action={() => send("POST", "/publish", { seen: profile.updatedAt })}>Publish</ActionButton>
             <ActionButton action={() => send("PATCH", "", { state: "DRAFT" })}>Return to draft</ActionButton>

@@ -2,14 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import fs from "fs/promises";
 import { resolvePublicUpload } from "@/lib/public-uploads";
 
-const UPLOAD_DIR = process.env.UPLOAD_DIR || "./uploads";
-
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ path: string[] }> }
 ) {
   const { path: pathParts } = await params;
-  const upload = resolvePublicUpload(UPLOAD_DIR, pathParts);
+  const upload = resolvePublicUpload(process.env.UPLOAD_DIR || "./uploads", pathParts);
   if (!upload) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
@@ -21,7 +19,8 @@ export async function GET(
       headers: {
         "Content-Type": upload.contentType,
         "X-Content-Type-Options": "nosniff",
-        "Cache-Control": "public, max-age=31536000, immutable",
+        // Artists may ask us to remove a profile image, so copies elsewhere must expire soon.
+        "Cache-Control": pathParts[0] === "profiles" ? "public, max-age=3600" : "public, max-age=31536000, immutable",
       },
     });
   } catch {

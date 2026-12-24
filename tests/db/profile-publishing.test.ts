@@ -16,10 +16,11 @@ import { PATCH as answerReport } from "@/app/api/admin/profile-reports/[id]/rout
 import { GET as listReports } from "@/app/api/admin/profile-reports/route";
 import { POST as proposeEdit } from "@/app/api/edits/route";
 import { POST as sendReport } from "@/app/api/profile-reports/route";
+import { GET as serveUpload } from "@/app/api/uploads/[...path]/route";
 import { DELETE as deleteArtist, PATCH as patchArtist } from "@/app/api/v1/artists/[id]/route";
 import sitemap from "@/app/sitemap";
 import { db } from "@/lib/db";
-import { loadPublished } from "@/lib/profiles/load";
+import { loadPreview, loadPublished } from "@/lib/profiles/load";
 import { loadFull } from "@/lib/profiles/publish";
 import { buildPublished } from "@/lib/profiles/published";
 import { removeArtist, syncArtist } from "@/lib/search/sync";
@@ -109,6 +110,26 @@ describe("image covers and sizes", () => {
     expect((await sharp(small).metadata()).width).toBe(960);
     await removeImage(request("DELETE"), params({ id, imageId: image.id }));
     expect(await files()).toEqual([]);
+  });
+
+  it("publishing and preview make a small copy that is missing", async () => {
+    const image = await upload(1300);
+    const small = path.join(folder, "profiles", path.basename(image.url).replace(".webp", "-960.webp"));
+    await fs.rm(small);
+    await loadPreview(id);
+    expect((await sharp(await fs.readFile(small)).metadata()).width).toBe(960);
+    await fs.rm(small);
+    await publish(request("POST", { seen: "" }), params({ id }));
+    expect(await files()).toHaveLength(2);
+  });
+
+  it("lets caches keep a profile image for only an hour", async () => {
+    const image = await upload(1300);
+    const get = (parts: string[]) => serveUpload(request("GET"), { params: Promise.resolve({ path: parts }) });
+    expect((await get(["profiles", path.basename(image.url)])).headers.get("cache-control")).toBe("public, max-age=3600");
+    await fs.mkdir(path.join(folder, "general"), { recursive: true });
+    await fs.writeFile(path.join(folder, "general", "a.webp"), "x");
+    expect((await get(["general", "a.webp"])).headers.get("cache-control")).toContain("immutable");
   });
 
   it("makes no small copy of a commentary image", async () => {
@@ -417,10 +438,23 @@ describe("reports and removal requests", () => {
     expect((await report({}, "someone-else")).status).toBe(201);
   });
 
-  it("refuses the 21st open report", async () => {
+  it("lets one visitor remove all eight commentary images", async () => {
+    const ids = [imageId];
+    while (ids.length < 8) ids.push((await addPicture("COMMENTARY")).id);
+    for (const image of ids) expect((await askRemoval(image)).status).toBe(201);
+    expect(await db.profileImage.count({ where: { hiddenAt: null } })).toBe(0);
+  });
+
+  it("keeps at most five open requests about one image", async () => {
+    for (let i = 0; i < 7; i++) expect((await askRemoval(imageId, `person-${i}`)).status).toBe(201);
+    expect(await db.profileReport.count()).toBe(5);
+  });
+
+  it("refuses the 21st open mistake, but still hides an image", async () => {
     await db.profileReport.createMany({ data: Array.from({ length: 20 }, () => ({ profileId: id, kind: "MISTAKE" as const, message: "Something is wrong" })) });
-    expect((await askRemoval()).status).toBe(429);
-    expect((await picture())?.hiddenAt).toBeNull();
+    expect((await report({})).status).toBe(429);
+    expect((await askRemoval()).status).toBe(201);
+    expect((await picture())?.hiddenAt).toBeInstanceOf(Date);
   });
 
   it.each(["USER", "EDITOR"] as const)("%s cannot read or answer reports", async (role) => {

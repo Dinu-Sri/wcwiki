@@ -1,11 +1,13 @@
 import type { ProfileReportKind } from "@prisma/client";
 import { db } from "@/lib/db";
 import { rateLimit } from "@/lib/community";
-import { deleteProfileImage } from "./images";
+import { deleteProfileImage, MAX_COMMENTARY_IMAGES } from "./images";
 import { changeProfile, recordChange, Refusal } from "./staff";
 
-const MAX_OPEN = 20;
-const PER_HOUR = 5;
+const MAX_OPEN_MISTAKES = 20;
+const MAX_OPEN_PER_IMAGE = 5;
+/** Enough for an artist to ask about every commentary image on a page, twice. */
+const PER_HOUR = { MISTAKE: 5, REMOVE_IMAGE: 2 * MAX_COMMENTARY_IMAGES };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Report = { slug: string; kind: ProfileReportKind; message: string; imageId: string | null; name: string | null; email: string | null };
@@ -33,7 +35,7 @@ export function parseReport(input: Record<string, unknown>): Report {
  * decided to keep it. This does not count as a staff change to the profile.
  */
 export async function saveReport({ slug, ...report }: Report, visitor: string) {
-  if (!rateLimit(`profile-report:${visitor}`, PER_HOUR, 60 * 60 * 1000)) {
+  if (!rateLimit(`profile-report:${report.kind}:${visitor}`, PER_HOUR[report.kind], 60 * 60 * 1000)) {
     throw new Refusal(429, "You have sent several reports. Try again in an hour.");
   }
   return db.$transaction(async (tx) => {
@@ -42,7 +44,8 @@ export async function saveReport({ slug, ...report }: Report, visitor: string) {
     if (!profile?.publishedAt) throw new Refusal(404, "Page not found");
     // One at a time for each profile, so the limit holds.
     await tx.$queryRaw`SELECT "id" FROM "ArtistProfile" WHERE "id" = ${profile.id} FOR UPDATE`;
-    if ((await tx.profileReport.count({ where: { profileId: profile.id, status: "OPEN" } })) >= MAX_OPEN) {
+    const open = { profileId: profile.id, kind: report.kind, status: "OPEN" as const };
+    if (report.kind === "MISTAKE" && (await tx.profileReport.count({ where: open })) >= MAX_OPEN_MISTAKES) {
       throw new Refusal(429, "Staff are still checking earlier reports about this page. Try again later.");
     }
     if (report.imageId) {
@@ -50,6 +53,9 @@ export async function saveReport({ slug, ...report }: Report, visitor: string) {
       if (!image) throw new Refusal(404, "Image not found");
       if (image.right !== "COMMENTARY") throw new Refusal(400, "This image is free to use. Report a mistake instead.");
       if (!image.keptAt && !image.hiddenAt) await tx.profileImage.update({ where: { id: image.id }, data: { hiddenAt: new Date() } });
+      // The image is hidden by now, so more requests about it would tell staff nothing new.
+      const asked = await tx.profileReport.findMany({ where: { ...open, imageId: image.id }, select: { id: true } });
+      if (asked.length >= MAX_OPEN_PER_IMAGE) return asked[0];
     }
     const { id } = await tx.profileReport.create({ data: { ...report, profileId: profile.id } });
     return { id };

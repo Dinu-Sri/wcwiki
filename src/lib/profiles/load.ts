@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { addMissingSmallCopies } from "./images";
 import { loadFull } from "./publish";
 import { buildPublished, type PublishedProfile } from "./published";
 
@@ -44,6 +45,7 @@ export async function loadPublished(slug: string): Promise<LivePage | null> {
 /** What the page would look like if it were published now. For staff only. */
 export async function loadPreview(id: string): Promise<LivePage> {
   const full = await db.$transaction((tx) => loadFull(tx, id));
+  await addMissingSmallCopies(full.images);
   const paintings = full.artistId
     ? await db.painting.findMany({ where: { artistId: full.artistId }, select: { title: true, slug: true, year: true }, orderBy: [{ year: "asc" }, { title: "asc" }] })
     : [];
