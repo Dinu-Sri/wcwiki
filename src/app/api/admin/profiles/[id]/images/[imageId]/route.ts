@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { canBeCover, COVER_MIN_WIDTH, deleteProfileImage, IMAGE_FIELDS, parseImageDetails } from "@/lib/profiles/images";
+import { staffRemovePainting } from "@/lib/profiles/owner";
 import { changeProfile, readBody, recordChange, Refusal, staffRoute } from "@/lib/profiles/staff";
 
 type Context = { params: Promise<{ id: string; imageId: string }> };
@@ -10,7 +11,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
     const { id, imageId } = await params;
     const body = await readBody(req);
     return changeProfile(id, async (tx) => {
-      const before = await tx.profileImage.findFirst({ where: { id: imageId, profileId: id } });
+      const before = await tx.profileImage.findFirst({ where: { id: imageId, profileId: id, artistUserId: null } });
       if (!before) throw new Refusal(404, "Image not found");
       if ("cover" in body) {
         const { cover } = body;
@@ -18,7 +19,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
         if (cover && !canBeCover(before)) {
           throw new Refusal(400, `The page header must be a free or artist-provided painting at least ${COVER_MIN_WIDTH} px wide`);
         }
-        await tx.profileImage.updateMany({ where: { profileId: id, cover: true }, data: { cover: false } });
+        await tx.profileImage.updateMany({ where: { profileId: id, cover: true, artistUserId: null }, data: { cover: false } });
         const image = await tx.profileImage.update({ where: { id: imageId }, data: { cover } });
         await recordChange(tx, {
           profileId: id, userId: user.id, action: "update", target: `image:${imageId}`, before: { cover: before.cover }, after: { cover },
@@ -44,8 +45,9 @@ export async function PATCH(req: NextRequest, { params }: Context) {
 export async function DELETE(_req: NextRequest, { params }: Context) {
   return staffRoute(async (user) => {
     const { id, imageId } = await params;
+    if (await staffRemovePainting(id, imageId, user.id)) return { id: imageId };
     const image = await changeProfile(id, async (tx) => {
-      const before = await tx.profileImage.findFirst({ where: { id: imageId, profileId: id } });
+      const before = await tx.profileImage.findFirst({ where: { id: imageId, profileId: id, artistUserId: null } });
       if (!before) throw new Refusal(404, "Image not found");
       await tx.profileImage.delete({ where: { id: imageId } });
       await tx.artist.updateMany({ where: { image: before.url }, data: { image: null } });

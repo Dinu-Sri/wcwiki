@@ -3,7 +3,10 @@ import { ClaimProof, Prisma } from "@prisma/client";
 import { rateLimit } from "@/lib/community";
 import { db } from "@/lib/db";
 import { isHttpUrl } from "@/lib/editable-fields";
+import { syncArtist } from "@/lib/search/sync";
 import { allowOnly, type Input, requiredText, text, webAddress } from "./inputs";
+import { refreshLinks } from "./owner";
+import { updateSearch } from "./publish";
 import type { PublishedProfile } from "./published";
 import { recordChange, Refusal } from "./staff";
 import { ofKind } from "./wording";
@@ -139,11 +142,17 @@ export async function listClaims(answered: boolean) {
 const notify = (tx: Tx, userId: string, message: string, link: string) =>
   tx.notification.create({ data: { userId, type: "ARTIST_CLAIM", message, link } });
 
-/** Hold the artist, so two answers about one page wait for each other. */
+/** Hold the profile, then the artist, in the order that publishing takes them. */
+async function holdPage(tx: Tx, artistId: string) {
+  await tx.$queryRaw`SELECT "id" FROM "ArtistProfile" WHERE "artistId" = ${artistId} FOR UPDATE`;
+  await tx.$queryRaw`SELECT "id" FROM "Artist" WHERE "id" = ${artistId} FOR UPDATE`;
+}
+
+/** Two answers about one page wait for each other. */
 async function findClaim(tx: Tx, id: string) {
   const [found] = await tx.$queryRaw<{ artistId: string }[]>`SELECT "artistId" FROM "ArtistClaim" WHERE "id" = ${id}`;
   if (!found) throw new Refusal(404, "Claim not found");
-  await tx.$queryRaw`SELECT "id" FROM "Artist" WHERE "id" = ${found.artistId} FOR UPDATE`;
+  await holdPage(tx, found.artistId);
   return tx.artistClaim.findUniqueOrThrow({ where: { id }, include: { artist: { select: claimArtist }, user: { select: { suspendedAt: true } } } });
 }
 
@@ -179,13 +188,14 @@ export function declineClaim(id: string, staffId: string, note: string) {
 }
 
 /** What the person added stays saved, but the page shows it only while their account is connected. */
-async function disconnect(tx: Tx, artist: { id: string; profile: { id: string; published: Prisma.JsonValue } | null }, userId: string) {
+async function disconnect(tx: Tx, artist: { id: string }, userId: string) {
   await tx.artist.update({ where: { id: artist.id }, data: { connectedUserId: null } });
+  await refreshLinks(tx, artist.id);
   await tx.user.update({ where: { id: userId }, data: { artistVerified: false } });
 }
 
-export function endVerification(id: string, staffId: string, reason: string) {
-  return db.$transaction(async (tx) => {
+export async function endVerification(id: string, staffId: string, reason: string) {
+  const { artistId } = await db.$transaction(async (tx) => {
     const { artist, userId, status } = await findClaim(tx, id);
     if (status !== "APPROVED" || artist.connectedUserId !== userId) throw new Refusal(409, "This person does not keep the page now");
     await disconnect(tx, artist, userId);
@@ -194,13 +204,27 @@ export function endVerification(id: string, staffId: string, reason: string) {
       await recordChange(tx, { profileId: artist.profile.id, userId: staffId, action: "end verification", target: "owner", before: { userId }, after: { reason } });
     }
     await notify(tx, userId, `You no longer keep the page of ${artist.name}. See why.`, `/artists/${artist.slug}/claim`);
-    return { id, artistId: artist.id };
+    return { artistId: artist.id };
   });
+  await updateSearch(() => syncArtist(artistId));
+  return { id };
 }
 
-/** When an account is deleted, its page is released and its claims are removed. */
-export async function forgetArtist(tx: Tx, userId: string) {
+/**
+ * When an account is deleted, its page is released and everything the person
+ * added is removed. Gives back the image files to delete once this is saved.
+ */
+export async function forgetArtist(tx: Tx, userId: string): Promise<string[]> {
   const artist = await tx.artist.findUnique({ where: { connectedUserId: userId }, select: claimArtist });
-  if (artist) await disconnect(tx, artist, userId);
+  if (artist) {
+    await holdPage(tx, artist.id);
+    await disconnect(tx, artist, userId);
+  }
+  const images = await tx.profileImage.findMany({ where: { artistUserId: userId }, select: { url: true } });
+  await tx.profileImage.deleteMany({ where: { artistUserId: userId } });
+  await tx.artistProfile.updateMany({ where: { artistPartBy: userId }, data: { artistPart: Prisma.DbNull, artistPartBy: null, artistPartAt: null } });
+  await tx.profileChange.deleteMany({ where: { userId, target: { startsWith: "artist:" } } });
+  await tx.artistRequest.deleteMany({ where: { userId } });
   await tx.artistClaim.deleteMany({ where: { userId } });
+  return images.map((image) => image.url);
 }

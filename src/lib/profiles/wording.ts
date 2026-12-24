@@ -120,3 +120,6 @@ export function timeline(copy: PublishedProfile): TimelineEntry[] {
   const rank = ({ fact }: TimelineEntry) => (fact.kind === "BIRTH" ? 0 : fact.kind === "DEATH" ? 2 : 1);
   return entries.sort((a, b) => a.year - b.year || rank(a) - rank(b));
 }
+
+/** The later of the last review by staff and the last change by the artist. */
+export const lastChange = (publishedAt: Date, artistPartAt: Date | null) => (artistPartAt && artistPartAt > publishedAt ? artistPartAt : publishedAt);

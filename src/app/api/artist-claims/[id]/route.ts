@@ -22,6 +22,6 @@ export async function PATCH(req: NextRequest, { params }: Context) {
 export async function DELETE(req: NextRequest, { params }: Context) {
   return staffRoute(async (user) => {
     const reason = requiredText(await readBody(req), "reason", "The reason", 1000);
-    return { id: (await endVerification((await params).id, user.id, reason)).id };
+    return endVerification((await params).id, user.id, reason);
   });
 }

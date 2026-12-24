@@ -1,10 +1,23 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import fs from "fs/promises";
+import os from "os";
+import path from "path";
+import sharp from "sharp";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DELETE as endVerification, PATCH as answerClaim } from "@/app/api/artist-claims/[id]/route";
 import { GET as listClaims, POST as send } from "@/app/api/artist-claims/route";
 import { POST as proposeEdit } from "@/app/api/edits/route";
 import { GET as entity } from "@/app/api/entity/route";
-import { DELETE as deleteProfile } from "@/app/api/admin/profiles/[id]/route";
+import { DELETE as deleteProfile, GET as readProfile, PATCH as changeProfileRoute } from "@/app/api/admin/profiles/[id]/route";
+import { DELETE as staffRemoveImage, PATCH as staffChangeImage } from "@/app/api/admin/profiles/[id]/images/[imageId]/route";
+import { POST as publish } from "@/app/api/admin/profiles/[id]/publish/route";
+import { POST as staffUndo } from "@/app/api/admin/profiles/[id]/undo/route";
+import { GET as myPage, PATCH as saveMyPage } from "@/app/api/my-page/route";
+import { POST as addPainting } from "@/app/api/my-page/paintings/route";
+import { DELETE as removePainting, PATCH as changePainting } from "@/app/api/my-page/paintings/[id]/route";
+import { POST as undo } from "@/app/api/my-page/undo/route";
 import { db } from "@/lib/db";
+import { type ArtistPart, EMPTY_PART } from "@/lib/profiles/artist-part";
+import { loadPublished } from "@/lib/profiles/load";
 import { claimCode, claimOptions, forgetArtist } from "@/lib/profiles/claims";
 import { Prisma } from "@prisma/client";
 import { NextRequest } from "next/server";
@@ -260,5 +273,240 @@ describe("answering claims", () => {
     await db.$transaction((tx) => forgetArtist(tx, person.id));
     expect(await owner()).toBeNull();
     expect(await db.artistClaim.count()).toBe(0);
+  });
+});
+
+describe("the artist's part", () => {
+  let folder: string;
+  beforeAll(async () => {
+    folder = await fs.mkdtemp(path.join(os.tmpdir(), "wcwiki-artist-"));
+    vi.stubEnv("UPLOAD_DIR", folder);
+  });
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    await fs.rm(folder, { recursive: true });
+  });
+  beforeEach(() => fs.rm(path.join(folder, "profiles"), { recursive: true, force: true }));
+  const files = () => fs.readdir(path.join(folder, "profiles")).catch(() => []);
+
+  let page: Awaited<ReturnType<typeof verified>>;
+  beforeEach(async () => void (page = await verified()));
+
+  const words = (statement: string, more: Partial<ArtistPart> = {}): ArtistPart => ({ ...EMPTY_PART, statement, ...more });
+  const save = (part: unknown, before: unknown = EMPTY_PART) => saveMyPage(request("PATCH", { part, before }));
+  const live = async () => (await loadPublished(page.slug))!;
+  const mine = async () => (await (await myPage()).json()).data;
+  const paint = async (title = "Harbour", { width = 1300, permission = "yes", ...more }: Record<string, string | number> & { width?: number; permission?: string } = {}) => {
+    const png = await sharp({ create: { width, height: 100, channels: 3, background: "#456" } }).png().toBuffer();
+    const body = new FormData();
+    body.set("file", new File([new Uint8Array(png)], "a.png", { type: "image/png" }));
+    for (const [name, value] of Object.entries({ title, year: "2024", note: "38 x 56 cm", permission, ...more })) body.set(name, String(value));
+    return addPainting(new NextRequest("http://test.local/", { method: "POST", body }));
+  };
+  const idOf = async (answer: Response) => (await answer.json()).data.id as string;
+  const titles = async () => (await live()).profile.images.map((image) => image.title);
+  const undoLast = async () => undo(request("POST", { changeId: (await mine()).changes[0].id }));
+
+  it("is public at once, and staff work goes on as it was", async () => {
+    const before = await db.artistProfile.findUniqueOrThrow({ where: { id: page.profileId } });
+    expect((await save(words("I paint water.", { links: [{ platform: "instagram", url: "https://instagram.com/me" }] }))).status).toBe(200);
+    expect(await live()).toMatchObject({ statement: "I paint water.", owner: "artist", claimable: false });
+    expect((await live()).updatedAt.getTime()).toBeGreaterThan((await live()).publishedAt.getTime());
+    expect(await db.artistProfile.findUnique({ where: { id: page.profileId } })).toMatchObject({ state: "PUBLISHED", updatedAt: before.updatedAt });
+    expect((await db.artist.findUnique({ where: { id: page.artistId } }))?.socialLinks).toEqual({ instagram: "https://instagram.com/me" });
+  });
+
+  it("says when a representative keeps the page", async () => {
+    page = await verified("REPRESENTATIVE");
+    expect((await live()).owner).toBe("representative");
+  });
+
+  it("cannot touch anything else", async () => {
+    expect((await save({ ...EMPTY_PART, summary: "The greatest" })).status).toBe(400);
+    expect((await saveMyPage(request("PATCH", { part: EMPTY_PART, profileId: "x" }))).status).toBe(400);
+    expect((await live()).profile.summary).toBe("Paints harbours.");
+  });
+
+  it("is closed to people who do not keep a page, and to suspended owners", async () => {
+    await db.user.update({ where: { id: page.owner.id }, data: { suspendedAt: new Date() } });
+    expect((await save(words("Mine"))).status).toBe(403);
+    await signInAs("USER");
+    expect((await save(words("Mine"))).status).toBe(403);
+    expect((await paint()).status).toBe(403);
+    signOut();
+    expect((await myPage()).status).toBe(401);
+    expect((await live()).statement).toBe("");
+  });
+
+  it("refuses an older tab", async () => {
+    await save(words("First"));
+    expect((await save(words("From the old tab"))).status).toBe(409);
+    expect((await save(words("Second"), words("First"))).status).toBe(200);
+    expect((await live()).statement).toBe("Second");
+  });
+
+  it("stays when staff publish a new version", async () => {
+    await save(words("I paint water.", { links: [{ platform: "website", url: "https://new.example.org" }] }));
+    await paint();
+    await signInAs("APPROVER");
+    const at = () => params({ id: page.profileId });
+    const source = await db.profileSource.create({ data: { profileId: page.profileId, level: "PRESS", title: "Paper", url: SITE, readAt: new Date() } });
+    const text = { summary: "Paints rivers.", biography: [{ heading: "Life", text: `Grew up here.[source:${source.id}]` }], state: "IN_REVIEW" };
+    expect((await changeProfileRoute(request("PATCH", text), at())).status).toBe(200);
+    const { data } = await (await readProfile(request("GET"), at())).json();
+    expect(data.images).toEqual([]);
+    expect((await publish(request("POST", { seen: data.updatedAt }), at())).status).toBe(200);
+    expect(await live()).toMatchObject({ statement: "I paint water.", profile: { summary: "Paints rivers." } });
+    expect(await titles()).toEqual(["Harbour"]);
+    expect(JSON.stringify((await db.artistProfile.findUnique({ where: { id: page.profileId } }))?.published)).not.toContain("Harbour");
+    expect((await db.artist.findUnique({ where: { id: page.artistId } }))?.website).toBe("https://new.example.org");
+  });
+
+  it("disappears when the verification ends, and is not given to a new owner", async () => {
+    await save(words("I paint water.", { links: [{ platform: "website", url: "https://new.example.org" }] }));
+    await paint();
+    switchTo(page.staff);
+    await end(page.claimId);
+    expect(await live()).toMatchObject({ statement: "", owner: null, claimable: true });
+    expect(await titles()).toEqual([]);
+    expect((await db.artist.findUnique({ where: { id: page.artistId } }))?.website).toBeNull();
+    switchTo(page.owner);
+    expect((await save(words("Still me"))).status).toBe(403);
+
+    const next = await createUser();
+    const claimed = await openClaim(page.artistId, next.id);
+    switchTo(page.staff);
+    await approve(claimed.id);
+    switchTo(next);
+    expect(await mine()).toMatchObject({ part: EMPTY_PART, paintings: [], changes: [] });
+    expect((await save(words("New owner"))).status).toBe(200);
+    expect(await live()).toMatchObject({ statement: "New owner" });
+    expect(await titles()).toEqual([]);
+    expect((await undoLast()).status).toBe(200);
+    expect((await live()).statement).toBe("");
+  });
+
+  it("is removed with the account", async () => {
+    await save(words("I paint water."));
+    await paint();
+    const urls = await db.$transaction((tx) => forgetArtist(tx, page.owner.id));
+    expect(urls).toHaveLength(1);
+    expect(await db.profileImage.count()).toBe(0);
+    expect(await db.artistProfile.findFirst()).toMatchObject({ artistPart: null, artistPartBy: null });
+    expect(await db.profileChange.count({ where: { target: { startsWith: "artist:" } } })).toBe(0);
+  });
+
+  it("adds paintings with their right recorded", async () => {
+    expect((await paint("No permission", { permission: "" })).status).toBe(400);
+    expect((await paint("")).status).toBe(400);
+    expect((await paint("Future", { year: "2999" })).status).toBe(400);
+    expect(await files()).toEqual([]);
+    expect((await paint()).status).toBe(201);
+    expect(await db.profileImage.findFirst()).toMatchObject({
+      right: "ARTIST_PROVIDED", credit: "© Test Painter", artistUserId: page.owner.id, rightNote: expect.stringContaining("Added by the artist on"),
+    });
+    expect(await files()).toHaveLength(2);
+    expect((await live()).profile.images[0]).toMatchObject({ byArtist: true, title: "Harbour", note: "38 x 56 cm", licence: null });
+  });
+
+  it("shows at most 24 paintings", async () => {
+    const data = { profileId: page.profileId, artistUserId: page.owner.id, role: "PAINTING" as const, right: "ARTIST_PROVIDED" as const, url: "/uploads/profiles/x.webp", width: 900, height: 600, title: "P", credit: "© P" };
+    await db.profileImage.createMany({ data: Array.from({ length: 24 }, () => data) });
+    expect((await paint()).status).toBe(409);
+    expect(await files()).toEqual([]);
+  });
+
+  it("changes, orders and removes paintings, and each can be undone", async () => {
+    const [first, second] = [await idOf(await paint("One")), await idOf(await paint("Two"))];
+    const change = (id: string, body: object) => changePainting(request("PATCH", body), params({ id }));
+    expect((await change(second, { move: "earlier" })).status).toBe(200);
+    expect(await titles()).toEqual(["Two", "One"]);
+    await undoLast();
+    expect(await titles()).toEqual(["One", "Two"]);
+
+    expect((await change(first, { title: "Uno", credit: "Somebody else" })).status).toBe(400);
+    expect((await change(first, { title: "Uno" })).status).toBe(200);
+    await undoLast();
+    expect(await titles()).toEqual(["One", "Two"]);
+
+    expect((await change(first, { cover: true })).status).toBe(200);
+    expect((await live()).profile.images[0].cover).toBe(true);
+    expect((await removePainting(request("DELETE"), params({ id: first }))).status).toBe(200);
+    expect(await titles()).toEqual(["Two"]);
+    expect((await live()).profile.images.some((image) => image.cover)).toBe(false);
+    expect((await undoLast()).status).toBe(200);
+    expect(await titles()).toEqual(["One", "Two"]);
+    expect((await undoLast()).status).toBe(200);
+    expect(await titles()).toEqual(["Two"]);
+  });
+
+  it("refuses a narrow painting as the page header", async () => {
+    const id = await idOf(await paint("Small", { width: 900 }));
+    expect((await changePainting(request("PATCH", { cover: true }), params({ id }))).status).toBe(400);
+  });
+
+  it("deletes the files of paintings removed over 30 days ago", async () => {
+    const id = await idOf(await paint("Old"));
+    await removePainting(request("DELETE"), params({ id }));
+    expect(await files()).toHaveLength(2);
+    const { changes } = await mine();
+    await db.profileImage.updateMany({ data: { removedAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) } });
+    await paint("New");
+    expect(await files()).toHaveLength(2);
+    const answer = await undo(request("POST", { changeId: changes[0].id }));
+    expect([answer.status, (await answer.json()).error]).toEqual([409, "This painting is no longer stored"]);
+  });
+
+  it("undoes text, and the undo is in the history too", async () => {
+    await save(words("First"));
+    await save(words("Second"), words("First"));
+    await undoLast();
+    expect((await live()).statement).toBe("First");
+    expect((await mine()).changes).toHaveLength(3);
+    await undoLast();
+    expect((await live()).statement).toBe("Second");
+  });
+
+  it("keeps pages apart", async () => {
+    const id = await idOf(await paint("Mine"));
+    await save(words("Mine"));
+    const { changes } = await mine();
+    const other = await verified();
+    expect(other.profileId).not.toBe(page.profileId);
+    expect((await undo(request("POST", { changeId: changes[0].id }))).status).toBe(404);
+    expect((await changePainting(request("PATCH", { title: "Taken" }), params({ id }))).status).toBe(404);
+    expect((await removePainting(request("DELETE"), params({ id }))).status).toBe(404);
+    expect(await titles()).toEqual(["Mine"]);
+  });
+
+  it("lets staff undo a change and remove a painting for good, but not edit it", async () => {
+    await save(words("Buy my prints"));
+    const id = await idOf(await paint());
+    const { changes } = await mine();
+    const at = params({ id: page.profileId, imageId: id });
+    expect((await staffUndo(request("POST", { changeId: changes[1].id }), params({ id: page.profileId }))).status).toBe(403);
+    switchTo(page.staff);
+    expect((await staffUndo(request("POST", { changeId: changes[1].id }), params({ id: page.profileId }))).status).toBe(200);
+    expect((await live()).statement).toBe("");
+    expect((await staffChangeImage(request("PATCH", { title: "Changed" }), at)).status).toBe(404);
+    expect((await staffRemoveImage(request("DELETE"), at)).status).toBe(200);
+    expect(await titles()).toEqual([]);
+    expect(await files()).toEqual([]);
+    expect(await db.artistProfile.findFirst()).toMatchObject({ state: "PUBLISHED" });
+    switchTo(page.owner);
+    expect((await mine()).changes.map((change: { byStaff: boolean }) => change.byStaff)).toEqual([true, true, false, false]);
+    expect((await undoLast()).status).toBe(409);
+  });
+
+  it("limits how often an artist can save", async () => {
+    let last = EMPTY_PART;
+    const answers: number[] = [];
+    for (let i = 0; i < 61; i++) {
+      const next = words(`Version ${i}`);
+      answers.push((await save(next, last)).status);
+      last = next;
+    }
+    expect(answers.slice(0, 60).every((status) => status === 200)).toBe(true);
+    expect(answers[60]).toBe(429);
   });
 });

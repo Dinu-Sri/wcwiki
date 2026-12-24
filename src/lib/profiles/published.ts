@@ -1,4 +1,4 @@
-import type { FactEvidence, FactKind, ImageRight, Prisma, ProfileImageRole, ProfileKind, ProfileSource } from "@prisma/client";
+import type { FactEvidence, FactKind, ImageRight, Prisma, ProfileImage, ProfileImageRole, ProfileKind, ProfileSource } from "@prisma/client";
 import { smallImageUrl } from "./image-rules";
 import { assessFact } from "./rules";
 import { type BiographySection, parseBiography, parseQuestions, type ProfileQuestion, sourceIdsIn } from "./text";
@@ -7,7 +7,8 @@ import type { FactValue } from "./values";
 /** Everything needed to build the public copy, in the order it is shown. */
 export const fullProfile = {
   sources: { orderBy: { createdAt: "asc" } },
-  images: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
+  // The artist's own paintings go live without staff, so they are never part of the reviewed copy.
+  images: { where: { artistUserId: null }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
   facts: {
     orderBy: [{ kind: "asc" }, { position: "asc" }, { createdAt: "asc" }],
     include: { evidence: { include: { source: true }, orderBy: { id: "asc" } } },
@@ -24,6 +25,8 @@ export type PublishedFact = {
   /** Numbers of the sources, counted from 1. */
   sources: number[];
   others: { value: string; sources: number[] }[];
+  /** Added by the verified artist, not by staff. */
+  byArtist?: true;
 };
 export type PublishedSource = Pick<ProfileSource, "title" | "publisher" | "author" | "url" | "isbn" | "archivedUrl" | "publishedOn"> & {
   readAt: string;
@@ -43,6 +46,7 @@ export type PublishedImage = {
   licence: string | null;
   note: string | null;
   cover: boolean;
+  byArtist?: true;
 };
 export type PublishedProfile = {
   version: 1;
@@ -58,6 +62,13 @@ export type PublishedProfile = {
 
 const verdictOf = (fact: FullProfile["facts"][number], kind: ProfileKind) =>
   assessFact({ kind: fact.kind, value: fact.value as FactValue }, kind, fact.evidence);
+
+export const publicImage = (image: ProfileImage): PublishedImage => ({
+  id: image.id, role: image.role, right: image.right, url: image.url, smallUrl: smallImageUrl(image),
+  width: image.width, height: image.height, title: image.title, year: image.year, credit: image.credit,
+  sourceUrl: image.sourceUrl, licence: image.right === "OPEN_LICENCE" ? image.rightNote : null, note: image.note, cover: image.cover,
+  ...(image.artistUserId && { byArtist: true as const }),
+});
 
 /**
  * The copy visitors see. Every field is named here on purpose: quotes, permission
@@ -90,12 +101,7 @@ export function buildPublished(profile: FullProfile): PublishedProfile {
   });
 
   const questions = (parseQuestions(profile.questions) ?? []).map(({ question, answer }) => ({ question, answer: numbered(answer) }));
-  const images = profile.images.filter((image) => !image.hiddenAt).map((image): PublishedImage => ({
-    id: image.id, role: image.role, right: image.right, url: image.url, smallUrl: smallImageUrl(image),
-    width: image.width, height: image.height, title: image.title, year: image.year, credit: image.credit,
-    sourceUrl: image.sourceUrl, licence: image.right === "OPEN_LICENCE" ? image.rightNote : null,
-    note: image.note && numbered(image.note), cover: image.cover,
-  }));
+  const images = profile.images.filter((image) => !image.hiddenAt).map((image) => ({ ...publicImage(image), note: image.note && numbered(image.note) }));
 
   const sources = [...numbers.keys()].map((id): PublishedSource => {
     const { title, publisher, author, url, isbn, archivedUrl, publishedOn, readAt } = byId.get(id)!;

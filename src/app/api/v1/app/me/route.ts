@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { appError, appOkPrivate } from "@/lib/app-api";
 import { loadAppUser, requireAppUser, serializeMe } from "@/lib/app-auth";
 import { forgetArtist } from "@/lib/profiles/claims";
+import { deleteProfileImage } from "@/lib/profiles/images";
 import { slugify } from "@/lib/utils";
 
 export async function GET(req: NextRequest) {
@@ -76,8 +77,8 @@ export async function DELETE(req: NextRequest) {
 
   try {
     const stamp = auth.id.slice(0, 10);
-    await db.$transaction(async (tx) => {
-      await forgetArtist(tx, auth.id);
+    const images = await db.$transaction(async (tx) => {
+      const found = await forgetArtist(tx, auth.id);
       await tx.refreshToken.deleteMany({ where: { userId: auth.id } });
       await tx.communityArtwork.deleteMany({ where: { authorId: auth.id } });
       await tx.communityFollow.deleteMany({
@@ -111,7 +112,9 @@ export async function DELETE(req: NextRequest) {
           mediaInterests: [],
         },
       });
+      return found;
     });
+    await Promise.all(images.map(deleteProfileImage));
     return appOkPrivate({ deleted: true });
   } catch (error) {
     console.error("[app/me DELETE]", error);

@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { lastChange } from "@/lib/profiles/wording";
 import { db } from "@/lib/db";
 
 const locales = ["en", "zh", "ja", "ko", "es", "fr", "ru", "tr", "ta", "si"] as const;
@@ -93,11 +94,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
   // Artist pages
   const artists = await db.artist.findMany({
-    select: { slug: true, updatedAt: true, profile: { select: { publishedAt: true } } },
+    select: { slug: true, updatedAt: true, connectedUserId: true, profile: { select: { publishedAt: true, artistPartAt: true } } },
   });
   const artistPages: MetadataRoute.Sitemap = artists.map((artist) => ({
     url: `${baseUrl}/artists/${artist.slug}`,
-    lastModified: artist.profile?.publishedAt ?? artist.updatedAt,
+    lastModified: artist.profile?.publishedAt ? lastChange(artist.profile.publishedAt, artist.connectedUserId ? artist.profile.artistPartAt : null) : artist.updatedAt,
     changeFrequency: "weekly" as const,
     priority: 0.8,
     // Published profiles are written in English only for now, so every language points to one page.

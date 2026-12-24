@@ -185,7 +185,7 @@ describe("wording", () => {
 describe("search data", () => {
   const schemas = (more: Partial<FullProfile>) => {
     const copy = buildPublished(profile(more));
-    return profileSchemas({ slug: "turner", profile: copy, firstPublishedAt: when, publishedAt: new Date("2026-03-04T00:00:00Z") }, "https://wiki.test");
+    return profileSchemas({ slug: "turner", profile: copy, firstPublishedAt: when, updatedAt: new Date("2026-03-04T00:00:00Z") }, "https://wiki.test");
   };
   const person = (more: Partial<FullProfile>) => (schemas(more)[0] as { mainEntity: Record<string, unknown> }).mainEntity;
   const paintings = (more: Partial<FullProfile>) => schemas(more).filter((item) => item["@type"] === "VisualArtwork");

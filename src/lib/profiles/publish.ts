@@ -1,6 +1,7 @@
 import { type Artist, Prisma } from "@prisma/client";
 import { removeArtist, syncArtist } from "@/lib/search/sync";
 import { db } from "@/lib/db";
+import { partOf, withArtistLinks } from "./artist-part";
 import { addMissingSmallCopies } from "./images";
 import { buildPublished, type FullProfile, fullProfile, type PublishedProfile, publishProblems } from "./published";
 import { recordChange, Refusal, changeProfile } from "./staff";
@@ -24,14 +25,19 @@ export async function loadFull(tx: Tx, id: string): Promise<FullProfile> {
   return { ...profile, openRemovals };
 }
 
+/** Links for lists, search and the mobile app. */
+export function linkFields(copy: PublishedProfile) {
+  const links = Object.fromEntries(ofKind(copy, "LINK").map((fact) => [String(fact.value.platform), String(fact.value.url)]));
+  const { website = null, ...socialLinks } = links;
+  return { website: website as string | null, socialLinks };
+}
+
 function artistFields(copy: PublishedProfile) {
   const value = (kind: "NATIONALITY" | "BIRTH" | "DEATH") => ofKind(copy, kind)[0]?.value;
   const year = (kind: "BIRTH" | "DEATH") => {
     const date = value(kind)?.date;
     return date ? Number(String(date).slice(0, 4)) : null;
   };
-  const links = Object.fromEntries(ofKind(copy, "LINK").map((fact) => [String(fact.value.platform), String(fact.value.url)]));
-  const { website = null, ...socialLinks } = links;
   // A permission may cover the artist's page only, not every list on the site.
   const portrait = copy.images.find((image) => image.role === "PORTRAIT" && image.right !== "PERMITTED")?.url;
   return {
@@ -40,8 +46,7 @@ function artistFields(copy: PublishedProfile) {
     nationality: value("NATIONALITY") ? String(value("NATIONALITY")!.text) : null,
     birthYear: year("BIRTH"),
     deathYear: year("DEATH"),
-    website: website as string | null,
-    socialLinks,
+    ...linkFields(copy),
     ...(portrait && { image: portrait }),
   };
 }
@@ -51,7 +56,7 @@ const forDatabase = ({ socialLinks, ...fields }: ArtistFields) => ({
 });
 
 /** Search is a copy. If it is down, the page is still published and the next reindex catches up. */
-async function updateSearch(work: () => Promise<unknown>) {
+export async function updateSearch(work: () => Promise<unknown>) {
   try {
     await work();
   } catch (error) {
@@ -77,7 +82,9 @@ export async function publishProfile(id: string, userId: string, seen: unknown) 
     if (artistId) {
       const artist = await tx.artist.findUniqueOrThrow({ where: { id: artistId } });
       before = Object.fromEntries(ARTIST_FIELDS.map((name) => [name, artist[name]])) as ArtistFields;
-      await tx.artist.update({ where: { id: artistId }, data: fields });
+      // Lists show the links the artist chose, as the page does.
+      const links = linkFields(withArtistLinks(copy, partOf(profile, artist.connectedUserId)));
+      await tx.artist.update({ where: { id: artistId }, data: { ...fields, ...links } });
     } else {
       // The address was free when the draft began, but an artist may have been added since.
       if (await tx.artist.findUnique({ where: { slug: profile.slug } })) {
