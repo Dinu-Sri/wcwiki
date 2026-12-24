@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ErrorText, FieldsForm } from "./FieldsForm";
+import { ReportsPanel } from "./ReportsPanel";
 import { sendToProfiles } from "./send";
 
-type Row = { id: string; name: string; kind: ProfileKind; state: ProfileState; facts: number; blocked: number };
+type Row = { id: string; name: string; kind: ProfileKind; state: ProfileState; live: boolean; facts: number; blocked: number };
 
 const STATES: Record<ProfileState, string> = { DRAFT: "Draft", IN_REVIEW: "In review", PUBLISHED: "Published" };
 
@@ -32,6 +33,7 @@ export function ProfileList({ artists }: { artists: { id: string; name: string }
   return (
     <div className="max-w-4xl space-y-8">
       <h1 className="text-2xl font-bold text-foreground">Artist profiles</h1>
+      <ReportsPanel />
       <div className="grid gap-4 md:grid-cols-2">
         <section className="p-4 bg-card border border-border rounded-lg space-y-3">
           <h2 className="font-semibold text-foreground">New artist</h2>
@@ -68,7 +70,7 @@ export function ProfileList({ artists }: { artists: { id: string; name: string }
                 <tr key={row.id} className="border-b border-border">
                   <td className="py-3 pr-4"><Link href={`/admin/profiles/${row.id}`} className="text-primary underline">{row.name}</Link></td>
                   <td className="py-3 pr-4">{row.kind === "LIVING" ? "Living" : "Historical"}</td>
-                  <td className="py-3 pr-4">{STATES[row.state]}</td>
+                  <td className="py-3 pr-4">{row.live && row.state !== "PUBLISHED" ? `Published, with changes ${row.state === "IN_REVIEW" ? "in review" : "in draft"}` : STATES[row.state]}</td>
                   <td className="py-3">{row.facts}{row.blocked ? ` (${row.blocked} without enough sources)` : ""}</td>
                 </tr>
               ))}

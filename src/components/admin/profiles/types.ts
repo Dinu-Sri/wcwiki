@@ -15,7 +15,10 @@ export type FactItem = Omit<Sent<ProfileFact>, "value"> & {
   evidence: (Sent<FactEvidence> & { source: SourceItem })[];
 };
 export type ImageItem = Sent<ProfileImage>;
-export type ProfileItem = Omit<Sent<ArtistProfile>, "biography" | "questions"> & {
+export type ProfileItem = Omit<Sent<ArtistProfile>, "biography" | "questions" | "published" | "artistBefore"> & {
+  live: boolean;
+  /** What still stops publishing. */
+  problems: string[];
   biography: BiographySection[];
   questions: ProfileQuestion[];
   sources: SourceItem[];

@@ -28,12 +28,13 @@ function Rows({ heading, facts }: { heading?: string; facts: PublishedFact[] }) 
       <ul className={styles.record}>
         {newestFirst(facts).map((fact) => {
           const name = String(fact.value[NAMES[fact.kind as keyof typeof NAMES]]);
+          const detail = detailOf(fact);
           return (
             <li key={fact.id}>
               <span className={styles.year}>{fact.value.year}</span>
               <div>
                 <strong>{fact.value.url ? <a href={String(fact.value.url)} rel="noopener">{name}</a> : name}</strong>
-                <p>{detailOf(fact)}<FactSources fact={fact} /></p>
+                {detail ? <p>{detail}<FactSources fact={fact} /></p> : <FactSources fact={fact} />}
               </div>
             </li>
           );

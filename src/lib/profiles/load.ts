@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
-import type { PublishedProfile } from "./published";
+import { loadFull } from "./publish";
+import { buildPublished, type PublishedProfile } from "./published";
 
 export type LivePage = {
   slug: string;
@@ -37,5 +38,18 @@ export async function loadPublished(slug: string): Promise<LivePage | null> {
     publishedAt: profile.publishedAt,
     claimable: copy.kind === "LIVING" && !artist.connectedUserId,
     paintings: artist.paintings,
+  };
+}
+
+/** What the page would look like if it were published now. For staff only. */
+export async function loadPreview(id: string): Promise<LivePage> {
+  const full = await db.$transaction((tx) => loadFull(tx, id));
+  const paintings = full.artistId
+    ? await db.painting.findMany({ where: { artistId: full.artistId }, select: { title: true, slug: true, year: true }, orderBy: [{ year: "asc" }, { title: "asc" }] })
+    : [];
+  const now = new Date();
+  return {
+    slug: full.slug, profile: buildPublished(full), firstPublishedAt: full.firstPublishedAt ?? now, publishedAt: now,
+    claimable: full.kind === "LIVING", paintings,
   };
 }

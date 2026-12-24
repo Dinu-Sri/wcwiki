@@ -98,7 +98,7 @@ export function timeline(copy: PublishedProfile): TimelineEntry[] {
   const entries = copy.facts.flatMap((fact): TimelineEntry[] => {
     const { kind, value } = fact;
     const entry = (year: unknown, text: string) => (year ? [{ year: Number(year), text, fact }] : []);
-    if (kind === "EVENT") return entry(value.year, String(value.text));
+    if (kind === "EVENT") return entry(value.year, String(value.text).trim().replace(/([^.!?])$/, "$1."));
     if (copy.kind === "LIVING") return [];
     switch (kind) {
       case "BIRTH": return entry(String(value.date).slice(0, 4), lifeEvent("Born", value));

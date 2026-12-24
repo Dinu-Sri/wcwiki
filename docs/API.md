@@ -638,11 +638,13 @@ These routes use the website session, not an API key. They answer 401 without a 
 
 | Method | Path under `/api/admin/profiles` | Notes |
 |---|---|---|
-| GET | `/` | All profiles with `facts` and `blocked` counts |
+| GET | `/` | All profiles with `live`, and `facts` and `blocked` counts |
 | POST | `/` | `{ artistId }` or `{ name, kind }`. `kind` is `LIVING` or `HISTORICAL` |
-| GET | `/{id}` | Sources, images, and facts with evidence and `verdict` |
+| GET | `/{id}` | Sources, images, facts with evidence and `verdict`, `live`, and `problems` that stop publishing |
 | PATCH | `/{id}` | Any of `name`, `kind`, `summary`, `biography`, `questions`, `state` (`DRAFT` or `IN_REVIEW`). Optional `before` holds the text the writer started from: 409 if it was replaced since. Text names a source as `[source:<id>]` |
-| DELETE | `/{id}` | Removes the profile, its history and its image files. 409 when published |
+| DELETE | `/{id}` | Removes the profile, its history and its image files. 409 while the page is public |
+| POST | `/{id}/publish` | `{ seen }`, the `updatedAt` of the profile on screen. Makes the profile public. 409 when it is not in review, has changed or, with `reasons`, is not ready |
+| DELETE | `/{id}/publish` | `{ reason }`. Takes the page down and restores the artist details from before |
 | POST | `/{id}/sources` | `level` (`OFFICIAL`, `BOOK`, `PRESS`, `ARTIST`, `LEAD`), `title`, `readAt`, and `url` or `isbn`. Optional `publisher`, `author`, `publishedOn`, `archivedUrl`, `originGroup`. The same page, the same book, or a shared `originGroup` (another source's ID or any name) counts as one source |
 | PATCH / DELETE | `/{id}/sources/{sourceId}` | DELETE gives 409 while the text uses the source |
 | POST | `/{id}/facts` | `{ kind, value }`. The fields of each kind are in `src/lib/profiles/values.ts` |
@@ -650,7 +652,17 @@ These routes use the website session, not an API key. They answer 401 without a 
 | POST | `/{id}/facts/{factId}/evidence` | `sourceId`, `stance` (`SUPPORTS` or `CONTRADICTS`), `quote`. Optional `locator`, `otherValue`, `originalRecord` |
 | DELETE | `/{id}/facts/{factId}/evidence/{evidenceId}` | |
 | POST | `/{id}/images` | Form data: `file` (10 MB at most) and `details` as JSON. 409 after 8 commentary images |
-| PATCH / DELETE | `/{id}/images/{imageId}` | The right cannot change. Remove the image and add it again |
+| PATCH / DELETE | `/{id}/images/{imageId}` | The right cannot change. Remove the image and add it again. `{ cover }` alone chooses the page header: a free painting at least 1200 px wide |
+
+Visitors report problems, and staff answer them:
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/profile-reports` | No session needed. `{ slug, kind, message, name?, email? }`. `kind` is `MISTAKE`, or `REMOVE_IMAGE` with `imageId` and `email`, which hides a commentary image at once unless staff already kept it. 429 after 5 reports an hour from one address, or 20 open reports on one page |
+| GET | `/api/admin/profile-reports` | Staff only. Open reports, oldest first |
+| PATCH | `/api/admin/profile-reports/{id}` | Staff only. `{ action }`: `close` for a mistake, `keep` or `remove` for an image |
+
+While an artist has a published profile, `/api/edits`, approving an older proposal, and `PATCH` or `DELETE /api/v1/artists/{id}` answer 409.
 
 ---
 

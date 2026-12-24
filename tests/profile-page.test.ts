@@ -158,7 +158,7 @@ describe("wording", () => {
   it("puts a historical life in year order", () => {
     const copy = buildPublished(profile({
       facts: [
-        facts.died, fact("EVENT", { year: 1842, text: "Paints the Rigi." }, [[paper]]), facts.born,
+        facts.died, fact("EVENT", { year: 1842, text: "Paints the Rigi" }, [[paper]]), facts.born,
         fact("TRAINING", { institution: "Royal Academy Schools", startYear: 1789 }, [[paper]]),
         fact("TRAINING", { institution: "Undated school" }, [[paper]]),
       ],

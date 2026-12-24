@@ -2,7 +2,7 @@
 
 import type { ImageRight } from "@prisma/client";
 import { useId, useState } from "react";
-import { MAX_COMMENTARY_IMAGES, MIN_COMMENTARY_NOTE } from "@/lib/profiles/image-rules";
+import { canBeCover, MAX_COMMENTARY_IMAGES, MIN_COMMENTARY_NOTE } from "@/lib/profiles/image-rules";
 import { ActionButton } from "./ActionButton";
 import { FieldsForm, type FormField, inputClass, quietButtonClass } from "./FieldsForm";
 import type { ImageItem, ProfileItem, Send } from "./types";
@@ -58,7 +58,12 @@ function ImageRow({ image, send }: { image: ImageItem; send: Send }) {
             <p className="font-medium text-foreground">{image.title}{image.year ? `, ${image.year}` : ""}</p>
             <p className="text-sm text-muted">{image.credit}. {RIGHT_NAMES[image.right]}{image.role === "PORTRAIT" ? ". Portrait" : ""}</p>
             {image.note ? <p className="text-sm text-foreground">{image.note}</p> : null}
+            {image.cover ? <p className="text-sm font-medium text-foreground">Page header</p> : null}
+            {image.hiddenAt ? <p className="text-sm text-foreground">Hidden from visitors: someone asked us to remove it. Answer the request on the Artist profiles page.</p> : null}
             <div className="flex flex-wrap gap-2">
+              {canBeCover(image) ? (
+                <ActionButton action={() => send("PATCH", path, { cover: !image.cover })}>{image.cover ? "Stop using as page header" : "Use as page header"}</ActionButton>
+              ) : null}
               <button type="button" onClick={() => setEditing(true)} className={quietButtonClass}>Edit</button>
               <ActionButton confirm="Delete this image?" action={() => send("DELETE", path)}>Delete</ActionButton>
             </div>

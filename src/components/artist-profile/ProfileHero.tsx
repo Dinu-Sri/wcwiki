@@ -65,7 +65,7 @@ export function ProfileHero({ page }: { page: LivePage }) {
     <>
       <picture>
         {cover.smallUrl ? <source media="(max-width: 767px)" srcSet={cover.smallUrl} /> : null}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
+        { }
         <img src={cover.url} alt={cover.title} width={cover.width} height={cover.height} fetchPriority="high" className={styles.cover} />
       </picture>
       <div className={styles.wrap}>

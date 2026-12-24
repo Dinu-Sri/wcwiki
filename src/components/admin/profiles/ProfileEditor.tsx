@@ -6,6 +6,7 @@ import { ActionButton } from "./ActionButton";
 import { ErrorText, FieldsForm, quietButtonClass } from "./FieldsForm";
 import { FactsPanel } from "./FactsPanel";
 import { ImagesPanel } from "./ImagesPanel";
+import { PublishPanel } from "./PublishPanel";
 import { sendToProfiles } from "./send";
 import { SourcesPanel } from "./SourcesPanel";
 import type { ProfileItem, Send } from "./types";
@@ -57,14 +58,13 @@ export function ProfileEditor({ id }: { id: string }) {
 
   if (!profile) return error ? <ErrorText>{error}</ErrorText> : <p className="text-muted">Loading…</p>;
   const living = profile.kind === "LIVING";
-  const inReview = profile.state === "IN_REVIEW";
 
   return (
     <div className="max-w-4xl space-y-6">
       <header className="space-y-3">
         <h1 className="text-2xl font-bold text-foreground">{profile.name}</h1>
         <p className="text-sm text-muted">
-          {living ? "Living artist" : "Historical artist"}. {inReview ? "In review" : "Draft"}. Visitors cannot see this profile yet.
+          {living ? "Living artist" : "Historical artist"}. {{ DRAFT: "Draft", IN_REVIEW: "In review", PUBLISHED: "Published" }[profile.state]}.
         </p>
         {renaming ? (
           <FieldsForm fields={[{ name: "name", label: "Artist name", type: "text", required: true }]} initial={{ name: profile.name }}
@@ -72,18 +72,18 @@ export function ProfileEditor({ id }: { id: string }) {
         ) : null}
         <div className="flex flex-wrap gap-2">
           {renaming ? null : <button type="button" onClick={() => setRenaming(true)} className={quietButtonClass}>Rename</button>}
-          <ActionButton action={() => send("PATCH", "", { state: inReview ? "DRAFT" : "IN_REVIEW" })}>
-            {inReview ? "Return to draft" : "Send to review"}
-          </ActionButton>
           <ActionButton action={() => send("PATCH", "", { kind: living ? "HISTORICAL" : "LIVING" })}>
             {living ? "Change to historical artist" : "Change to living artist"}
           </ActionButton>
-          <ActionButton action={remove} confirm="Delete this profile with its facts, sources, images and writing? This cannot be undone.">
-            Delete profile
-          </ActionButton>
+          {profile.live ? null : (
+            <ActionButton action={remove} confirm="Delete this profile with its facts, sources, images and writing? This cannot be undone.">
+              Delete profile
+            </ActionButton>
+          )}
         </div>
         <ErrorText>{error}</ErrorText>
       </header>
+      <PublishPanel profile={profile} send={send} />
 
       <div role="tablist" aria-label="Profile parts" className="flex flex-wrap gap-1 border-b border-border">
         {TABS.map(({ name }, index) => (
