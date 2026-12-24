@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
   // to the body later, where crawlers that run no scripts do not look.
   htmlLimitedBots: /.*/,
   eslint: { ignoreDuringBuilds: true },
+  // PDFKit reads its own files, and the fonts are read when a card or PDF is made.
+  serverExternalPackages: ["pdfkit"],
+  outputFileTracingIncludes: { "/api/artists/*/*": ["./assets/fonts/*.ttf"] },
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [

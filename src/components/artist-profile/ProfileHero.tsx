@@ -1,20 +1,14 @@
 import Link from "next/link";
 import type { LivePage } from "@/lib/profiles/load";
 import type { PublishedImage } from "@/lib/profiles/published";
-import { artistLinks, formatDate, keeperName, lifeLine } from "@/lib/profiles/wording";
+import { ownerLine } from "@/lib/profiles/share";
+import { artistLinks, captionOf, creditOf, formatDate, keeperName, lifeLine } from "@/lib/profiles/wording";
 import styles from "./artist-profile.module.css";
 import { SourcedText } from "./SourcedText";
 
 const LINK_NAMES: Record<string, string> = {
   website: "Website", instagram: "Instagram", facebook: "Facebook", youtube: "YouTube", x: "X", pinterest: "Pinterest", behance: "Behance",
 };
-
-export const licenceLine = (image: PublishedImage) =>
-  image.right === "PUBLIC_DOMAIN" ? "Public domain" : image.right === "OPEN_LICENCE" ? image.licence : null;
-export const captionOf = ({ title, year }: PublishedImage) => (year ? `${title}, ${year}` : title);
-/** Credit and licence, each ending in one full stop. */
-export const creditOf = (image: PublishedImage) =>
-  [image.credit, licenceLine(image)].filter(Boolean).map((text) => `${String(text).replace(/\.$/, "")}.`).join(" ");
 
 function Portrait({ image, className }: { image: PublishedImage; className: string }) {
   return (
@@ -34,7 +28,7 @@ function Badge({ owner }: { owner: "artist" | "representative" }) {
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <circle cx="12" cy="12" r="10" /><path d="m7.5 12.5 3 3 6-6.5" />
       </svg>
-      {owner === "artist" ? "Verified by the artist" : "Kept by the artist's representative"}
+      {ownerLine(owner)}
     </p>
   );
 }

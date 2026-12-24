@@ -1,25 +1,10 @@
 import type { ReactNode } from "react";
-import type { PublishedFact, PublishedProfile } from "@/lib/profiles/published";
+import { careerParts, careerTitle, newestFirst, pressTitle, recordOf } from "@/lib/profiles/career";
+import type { PublishedFact } from "@/lib/profiles/published";
 import type { LivePage } from "@/lib/profiles/load";
-import { formatDays, ofKind } from "@/lib/profiles/wording";
+import { formatDays } from "@/lib/profiles/wording";
 import styles from "./artist-profile.module.css";
 import { FactSources } from "./SourcedText";
-
-const newestFirst = (facts: PublishedFact[]) => [...facts].sort((a, b) => Number(b.value.year ?? 0) - Number(a.value.year ?? 0));
-
-const NAMES = { AWARD: "title", EXHIBITION: "title", BOOK: "title", PRESS: "title", TEACHING: "title", MEMBERSHIP: "organisation" } as const;
-
-function detailOf({ kind, value }: PublishedFact) {
-  const parts = {
-    AWARD: [value.organisation, value.place],
-    MEMBERSHIP: [value.role],
-    EXHIBITION: [value.venue, value.place, value.solo && "solo exhibition"],
-    BOOK: [value.publisher, value.isbn && `ISBN ${value.isbn}`],
-    PRESS: [value.publication],
-    TEACHING: [value.organisation, value.place],
-  }[kind as keyof typeof NAMES];
-  return parts.filter(Boolean).join(", ");
-}
 
 function Rows({ heading, facts }: { heading?: string; facts: PublishedFact[] }) {
   if (!facts.length) return null;
@@ -28,8 +13,7 @@ function Rows({ heading, facts }: { heading?: string; facts: PublishedFact[] }) 
       {heading ? <h3 className={styles.subheading}>{heading}</h3> : null}
       <ul className={styles.record}>
         {newestFirst(facts).map((fact) => {
-          const name = String(fact.value[NAMES[fact.kind as keyof typeof NAMES]]);
-          const detail = detailOf(fact);
+          const { name, detail } = recordOf(fact);
           return (
             <li key={fact.id}>
               <span className={styles.year}>{fact.value.year}</span>
@@ -50,19 +34,6 @@ const Section = ({ id, title, tone, children }: { id: string; title: string; ton
     <div className={`${styles.wrap} ${styles.block}`}><h2 className={styles.heading}>{title}</h2>{children}</div>
   </section>
 );
-
-export function careerParts(copy: PublishedProfile) {
-  // A historical timeline already lists dated awards, and key facts list memberships.
-  const awards = copy.kind === "HISTORICAL" ? ofKind(copy, "AWARD").filter((fact) => !fact.value.year) : ofKind(copy, "AWARD", "MEMBERSHIP");
-  return { awards, exhibitions: ofKind(copy, "EXHIBITION"), teaching: ofKind(copy, "TEACHING"), books: ofKind(copy, "BOOK"), press: ofKind(copy, "PRESS") };
-}
-
-export function careerTitle({ awards, exhibitions }: ReturnType<typeof careerParts>) {
-  return awards.length && exhibitions.length ? "Awards and exhibitions" : awards.length ? "Awards and honours" : exhibitions.length ? "Exhibitions" : null;
-}
-export function pressTitle({ books, press }: ReturnType<typeof careerParts>) {
-  return books.length && press.length ? "Press and books" : books.length ? "Books" : press.length ? "Press" : null;
-}
 
 function Workshops({ workshops }: { workshops: LivePage["workshops"] }) {
   if (!workshops.length) return null;

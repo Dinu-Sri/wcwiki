@@ -2,19 +2,19 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
+import { careerParts, careerTitle, pressTitle } from "@/lib/profiles/career";
 import type { LivePage } from "@/lib/profiles/load";
-import { FACT_NAMES, factText, formatDate, keeperName, keyFacts, timeline } from "@/lib/profiles/wording";
+import { pageAddress, qrCode, shareTitle } from "@/lib/profiles/share";
+import { FACT_NAMES, factText, formatDate, keeperName, keyFacts, otherText, timeline } from "@/lib/profiles/wording";
 import styles from "./artist-profile.module.css";
-import { careerParts, CareerSections, careerTitle, pressTitle } from "./CareerSections";
+import { CareerSections } from "./CareerSections";
 import { display } from "./fonts";
 import { contactLink, ProfileHero } from "./ProfileHero";
 import { ProfilePaintings } from "./ProfilePaintings";
 import { ProfileSources } from "./ProfileSources";
 import { ReportForm } from "./ReportForm";
+import { ShareBar } from "./ShareBar";
 import { Cites, FactSources, Paragraphs } from "./SourcedText";
-
-/** Dates from sources that disagree are typed as "1776" or "1776-05-02". */
-const otherText = (value: string) => (/^\d{4}(-\d{2}){0,2}$/.test(value) ? formatDate(value) : value);
 
 function sectionsOf({ profile: copy, workshops }: LivePage, events: number) {
   const career = careerParts(copy);
@@ -53,11 +53,11 @@ export function ArtistProfilePage({ page, preview, isOwner }: { page: LivePage; 
 
         <ProfileHero page={page} isOwner={isOwner} />
 
-        <div className={styles.bar}>
-          <nav aria-label="On this page" className={styles.wrap}>
+        <ShareBar url={pageAddress(slug)} title={shareTitle(page)} qr={qrCode(pageAddress(slug))} pdf={`/api/artists/${slug}/pdf`} preview={preview}>
+          <nav aria-label="On this page">
             {sectionsOf(page, events.length).map(([id, name]) => <a key={id} href={`#${id}`}>{name}</a>)}
           </nav>
-        </div>
+        </ShareBar>
 
         {statement ? (
           <figure className={`${styles.wrap} ${styles.statement}`}>

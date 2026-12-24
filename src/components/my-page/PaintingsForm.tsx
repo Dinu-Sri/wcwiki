@@ -44,7 +44,7 @@ function AddPainting({ change }: { change: Change }) {
       <p className="text-sm text-muted">10 MB at most. We store a copy up to 1,920 px on its longest side, which visitors can open.</p>
       <label className="flex items-start gap-2 text-sm text-foreground">
         <input type="checkbox" name="permission" value="yes" required className="mt-1" />
-        The artist of this page painted this, and wcWIKI may show it here.
+        The artist of this page painted this. wcWIKI may show it on this page, in its link previews and in its PDF.
       </label>
       <ErrorText>{error}</ErrorText>
       <button type="submit" disabled={saving} className={buttonClass}>{saving ? "Adding…" : "Add painting"}</button>

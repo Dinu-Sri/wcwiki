@@ -328,6 +328,22 @@ test("an artist claims and keeps their page", async ({ page: staff, browser }) =
 
   await visitor.goto("/artists/claimed-painter");
   await expect(visitor.getByText("Verified by the artist")).toBeVisible();
+
+  await expect(visitor.getByLabel("Link to this page")).toBeHidden();
+  await visitor.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(visitor.getByLabel("Link to this page")).toHaveValue(/\/artists\/claimed-painter$/);
+  await visitor.getByRole("button", { name: "Copy link" }).click();
+  await expect(visitor.getByText(/^Link copied\.|^Copy the marked link/)).toBeVisible();
+  await expect(visitor.getByRole("link", { name: /Share on WhatsApp/ })).toHaveAttribute("href", /claimed-painter/);
+  await visitor.getByRole("button", { name: "QR code" }).click();
+  await expect(visitor.getByRole("img", { name: /QR code for/ })).toBeVisible();
+  await visitor.getByRole("button", { name: "Close", exact: true }).click();
+  const download = visitor.waitForEvent("download");
+  await visitor.getByRole("link", { name: "Save as PDF" }).click();
+  expect((await download).suggestedFilename()).toBe("claimed-painter.pdf");
+  const preview = await visitor.locator('meta[property="og:image"]').getAttribute("content");
+  const picture = await visitor.request.get(new URL(preview!).pathname + new URL(preview!).search);
+  expect([picture.status(), picture.headers()["content-type"]]).toEqual([200, "image/jpeg"]);
   await expect(visitor.getByText("I paint what the tide leaves.")).toBeVisible();
   await expect(visitor.getByText("Harbour light")).toBeVisible();
   await expect(visitor.getByRole("button", { name: "Enlarge Low tide" })).toBeVisible();

@@ -10,6 +10,8 @@ export * from "./image-rules";
 const MAX_SIDE = 1920;
 const folder = () => path.join(process.env.UPLOAD_DIR || "./uploads", "profiles");
 
+export const profileImageFile = (url: string) => path.join(folder(), path.basename(url));
+
 /** Save a smaller WebP copy. The original is not kept. */
 export async function saveProfileImage(buffer: Buffer, right: ImageRight) {
   const side = right === "COMMENTARY" ? COMMENTARY_MAX_SIDE : MAX_SIDE;

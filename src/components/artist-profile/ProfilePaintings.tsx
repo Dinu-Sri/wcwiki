@@ -1,10 +1,9 @@
 import type { CSSProperties } from "react";
 import type { LivePage } from "@/lib/profiles/load";
 import type { PublishedImage } from "@/lib/profiles/published";
-import { keeperName } from "@/lib/profiles/wording";
+import { captionOf, creditOf, keeperName } from "@/lib/profiles/wording";
 import styles from "./artist-profile.module.css";
 import { EnlargeImage } from "./EnlargeImage";
-import { captionOf, creditOf } from "./ProfileHero";
 import { ReportForm } from "./ReportForm";
 import { Paragraphs } from "./SourcedText";
 

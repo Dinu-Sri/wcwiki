@@ -7,7 +7,8 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: "/",
+        // Networks that show link previews follow these rules too.
+        allow: ["/", "/api/og", "/api/artists/*/card"],
         disallow: ["/api/", "/admin/", "/dashboard/"],
       },
       {

@@ -1,5 +1,5 @@
 import type { FactKind } from "@prisma/client";
-import type { PublishedFact, PublishedProfile } from "./published";
+import type { PublishedFact, PublishedImage, PublishedProfile } from "./published";
 import type { FactValue } from "./values";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -133,6 +133,16 @@ export function formatDays(starts: string, ends: string | null): string {
 
 /** Who keeps a verified page. A representative is never called the artist. */
 export const keeperName = (owner: "artist" | "representative" | null) => (owner === "representative" ? "the artist's representative" : "the artist");
+
+/** Dates from sources that disagree are typed as "1776" or "1776-05-02". */
+export const otherText = (value: string) => (/^\d{4}(-\d{2}){0,2}$/.test(value) ? formatDate(value) : value);
+
+export const captionOf = ({ title, year }: PublishedImage) => (year ? `${title}, ${year}` : title);
+export const licenceLine = (image: PublishedImage) =>
+  image.right === "PUBLIC_DOMAIN" ? "Public domain" : image.right === "OPEN_LICENCE" ? image.licence : null;
+/** Credit and licence, each ending in one full stop. */
+export const creditOf = (image: PublishedImage) =>
+  [image.credit, licenceLine(image)].filter(Boolean).map((text) => `${String(text).replace(/\.$/, "")}.`).join(" ");
 
 export const FACT_NAMES: Record<FactKind, string> = {
   NAME: "Full name", BIRTH: "Born", DEATH: "Died", NATIONALITY: "Nationality", RESIDENCE: "Based in", TRAINING: "Training",
