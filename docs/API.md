@@ -17,6 +17,7 @@ API keys are created by the Super Admin in **Admin → API Keys**. Each key has 
 | `read` | List and retrieve resources |
 | `write` | Create and update resources |
 | `delete` | Delete resources |
+| `profiles` | Prepare artist profiles as drafts and send them to review. Works only while the owner of the key is active staff |
 
 The full API key is only shown once at creation time.
 
@@ -634,7 +635,7 @@ console.log('Created:', article.data.slug);
 
 # Artist profiles (staff only)
 
-These routes use the website session, not an API key. They answer 401 without a session and 403 unless the account is `APPROVER` or `SUPER_ADMIN`. Success is `{ data }`. Failure is `{ error, reasons? }`. An ID that belongs to another profile gives 404.
+These routes use the website session. The routes that read, create and change profiles, sources, facts, evidence and images also accept an API key with the `profiles` permission whose owner is active staff. A key cannot approve facts, publish, delete, or add images with the rights `ARTIST_PROVIDED` or `PERMITTED`. They answer 401 without a session and 403 unless the account is `APPROVER` or `SUPER_ADMIN`. Success is `{ data }`. Failure is `{ error, reasons? }`. An ID that belongs to another profile gives 404.
 
 | Method | Path under `/api/admin/profiles` | Notes |
 |---|---|---|
@@ -649,6 +650,7 @@ These routes use the website session, not an API key. They answer 401 without a 
 | PATCH / DELETE | `/{id}/sources/{sourceId}` | DELETE gives 409 while the text uses the source |
 | POST | `/{id}/facts` | `{ kind, value }`. The fields of each kind are in `src/lib/profiles/values.ts` |
 | PATCH / DELETE | `/{id}/facts/{factId}` | One of `{ value }`, `{ position }`, `{ status }`. Approving also needs `seen`, the `updatedAt` of the profile on screen, and gives 409 when the profile has changed or, with `reasons`, when sources are missing. |
+| POST | `/{id}/facts/approve` | `{ seen }`. Approves every proposed fact that has enough sources. Staff only, never a key |
 | POST | `/{id}/facts/{factId}/evidence` | `sourceId`, `stance` (`SUPPORTS` or `CONTRADICTS`), `quote`. Optional `locator`, `otherValue`, `originalRecord` |
 | DELETE | `/{id}/facts/{factId}/evidence/{evidenceId}` | |
 | POST | `/{id}/images` | Form data: `file` (10 MB at most) and `details` as JSON. 409 after 8 commentary images |
@@ -658,6 +660,8 @@ Visitors report problems, and staff answer them:
 
 | Method | Path | Notes |
 |---|---|---|
+| GET | `/api/artists/{slug}/card` | Public. The 1200 by 630 JPEG for link previews. 404 without a published page |
+| GET | `/api/artists/{slug}/pdf` | Public. The published page as an A4 PDF. 404 without a published page |
 | POST | `/api/profile-reports` | No session needed. `{ slug, kind, message, name?, email? }`. `kind` is `MISTAKE`, or `REMOVE_IMAGE` with `imageId` and `email`, which hides a commentary image at once unless staff already kept it. 429 after 5 mistakes or 16 removal requests an hour from one address, or, for mistakes only, while 20 are open on one page |
 | GET | `/api/admin/profile-reports` | Staff only. Open reports, oldest first |
 | PATCH | `/api/admin/profile-reports/{id}` | Staff only. `{ action }`: `close` for a mistake, `keep` or `remove` for an image |
