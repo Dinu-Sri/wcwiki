@@ -4,9 +4,22 @@ import { isHttpUrl } from "@/lib/editable-fields";
 export const MAX_COMMENTARY_IMAGES = 8;
 export const COMMENTARY_MAX_SIDE = 600;
 export const MIN_COMMENTARY_NOTE = 80;
+export const SMALL_WIDTH = 960;
+export const COVER_MIN_WIDTH = 1200;
 
 export const IMAGE_RIGHTS: ImageRight[] = ["PUBLIC_DOMAIN", "OPEN_LICENCE", "ARTIST_PROVIDED", "PERMITTED", "COMMENTARY"];
 export const IMAGE_ROLES: ProfileImageRole[] = ["PAINTING", "PORTRAIT"];
+
+type Shown = { url: string; width: number; right: ImageRight };
+
+/** The copy for phones. Commentary images are already small and have none. */
+export const smallImageUrl = (image: Shown) =>
+  image.width > SMALL_WIDTH && image.right !== "COMMENTARY" ? image.url.replace(/\.webp$/, `-${SMALL_WIDTH}.webp`) : null;
+
+/** A permission may cover less than the page header, so only freely usable paintings qualify. */
+export const canBeCover = (image: Shown & { role: ProfileImageRole }) =>
+  image.role === "PAINTING" && image.width >= COVER_MIN_WIDTH &&
+  ["PUBLIC_DOMAIN", "OPEN_LICENCE", "ARTIST_PROVIDED"].includes(image.right);
 
 export type ImageDetails = {
   role: ProfileImageRole;
