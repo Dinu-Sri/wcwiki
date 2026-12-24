@@ -140,7 +140,6 @@ class Sheet {
         const text = index && !place ? ` ${part.text}` : part.text;
         const last = runs.at(-1);
         if (last && !last.source === !part.source) last.text += text;
-        else if (part.source || !text.startsWith(" ") || !runs.length) runs.push({ ...part, text });
         else runs.push({ ...part, text });
       }
     }

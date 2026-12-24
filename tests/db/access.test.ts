@@ -10,6 +10,9 @@ const files = import.meta.glob<Record<string, Handler>>("/src/app/**/route.{ts,t
  * test until it either checks who is calling or is added here on purpose.
  */
 const PUBLIC = new Set<string>([
+  // Published pages only.
+  "GET /api/artists/[slug]/card",
+  "GET /api/artists/[slug]/pdf",
   "GET /api/og",
   "GET /api/edits",
   "GET /api/entity",
