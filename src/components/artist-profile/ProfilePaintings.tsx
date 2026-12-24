@@ -4,6 +4,7 @@ import type { PublishedImage } from "@/lib/profiles/published";
 import styles from "./artist-profile.module.css";
 import { EnlargeImage } from "./EnlargeImage";
 import { captionOf, creditOf } from "./ProfileHero";
+import { ReportForm } from "./ReportForm";
 import { Paragraphs } from "./SourcedText";
 
 const SourceLink = ({ image }: { image: PublishedImage }) =>
@@ -51,6 +52,7 @@ export function ProfilePaintings({ page }: { page: LivePage }) {
                     <h3 className={styles.subheading}>{captionOf(image)}</h3>
                     {image.note ? <Paragraphs text={image.note} /> : null}
                     <p className={styles.small}>{creditOf(image)}<SourceLink image={image} /></p>
+                    <div><ReportForm slug={page.slug} image={{ id: image.id, title: image.title }} /></div>
                   </figcaption>
                 </figure>
               ))}

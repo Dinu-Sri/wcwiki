@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { isManagedArtist, managedArtistAnswer } from "@/lib/profiles/managed";
 import { db } from "@/lib/db";
 import { syncArtist, syncPainting, syncArticle } from "@/lib/search/sync";
 import { parseEdit } from "@/lib/editable-fields";
@@ -56,6 +57,7 @@ export async function PATCH(req: NextRequest) {
 
   // If approved, apply the change to the entity
   if (action === "APPROVED") {
+    if (edit.entityType === "ARTIST" && (await isManagedArtist(edit.entityId))) return managedArtistAnswer();
     const parsed = parseEdit(edit.entityType, edit.field, edit.newValue);
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });

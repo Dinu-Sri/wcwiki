@@ -1,6 +1,8 @@
+import bcrypt from "bcryptjs";
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
+import { Prisma } from "@prisma/client";
 import { NextRequest } from "next/server";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,13 +11,19 @@ import { DELETE as removeProfile, GET as read, PATCH as change } from "@/app/api
 import { DELETE as takeDown, POST as publish } from "@/app/api/admin/profiles/[id]/publish/route";
 import { POST as addImage } from "@/app/api/admin/profiles/[id]/images/route";
 import { DELETE as removeImage, PATCH as changeImage } from "@/app/api/admin/profiles/[id]/images/[imageId]/route";
+import { PATCH as reviewEdit } from "@/app/api/admin/edits/route";
+import { PATCH as answerReport } from "@/app/api/admin/profile-reports/[id]/route";
+import { GET as listReports } from "@/app/api/admin/profile-reports/route";
+import { POST as proposeEdit } from "@/app/api/edits/route";
+import { POST as sendReport } from "@/app/api/profile-reports/route";
+import { DELETE as deleteArtist, PATCH as patchArtist } from "@/app/api/v1/artists/[id]/route";
 import sitemap from "@/app/sitemap";
 import { db } from "@/lib/db";
 import { loadPublished } from "@/lib/profiles/load";
 import { loadFull } from "@/lib/profiles/publish";
 import { buildPublished } from "@/lib/profiles/published";
 import { removeArtist, syncArtist } from "@/lib/search/sync";
-import { params, request, signInAs } from "./helpers";
+import { params, request, signInAs, signOut } from "./helpers";
 
 const NOTE = "The washes are left to run together so the harbour dissolves into light. ".repeat(2);
 
@@ -315,5 +323,149 @@ describe("the live page", () => {
     expect(page).toMatchObject({ lastModified: new Date("2026-03-04T00:00:00Z") });
     expect(page).not.toHaveProperty("alternates");
     expect(pages.find((item) => item.url.endsWith("/artists/e"))).toHaveProperty("alternates");
+  });
+});
+
+describe("reports and removal requests", () => {
+  let id: string;
+  let imageId: string;
+  let artistId: string;
+  let visitor = 0;
+  beforeEach(async () => {
+    visitor += 1;
+    const artist = await db.artist.create({ data: { name: "P", slug: "p", bio: "Published words" } });
+    artistId = artist.id;
+    id = (await db.artistProfile.create({
+      data: { name: "P", slug: "p", kind: "LIVING", artistId, state: "PUBLISHED", publishedAt: new Date(), published: { version: 1, images: [] } },
+    })).id;
+    imageId = (await addPicture("COMMENTARY")).id;
+  });
+  const addPicture = (right: "COMMENTARY" | "PUBLIC_DOMAIN", profileId = id) =>
+    db.profileImage.create({ data: { profileId, role: "PAINTING", right, url: "/uploads/profiles/a.webp", width: 600, height: 400, title: "Harbour", credit: "© P" } });
+  const report = (body: object, from = `visitor-${visitor}`) => {
+    signOut();
+    return sendReport(request("POST", { slug: "p", kind: "MISTAKE", message: "The birth year is wrong.", ...body }, { "x-forwarded-for": from }));
+  };
+  const askRemoval = (image = imageId, from?: string) => report({ kind: "REMOVE_IMAGE", imageId: image, email: "artist@example.org" }, from);
+  const answer = async (action: string) => {
+    await signInAs("APPROVER");
+    const found = await db.profileReport.findFirstOrThrow({ where: { status: "OPEN" } });
+    return answerReport(request("PATCH", { action }), params({ id: found.id }));
+  };
+  const picture = () => db.profileImage.findUnique({ where: { id: imageId } });
+
+  it("saves a mistake for staff", async () => {
+    expect((await report({ name: "Jo", email: "" })).status).toBe(201);
+    await signInAs("APPROVER");
+    const { data } = await (await listReports()).json();
+    expect(data).toEqual([expect.objectContaining({ kind: "MISTAKE", message: "The birth year is wrong.", name: "Jo", profile: { id, name: "P" } })]);
+    expect((await answer("close")).status).toBe(200);
+    expect(await db.profileReport.findFirst()).toMatchObject({ status: "CLOSED", handledAt: expect.any(Date), handledById: expect.any(String) });
+  });
+
+  it("hides an image at once and leaves the profile state as it was", async () => {
+    const before = await db.artistProfile.findUniqueOrThrow({ where: { id } });
+    expect((await askRemoval()).status).toBe(201);
+    expect((await picture())?.hiddenAt).toBeInstanceOf(Date);
+    expect(await db.artistProfile.findUnique({ where: { id } })).toEqual(before);
+  });
+
+  it("keeps an image visible after staff kept it", async () => {
+    await askRemoval();
+    expect((await answer("keep")).status).toBe(200);
+    expect(await picture()).toMatchObject({ hiddenAt: null, keptAt: expect.any(Date) });
+    expect((await askRemoval()).status).toBe(201);
+    expect((await picture())?.hiddenAt).toBeNull();
+    expect(await db.profileReport.count({ where: { status: "OPEN" } })).toBe(1);
+  });
+
+  it("removes an image, and closes every request about it", async () => {
+    await askRemoval();
+    await askRemoval();
+    expect((await answer("remove")).status).toBe(200);
+    expect(await picture()).toBeNull();
+    expect(await db.profileReport.count({ where: { status: "OPEN" } })).toBe(0);
+  });
+
+  it("a removal request cannot be closed without a decision", async () => {
+    await askRemoval();
+    expect((await answer("close")).status).toBe(400);
+    expect((await answer("explode")).status).toBe(400);
+  });
+
+  it("lets nobody hide a free image or an image from another profile", async () => {
+    expect((await askRemoval((await addPicture("PUBLIC_DOMAIN")).id)).status).toBe(400);
+    const other = await db.artistProfile.create({ data: { name: "O", slug: "o", kind: "LIVING" } });
+    expect((await askRemoval((await addPicture("COMMENTARY", other.id)).id)).status).toBe(404);
+    expect(await db.profileImage.count({ where: { hiddenAt: { not: null } } })).toBe(0);
+  });
+
+  it.each([
+    [{ message: "short" }], [{ message: "x".repeat(2001) }], [{ kind: "OTHER" }], [{ email: "not an address" }],
+    [{ kind: "REMOVE_IMAGE", imageId: "x" }], [{ message: 5 }],
+  ])("refuses %o", async (body) => expect((await report(body)).status).toBe(400));
+
+  it("answers 404 for a profile that is not public", async () => {
+    await db.artistProfile.create({ data: { name: "D", slug: "d", kind: "LIVING" } });
+    for (const slug of ["d", "missing"]) expect((await report({ slug })).status).toBe(404);
+  });
+
+  it("limits one visitor to five reports an hour", async () => {
+    const answers = [];
+    for (let i = 0; i < 6; i++) answers.push((await report({})).status);
+    expect(answers).toEqual([201, 201, 201, 201, 201, 429]);
+    expect((await report({}, "someone-else")).status).toBe(201);
+  });
+
+  it("refuses the 21st open report", async () => {
+    await db.profileReport.createMany({ data: Array.from({ length: 20 }, () => ({ profileId: id, kind: "MISTAKE" as const, message: "Something is wrong" })) });
+    expect((await askRemoval()).status).toBe(429);
+    expect((await picture())?.hiddenAt).toBeNull();
+  });
+
+  it.each(["USER", "EDITOR"] as const)("%s cannot read or answer reports", async (role) => {
+    await report({});
+    await signInAs(role);
+    expect((await listReports()).status).toBe(403);
+    const { id: reportId } = await db.profileReport.findFirstOrThrow();
+    expect((await answerReport(request("PATCH", { action: "close" }), params({ id: reportId }))).status).toBe(403);
+  });
+
+  describe("a published artist", () => {
+    const proposal = (entityId = artistId) => proposeEdit(request("POST", { entityType: "ARTIST", entityId, edits: [{ field: "bio", oldValue: null, newValue: "Changed" }] }));
+    const bio = async () => (await db.artist.findUnique({ where: { id: artistId } }))?.bio;
+
+    it.each(["EDITOR", "APPROVER"] as const)("cannot be changed by %s on the old edit screen", async (role) => {
+      await signInAs(role);
+      expect((await proposal()).status).toBe(409);
+      expect(await db.editHistory.count()).toBe(0);
+      expect(await bio()).toBe("Published words");
+    });
+
+    it("refuses an older pending change, which stays pending", async () => {
+      const user = await signInAs("APPROVER");
+      const edit = await db.editHistory.create({ data: { entityType: "ARTIST", entityId: artistId, field: "bio", newValue: "Changed", status: "PENDING", userId: user.id } });
+      expect((await reviewEdit(request("PATCH", { editId: edit.id, action: "APPROVED" }))).status).toBe(409);
+      expect((await db.editHistory.findFirst())?.status).toBe("PENDING");
+      expect(await bio()).toBe("Published words");
+      expect((await reviewEdit(request("PATCH", { editId: edit.id, action: "REJECTED" }))).status).toBe(200);
+    });
+
+    it("cannot be changed or deleted through the API", async () => {
+      const key = `wk_${"a".repeat(40)}`;
+      const user = await signInAs("SUPER_ADMIN");
+      await db.apiKey.create({ data: { name: "t", keyHash: await bcrypt.hash(key, 4), keyPrefix: key.slice(0, 11), permissions: ["write", "delete"], userId: user.id } });
+      const headers = { authorization: `Bearer ${key}` };
+      expect((await patchArtist(request("PATCH", { bio: "Changed" }, headers), params({ id: artistId }))).status).toBe(409);
+      expect((await deleteArtist(request("DELETE", undefined, headers), params({ id: artistId }))).status).toBe(409);
+      expect(await bio()).toBe("Published words");
+    });
+
+    it("can be edited as before when it has no public profile", async () => {
+      await db.artistProfile.update({ where: { id }, data: { published: Prisma.DbNull } });
+      await signInAs("APPROVER");
+      expect((await proposal()).status).toBe(201);
+      expect(await bio()).toBe("Changed");
+    });
   });
 });

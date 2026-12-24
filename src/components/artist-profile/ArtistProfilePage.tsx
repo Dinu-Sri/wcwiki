@@ -11,6 +11,7 @@ import { careerParts, CareerSections, careerTitle, pressTitle } from "./CareerSe
 import { ProfileHero } from "./ProfileHero";
 import { ProfilePaintings } from "./ProfilePaintings";
 import { ProfileSources } from "./ProfileSources";
+import { ReportForm } from "./ReportForm";
 import { Cites, FactSources, Paragraphs } from "./SourcedText";
 
 const display = Libre_Caslon_Display({ weight: "400", subsets: ["latin"], variable: "--font-display", display: "swap" });
@@ -158,6 +159,7 @@ export function ArtistProfilePage({ page, preview }: { page: LivePage; preview?:
             <div>
               <h2 className={styles.heading}>Sources</h2>
               <p className={styles.small}>Written and reviewed by wcWIKI staff writers. Each key fact links to the source it came from.</p>
+              <ReportForm slug={slug} />
             </div>
             <ProfileSources sources={copy.sources} />
           </div>

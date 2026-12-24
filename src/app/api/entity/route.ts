@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { canViewArticle } from "@/lib/content-visibility";
+import { isManagedArtist } from "@/lib/profiles/managed";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(req: NextRequest) {
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
     case "artist": {
       const artist = await db.artist.findUnique({ where: { slug } });
       if (!artist) return NextResponse.json({ error: "Not found" }, { status: 404 });
-      return NextResponse.json(artist);
+      return NextResponse.json({ ...artist, managed: await isManagedArtist(artist.id) });
     }
     case "painting": {
       const painting = await db.painting.findUnique({

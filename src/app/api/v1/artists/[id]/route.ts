@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireApiKey } from "@/lib/api-auth";
 import { syncArtist, removeArtist } from "@/lib/search/sync";
+import { isManagedArtist, managedArtistAnswer } from "@/lib/profiles/managed";
 
 // GET /api/v1/artists/[id] — Get single artist
 export async function GET(
@@ -33,6 +34,7 @@ export async function PATCH(
   if (result instanceof NextResponse) return result;
 
   const { id } = await params;
+  if (await isManagedArtist(id)) return managedArtistAnswer();
   const body = await req.json();
 
   const allowedFields = ["name", "bio", "nationality", "birthYear", "deathYear", "styles", "image", "website", "socialLinks", "references"];
@@ -57,6 +59,7 @@ export async function DELETE(
   if (result instanceof NextResponse) return result;
 
   const { id } = await params;
+  if (await isManagedArtist(id)) return managedArtistAnswer();
   await db.artist.delete({ where: { id } });
 
   try { await removeArtist(id); } catch {}
