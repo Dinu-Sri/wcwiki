@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
  */
 export async function generateSlug(
   text: string,
-  model: "artist" | "painting" | "article" | "paintingReference" | "referenceCategory"
+  model: "artist" | "artistProfile" | "painting" | "article" | "paintingReference" | "referenceCategory"
 ): Promise<string> {
   const base = text
     .toLowerCase()
@@ -26,6 +26,10 @@ export async function generateSlug(
     let exists: unknown = null;
     if (model === "artist") {
       exists = await db.artist.findUnique({ where: { slug: candidate } });
+    } else if (model === "artistProfile") {
+      exists =
+        (await db.artist.findUnique({ where: { slug: candidate } })) ||
+        (await db.artistProfile.findUnique({ where: { slug: candidate } }));
     } else if (model === "painting") {
       exists = await db.painting.findUnique({ where: { slug: candidate } });
     } else if (model === "article") {

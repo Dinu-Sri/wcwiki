@@ -95,3 +95,62 @@ test("search finds an artist", async ({ page }) => {
   await page.locator(`main a[href$="/artists/${artist.slug}"]`).first().click();
   await expect(page.getByRole("heading", { name: artist.name, level: 1 })).toBeVisible();
 });
+
+test("staff build a sourced fact", async ({ page }) => {
+  await signIn(page, approver.email);
+  await page.goto("/admin");
+  await page.getByRole("link", { name: "Artist profiles" }).click();
+  await page.getByLabel("Artist name").fill("Test Painter");
+  await page.getByLabel("Type", { exact: true }).selectOption("LIVING");
+  await page.getByRole("button", { name: "Create profile" }).click();
+  await expect(page.getByRole("heading", { name: "Test Painter" })).toBeVisible();
+
+  // Hidden tabs keep what was typed, so look only at the open one.
+  const panel = page.getByRole("tabpanel");
+  const addSource = async (title: string) => {
+    await page.getByRole("tab", { name: "Sources" }).click();
+    await panel.getByLabel("Kind of source").selectOption("PRESS");
+    await panel.getByLabel("Title", { exact: true }).fill(title);
+    await panel.getByLabel("Web address", { exact: true }).fill(`https://example.org/${encodeURIComponent(title)}`);
+    await panel.getByRole("button", { name: "Add source" }).click();
+    await expect(panel.getByRole("listitem").filter({ hasText: title })).toBeVisible();
+  };
+  const fact = panel.getByRole("article").filter({ hasText: "Gold medal" });
+  const cite = async (title: string) => {
+    await page.getByRole("tab", { name: "Facts" }).click();
+    await fact.getByRole("button", { name: "Add evidence" }).click();
+    await fact.getByLabel("Source", { exact: true }).selectOption({ label: title });
+    await fact.getByLabel("Quote").fill("won the gold medal");
+    await fact.getByRole("button", { name: "Save evidence" }).click();
+    await expect(fact.getByRole("listitem").filter({ hasText: title })).toBeVisible();
+  };
+
+  await addSource("City Paper");
+  await page.getByRole("tab", { name: "Facts" }).click();
+  await panel.getByLabel("Kind of fact").selectOption("AWARD");
+  await panel.getByLabel("Award", { exact: true }).fill("Gold medal");
+  await panel.getByLabel("Awarded by").fill("Watercolour Society");
+  await panel.getByRole("button", { name: "Add fact" }).click();
+  await cite("City Paper");
+  await expect(fact.getByText("Needs more sources")).toBeVisible();
+  await fact.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(fact.getByRole("alert")).toContainText("This fact needs more sources");
+
+  await addSource("Art Weekly");
+  await cite("Art Weekly");
+  await expect(fact.getByText("Confirmed")).toBeVisible();
+  await fact.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(fact.getByText("Approved", { exact: true })).toBeVisible();
+
+  expect((await page.goto("/artists/test-painter"))?.status()).toBe(404);
+
+  await page.goto("/admin/profiles");
+  await page.getByRole("link", { name: "Test Painter" }).click();
+  await page.getByRole("button", { name: "Rename" }).click();
+  await page.getByLabel("Artist name").fill("Best Painter");
+  await page.getByRole("button", { name: "Save name" }).click();
+  await expect(page.getByRole("heading", { name: "Best Painter" })).toBeVisible();
+  await page.getByRole("button", { name: "Delete profile" }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(page.getByText("No profiles yet.")).toBeVisible();
+});
