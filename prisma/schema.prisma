@@ -107,6 +107,8 @@ model User {
   communityBlocksReceived  CommunityBlock[]  @relation("Blocked")
   communityReportsReviewed CommunityReport[] @relation("ReportReviewer")
   reportedAsUser           CommunityReport[] @relation("ReportedUser")
+  approvedFacts            ProfileFact[]
+  profileChanges           ProfileChange[]
 
   @@index([username])
 }
@@ -163,6 +165,7 @@ model Artist {
 
   paintings    Painting[]
   artistClaims ArtistClaim[]
+  profile      ArtistProfile?
 
   @@index([name])
   @@index([nationality])
@@ -832,4 +835,195 @@ enum NotificationType {
   COMMUNITY_FOLLOW
   COMMUNITY_FOLLOW_PUBLISH
   COMMUNITY_COMMENT
+}
+
+// ─── Artist profiles ───────────────────────────────────────
+// Staff drafts beside the public Artist row. Rules: src/lib/profiles/rules.ts
+
+enum ProfileKind {
+  HISTORICAL
+  LIVING
+}
+
+enum ProfileState {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+}
+
+enum SourceLevel {
+  OFFICIAL // Museums, libraries, societies, the body that gave the award
+  BOOK
+  PRESS
+  ARTIST // The artist's own site, books and accounts
+  LEAD // Wikipedia, sales sites, blogs. Never counts as evidence
+}
+
+enum FactKind {
+  NAME
+  BIRTH
+  DEATH
+  NATIONALITY
+  RESIDENCE
+  TRAINING
+  MEMBERSHIP
+  AWARD
+  EXHIBITION
+  COLLECTION
+  BOOK
+  PRESS
+  TEACHING
+  TECHNIQUE
+  EVENT
+  LINK
+}
+
+enum FactStatus {
+  PROPOSED
+  APPROVED
+  REJECTED
+}
+
+enum EvidenceStance {
+  SUPPORTS
+  CONTRADICTS
+}
+
+enum ImageRight {
+  PUBLIC_DOMAIN
+  OPEN_LICENCE
+  ARTIST_PROVIDED
+  PERMITTED
+  COMMENTARY
+}
+
+enum ProfileImageRole {
+  PORTRAIT
+  PAINTING
+}
+
+model ArtistProfile {
+  id       String  @id @default(cuid())
+  artistId String? @unique
+  artist   Artist? @relation(fields: [artistId], references: [id], onDelete: SetNull)
+
+  name      String
+  slug      String       @unique
+  kind      ProfileKind
+  state     ProfileState @default(DRAFT)
+  summary   String?      @db.Text
+  biography Json         @default("[]") // Array of {heading, text}
+  questions Json         @default("[]") // Array of {question, answer}
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sources ProfileSource[]
+  facts   ProfileFact[]
+  images  ProfileImage[]
+  changes ProfileChange[]
+
+  @@index([state])
+}
+
+model ProfileSource {
+  id        String        @id @default(cuid())
+  profileId String
+  profile   ArtistProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  level       SourceLevel
+  title       String
+  publisher   String?
+  author      String?
+  url         String?
+  isbn        String?
+  archivedUrl String?
+  publishedOn String? // As printed: "1998", "May 2003"
+  readAt      DateTime
+  originGroup String? // Sources that repeat the same text share a group and count once
+
+  createdAt DateTime @default(now())
+
+  evidence FactEvidence[]
+
+  @@index([profileId])
+}
+
+model ProfileFact {
+  id        String        @id @default(cuid())
+  profileId String
+  profile   ArtistProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  kind     FactKind
+  value    Json // Shape per kind: src/lib/profiles/values.ts
+  status   FactStatus @default(PROPOSED)
+  position Int        @default(0)
+
+  approvedById String?
+  approvedBy   User?     @relation(fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  evidence FactEvidence[]
+
+  @@index([profileId, kind])
+}
+
+model FactEvidence {
+  id       String        @id @default(cuid())
+  factId   String
+  fact     ProfileFact   @relation(fields: [factId], references: [id], onDelete: Cascade)
+  sourceId String
+  source   ProfileSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  stance         EvidenceStance @default(SUPPORTS)
+  quote          String         @db.Text
+  locator        String? // Page number or section
+  originalRecord Boolean        @default(false)
+  otherValue     String? // What a contradicting source says instead
+
+  @@unique([factId, sourceId])
+  @@index([sourceId])
+}
+
+model ProfileImage {
+  id        String        @id @default(cuid())
+  profileId String
+  profile   ArtistProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  role      ProfileImageRole
+  right     ImageRight
+  url       String
+  width     Int
+  height    Int
+  title     String
+  year      Int?
+  credit    String
+  sourceUrl String?
+  rightNote String? // Who agreed and when, or the licence name
+  note      String?          @db.Text // What the writer says about the painting
+  position  Int              @default(0)
+
+  createdAt DateTime @default(now())
+
+  @@index([profileId])
+}
+
+model ProfileChange {
+  id        String        @id @default(cuid())
+  profileId String
+  profile   ArtistProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  action String
+  target String
+  before Json?
+  after  Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([profileId, createdAt])
 }
