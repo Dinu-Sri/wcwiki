@@ -23,6 +23,10 @@ async function startingPoint(body: Record<string, unknown>) {
   if (typeof body.artistId === "string") {
     const artist = await db.artist.findUnique({ where: { id: body.artistId } });
     if (!artist) throw new Refusal(404, "Artist not found");
+    const other = await db.artistProfile.findFirst({ where: { OR: [{ artistId: artist.id }, { slug: artist.slug }] } });
+    if (other) {
+      throw new Refusal(409, `The profile "${other.name}" already uses this artist's address. If it is the same artist, continue with that profile.`);
+    }
     const kind = artist.deathYear ? ProfileKind.HISTORICAL : ProfileKind.LIVING;
     return { artistId: artist.id, name: artist.name, slug: artist.slug, kind };
   }

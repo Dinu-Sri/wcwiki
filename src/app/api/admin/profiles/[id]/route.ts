@@ -2,6 +2,7 @@ import { type ArtistProfile, ProfileKind } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { changeProfile, readBody, recordChange, Refusal, returnToProposed, staffRoute, verdictOf, withEvidence } from "@/lib/profiles/staff";
+import { deleteProfileImage } from "@/lib/profiles/images";
 import { parseBiography, parseQuestions, sourceIdsIn } from "@/lib/profiles/text";
 
 type Context = { params: Promise<{ id: string }> };
@@ -65,12 +66,33 @@ function parseChanges(body: Record<string, unknown>): Changes {
   return changes;
 }
 
+const WRITING = {
+  summary: (value: unknown) => (typeof value === "string" && value.trim()) || null,
+  biography: parseBiography,
+  questions: parseQuestions,
+};
+
+/** "before" holds the text the writer started from. Refuse if someone has replaced it since. */
+function checkNotReplaced(before: unknown, changes: Changes, profile: ArtistProfile) {
+  if (before === undefined) return;
+  const started = (typeof before === "object" && before !== null ? before : {}) as Record<string, unknown>;
+  for (const name of ["summary", "biography", "questions"] as const) {
+    if (changes[name] === undefined) continue;
+    const read = WRITING[name];
+    if (JSON.stringify(read(started[name])) !== JSON.stringify(read(profile[name]))) {
+      throw new Refusal(409, `Someone else changed the ${name} after you opened it. Copy your text, reload the page and add it again.`);
+    }
+  }
+}
+
 // PATCH /api/admin/profiles/[id]
 export async function PATCH(req: NextRequest, { params }: Context) {
   return staffRoute(async (user) => {
     const { id } = await params;
-    const changes = parseChanges(await readBody(req));
+    const { before: started, ...body } = await readBody(req);
+    const changes = parseChanges(body);
     return changeProfile(id, async (tx, profile) => {
+      checkNotReplaced(started, changes, profile);
       const used = sourceIdsIn(JSON.stringify([changes.summary, changes.biography, changes.questions]));
       if (used.length && (await tx.profileSource.count({ where: { profileId: id, id: { in: used } } })) !== used.length) {
         throw new Refusal(400, "The text names a source that is not on this profile");
@@ -83,5 +105,20 @@ export async function PATCH(req: NextRequest, { params }: Context) {
       await recordChange(tx, { profileId: id, userId: user.id, action: "update", target: "profile", before, after: changes });
       return saved;
     });
+  });
+}
+
+// DELETE /api/admin/profiles/[id] — a draft made by mistake, with everything on it
+export async function DELETE(_req: NextRequest, { params }: Context) {
+  return staffRoute(async () => {
+    const { id } = await params;
+    const images = await changeProfile(id, async (tx, profile) => {
+      if (profile.state === "PUBLISHED") throw new Refusal(409, "A published profile cannot be deleted");
+      const found = await tx.profileImage.findMany({ where: { profileId: id }, select: { url: true } });
+      await tx.artistProfile.delete({ where: { id } });
+      return found;
+    });
+    await Promise.all(images.map((image) => deleteProfileImage(image.url)));
+    return { id };
   });
 }

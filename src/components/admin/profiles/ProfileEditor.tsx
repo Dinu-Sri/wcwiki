@@ -1,8 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useState } from "react";
 import { ActionButton } from "./ActionButton";
-import { ErrorText } from "./FieldsForm";
+import { ErrorText, FieldsForm, quietButtonClass } from "./FieldsForm";
 import { FactsPanel } from "./FactsPanel";
 import { ImagesPanel } from "./ImagesPanel";
 import { sendToProfiles } from "./send";
@@ -22,6 +23,8 @@ export function ProfileEditor({ id }: { id: string }) {
   const [profile, setProfile] = useState<ProfileItem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState(0);
+  const [renaming, setRenaming] = useState(false);
+  const router = useRouter();
 
   const load = useCallback(async () => {
     const response = await fetch(`/api/admin/profiles/${id}`).catch(() => null);
@@ -37,9 +40,20 @@ export function ProfileEditor({ id }: { id: string }) {
 
   const send: Send = async (method, path, body) => {
     const result = await sendToProfiles(method, `/${id}${path}`, body);
-    if (!result.error) await load();
+    await load(); // after a refusal too, so the screen shows what others changed
     return result.error;
   };
+
+  async function rename(values: Record<string, unknown>) {
+    const problem = await send("PATCH", "", values);
+    if (!problem) setRenaming(false);
+    return problem;
+  }
+  async function remove() {
+    const result = await sendToProfiles("DELETE", `/${id}`);
+    if (!result.error) router.push("/admin/profiles");
+    return result.error;
+  }
 
   if (!profile) return error ? <ErrorText>{error}</ErrorText> : <p className="text-muted">Loading…</p>;
   const living = profile.kind === "LIVING";
@@ -52,12 +66,20 @@ export function ProfileEditor({ id }: { id: string }) {
         <p className="text-sm text-muted">
           {living ? "Living artist" : "Historical artist"}. {inReview ? "In review" : "Draft"}. Visitors cannot see this profile yet.
         </p>
+        {renaming ? (
+          <FieldsForm fields={[{ name: "name", label: "Artist name", type: "text", required: true }]} initial={{ name: profile.name }}
+            submitLabel="Save name" onSubmit={rename} onCancel={() => setRenaming(false)} />
+        ) : null}
         <div className="flex flex-wrap gap-2">
+          {renaming ? null : <button type="button" onClick={() => setRenaming(true)} className={quietButtonClass}>Rename</button>}
           <ActionButton action={() => send("PATCH", "", { state: inReview ? "DRAFT" : "IN_REVIEW" })}>
             {inReview ? "Return to draft" : "Send to review"}
           </ActionButton>
           <ActionButton action={() => send("PATCH", "", { kind: living ? "HISTORICAL" : "LIVING" })}>
             {living ? "Change to historical artist" : "Change to living artist"}
+          </ActionButton>
+          <ActionButton action={remove} confirm="Delete this profile with its facts, sources, images and writing? This cannot be undone.">
+            Delete profile
           </ActionButton>
         </div>
         <ErrorText>{error}</ErrorText>

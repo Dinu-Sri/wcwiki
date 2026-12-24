@@ -58,9 +58,10 @@ describe("parseFactValue", () => {
 
 describe("assessFact", () => {
   const from = (
-    level: SourceLevel, id: string, more: Partial<EvidenceInput> = {}, originGroup: string | null = null
+    level: SourceLevel, id: string, more: Partial<EvidenceInput> = {}, originGroup: string | null = null,
+    where: { url?: string; isbn?: string } = {}
   ): EvidenceInput => ({
-    stance: "SUPPORTS", originalRecord: false, locator: null, otherValue: null, source: { id, level, originGroup }, ...more,
+    stance: "SUPPORTS", originalRecord: false, locator: null, otherValue: null, source: { id, level, originGroup, url: null, isbn: null, ...where }, ...more,
   });
   const award = { kind: "AWARD" as const, value: { title: "Gold medal", organisation: "Society" } };
   const result = (fact: Parameters<typeof assessFact>[0], evidence: EvidenceInput[], kind: ProfileKind = "LIVING") =>
@@ -78,6 +79,19 @@ describe("assessFact", () => {
     ["the artist and a newspaper repeating them", [from("ARTIST", "a", {}, "cv"), from("PRESS", "b", {}, "cv")], "BLOCKED"],
     ["a newspaper and Wikipedia", [from("PRESS", "a"), from("LEAD", "b")], "BLOCKED"],
     ["a newspaper and a book with no page", [from("PRESS", "a"), from("BOOK", "b")], "BLOCKED"],
+    ["a page entered twice", [
+      from("PRESS", "a", {}, null, { url: "https://www.example.org/a/#top" }), from("PRESS", "b", {}, null, { url: "http://example.org/a" }),
+    ], "BLOCKED"],
+    ["two pages of one site", [
+      from("PRESS", "a", {}, null, { url: "https://example.org/?id=1" }), from("PRESS", "b", {}, null, { url: "https://example.org/?id=2" }),
+    ], "CONFIRMED"],
+    ["a book entered twice", [
+      from("BOOK", "a", { locator: "p. 12" }, null, { isbn: "978-0-306-40615-7" }), from("BOOK", "b", { locator: "p. 40" }, null, { isbn: "0306406152" }),
+    ], "BLOCKED"],
+    ["a source and one marked as the same text", [from("PRESS", "a"), from("PRESS", "b", {}, "a")], "BLOCKED"],
+    ["copies joined through a third source", [
+      from("PRESS", "a", {}, "wire"), from("PRESS", "b", {}, "wire", { url: "https://example.org/b" }), from("PRESS", "c", {}, null, { url: "https://example.org/b" }),
+    ], "BLOCKED"],
     ["a newspaper and a book page", [from("PRESS", "a"), from("BOOK", "b", { locator: "p. 12" })], "CONFIRMED"],
   ] as const)("an award from %s", (_, evidence, expected) => {
     expect(result(award, [...evidence])).toBe(expected);
@@ -103,6 +117,25 @@ describe("assessFact", () => {
     expect(result({ kind: "BIRTH", value: { date: "1952" } }, two)).toBe("CONFIRMED");
     expect(result(full, [...two, from("ARTIST", "c")])).toBe("CONFIRMED");
     expect(result(full, two, "HISTORICAL")).toBe("CONFIRMED");
+  });
+
+  it("keeps a third party's full birth date out of the other version too", () => {
+    const two = [from("PRESS", "a"), from("PRESS", "b")];
+    const other = (otherValue: string, level: SourceLevel = "PRESS") => from(level, "c", { stance: "CONTRADICTS", otherValue });
+    const year = { kind: "BIRTH" as const, value: { date: "1952" } };
+    expect(result(year, [...two, other("3 April 1953")])).toBe("BLOCKED");
+    expect(result(year, [...two, other("1953")])).toBe("DISPUTED");
+    expect(result(year, [...two, other("3 April 1953", "ARTIST")])).toBe("DISPUTED");
+    expect(result(year, [...two, other("3 April 1953")], "HISTORICAL")).toBe("DISPUTED");
+    const full = { kind: "BIRTH" as const, value: { date: "1952-04-03" } };
+    expect(result(full, [...two, from("ARTIST", "d"), other("3 April 1953")])).toBe("DISPUTED");
+  });
+
+  it("does not ignore a book that disagrees but has no page number", () => {
+    const book = from("BOOK", "c", { stance: "CONTRADICTS", otherValue: "Silver" });
+    const verdict = assessFact(award, "LIVING", [from("PRESS", "a"), from("PRESS", "b"), book]);
+    expect(verdict.result).toBe("BLOCKED");
+    expect(verdict.reasons.join()).toContain("page number");
   });
 
   it("refuses a death on a living artist's profile", () => {

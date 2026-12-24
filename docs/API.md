@@ -641,11 +641,12 @@ These routes use the website session, not an API key. They answer 401 without a 
 | GET | `/` | All profiles with `facts` and `blocked` counts |
 | POST | `/` | `{ artistId }` or `{ name, kind }`. `kind` is `LIVING` or `HISTORICAL` |
 | GET | `/{id}` | Sources, images, and facts with evidence and `verdict` |
-| PATCH | `/{id}` | Any of `name`, `kind`, `summary`, `biography`, `questions`, `state` (`DRAFT` or `IN_REVIEW`). Text names a source as `[source:<id>]` |
-| POST | `/{id}/sources` | `level` (`OFFICIAL`, `BOOK`, `PRESS`, `ARTIST`, `LEAD`), `title`, `readAt`, and `url` or `isbn`. Optional `publisher`, `author`, `publishedOn`, `archivedUrl`, `originGroup` |
+| PATCH | `/{id}` | Any of `name`, `kind`, `summary`, `biography`, `questions`, `state` (`DRAFT` or `IN_REVIEW`). Optional `before` holds the text the writer started from: 409 if it was replaced since. Text names a source as `[source:<id>]` |
+| DELETE | `/{id}` | Removes the profile, its history and its image files. 409 when published |
+| POST | `/{id}/sources` | `level` (`OFFICIAL`, `BOOK`, `PRESS`, `ARTIST`, `LEAD`), `title`, `readAt`, and `url` or `isbn`. Optional `publisher`, `author`, `publishedOn`, `archivedUrl`, `originGroup`. The same page, the same book, or a shared `originGroup` (another source's ID or any name) counts as one source |
 | PATCH / DELETE | `/{id}/sources/{sourceId}` | DELETE gives 409 while the text uses the source |
 | POST | `/{id}/facts` | `{ kind, value }`. The fields of each kind are in `src/lib/profiles/values.ts` |
-| PATCH / DELETE | `/{id}/facts/{factId}` | One of `{ value }`, `{ position }`, `{ status }`. Approving gives 409 with `reasons` when sources are missing |
+| PATCH / DELETE | `/{id}/facts/{factId}` | One of `{ value }`, `{ position }`, `{ status }`. Approving also needs `seen`, the `updatedAt` of the profile on screen, and gives 409 when the profile has changed or, with `reasons`, when sources are missing. |
 | POST | `/{id}/facts/{factId}/evidence` | `sourceId`, `stance` (`SUPPORTS` or `CONTRADICTS`), `quote`. Optional `locator`, `otherValue`, `originalRecord` |
 | DELETE | `/{id}/facts/{factId}/evidence/{evidenceId}` | |
 | POST | `/{id}/images` | Form data: `file` (10 MB at most) and `details` as JSON. 409 after 8 commentary images |

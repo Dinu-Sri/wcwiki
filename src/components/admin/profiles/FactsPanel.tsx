@@ -46,7 +46,7 @@ const evidenceFields = (sources: SourceItem[]): FormField[] => [
   { name: "originalRecord", label: "This is the original record", type: "flag", hint: "Such as the award body's own list of winners" },
 ];
 
-function Fact({ fact, sources, send }: { fact: FactItem; sources: SourceItem[]; send: Send }) {
+function Fact({ fact, sources, seen, send }: { fact: FactItem; sources: SourceItem[]; seen: string; send: Send }) {
   const [open, setOpen] = useState<"edit" | "evidence" | null>(null);
   const path = `/facts/${fact.id}`;
   const unused = sources.filter((source) => !fact.evidence.some((item) => item.sourceId === source.id));
@@ -55,7 +55,7 @@ function Fact({ fact, sources, send }: { fact: FactItem; sources: SourceItem[]; 
     if (!error) setOpen(null);
     return error;
   };
-  const setStatus = (status: FactStatus) => () => send("PATCH", path, { status });
+  const setStatus = (status: FactStatus) => () => send("PATCH", path, status === "APPROVED" ? { status, seen } : { status });
 
   return (
     <article className="p-4 bg-card border border-border rounded-lg space-y-3">
@@ -128,7 +128,7 @@ export function FactsPanel({ profile, send }: { profile: ProfileItem; send: Send
         <section key={item} className="space-y-2">
           <h3 className="font-semibold text-foreground">{KIND_NAMES[item]}</h3>
           {profile.facts.filter((fact) => fact.kind === item).map((fact) => (
-            <Fact key={fact.id} fact={fact} sources={profile.sources} send={send} />
+            <Fact key={fact.id} fact={fact} sources={profile.sources} seen={profile.updatedAt} send={send} />
           ))}
         </section>
       ))}

@@ -111,7 +111,7 @@ test("staff build a sourced fact", async ({ page }) => {
     await page.getByRole("tab", { name: "Sources" }).click();
     await panel.getByLabel("Kind of source").selectOption("PRESS");
     await panel.getByLabel("Title", { exact: true }).fill(title);
-    await panel.getByLabel("Web address", { exact: true }).fill("https://example.org/article");
+    await panel.getByLabel("Web address", { exact: true }).fill(`https://example.org/${encodeURIComponent(title)}`);
     await panel.getByRole("button", { name: "Add source" }).click();
     await expect(panel.getByRole("listitem").filter({ hasText: title })).toBeVisible();
   };
@@ -143,4 +143,14 @@ test("staff build a sourced fact", async ({ page }) => {
   await expect(fact.getByText("Approved", { exact: true })).toBeVisible();
 
   expect((await page.goto("/artists/test-painter"))?.status()).toBe(404);
+
+  await page.goto("/admin/profiles");
+  await page.getByRole("link", { name: "Test Painter" }).click();
+  await page.getByRole("button", { name: "Rename" }).click();
+  await page.getByLabel("Artist name").fill("Best Painter");
+  await page.getByRole("button", { name: "Save name" }).click();
+  await expect(page.getByRole("heading", { name: "Best Painter" })).toBeVisible();
+  await page.getByRole("button", { name: "Delete profile" }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(page.getByText("No profiles yet.")).toBeVisible();
 });

@@ -66,17 +66,26 @@ export function WritingPanel({ profile, send }: { profile: ProfileItem; send: Se
   const [summary, setSummary] = useState(profile.summary ?? "");
   const [sections, setSections] = useState<Part[]>(profile.biography.map((item, key) => ({ key, title: item.heading, text: item.text })));
   const [questions, setQuestions] = useState<Part[]>(profile.questions.map((item, key) => ({ key, title: item.question, text: item.answer })));
+  const written = {
+    summary,
+    biography: sections.map(({ title, text }) => ({ heading: title, text })),
+    questions: questions.map(({ title, text }) => ({ question: title, answer: text })),
+  };
+  const [saved, setSaved] = useState(written);
   const [result, setResult] = useState<{ error: string | null } | null>(null);
   const [saving, setSaving] = useState(false);
 
   async function save() {
+    // Send only what changed, with the text it started from, so that nobody's work is replaced unseen.
+    const names = (Object.keys(written) as (keyof typeof written)[]).filter(
+      (name) => JSON.stringify(written[name]) !== JSON.stringify(saved[name])
+    );
+    if (!names.length) return setResult({ error: null });
+    const pick = (from: typeof written) => Object.fromEntries(names.map((name) => [name, from[name]]));
     setSaving(true);
-    const error = await send("PATCH", "", {
-      summary,
-      biography: sections.map(({ title, text }) => ({ heading: title, text })),
-      questions: questions.map(({ title, text }) => ({ question: title, answer: text })),
-    });
+    const error = await send("PATCH", "", { ...pick(written), before: pick(saved) });
     setSaving(false);
+    if (!error) setSaved(written);
     setResult({ error });
   }
   const changing = <T,>(set: (value: T) => void) => (value: T) => {

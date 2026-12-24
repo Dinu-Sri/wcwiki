@@ -7,12 +7,13 @@ import { parseFactValue } from "@/lib/profiles/values";
 
 type Context = { params: Promise<{ id: string; factId: string }> };
 
-// PATCH /api/admin/profiles/[id]/facts/[factId] — one of { value }, { position } or { status }
+// PATCH /api/admin/profiles/[id]/facts/[factId] — one of { value }, { position } or { status }.
+// Approving also needs { seen }: the updatedAt of the profile the reviewer was looking at.
 export async function PATCH(req: NextRequest, { params }: Context) {
   return staffRoute(async (user) => {
     const { id, factId } = await params;
     const body = await readBody(req);
-    const [field, ...more] = Object.keys(body);
+    const [field, ...more] = Object.keys(body).filter((name) => name !== "seen");
     if (more.length || !["value", "position", "status"].includes(field)) {
       throw new Refusal(400, "Change the value, the position or the status, one at a time");
     }
@@ -36,6 +37,9 @@ export async function PATCH(req: NextRequest, { params }: Context) {
         const status = Object.values(FactStatus).find((item) => item === body.status);
         if (!status) throw new Refusal(400, "The status is not valid");
         if (status === "APPROVED") {
+          if (body.seen !== profile.updatedAt.toISOString()) {
+            throw new Refusal(409, "This profile changed after you opened it. Check the fact again, then approve it.");
+          }
           const verdict = verdictOf(fact, profile.kind);
           if (verdict.result === "BLOCKED") throw new Refusal(409, "This fact needs more sources", verdict.reasons);
           data = { status, approvedById: user.id, approvedAt: new Date() };

@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
@@ -6,7 +7,7 @@ import { NextRequest } from "next/server";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as list, POST as create } from "@/app/api/admin/profiles/route";
-import { GET as read, PATCH as change } from "@/app/api/admin/profiles/[id]/route";
+import { DELETE as remove, GET as read, PATCH as change } from "@/app/api/admin/profiles/[id]/route";
 import { POST as addFact } from "@/app/api/admin/profiles/[id]/facts/route";
 import { DELETE as removeFact, PATCH as changeFact } from "@/app/api/admin/profiles/[id]/facts/[factId]/route";
 import { POST as addEvidence } from "@/app/api/admin/profiles/[id]/facts/[factId]/evidence/route";
@@ -21,7 +22,7 @@ import { params, request, signInAs, signOut } from "./helpers";
 const addProfile = (name = "Test Painter") =>
   db.artistProfile.create({ data: { name, slug: name.toLowerCase().replace(/ /g, "-"), kind: "LIVING" } });
 const addSource = (profileId: string, level: "PRESS" | "ARTIST" = "PRESS") =>
-  db.profileSource.create({ data: { profileId, level, title: "Paper", url: "https://example.org", readAt: new Date() } });
+  db.profileSource.create({ data: { profileId, level, title: "Paper", url: `https://example.org/${randomUUID()}`, readAt: new Date() } });
 
 describe("profile records", () => {
   it("deleting a profile removes its facts, sources and images but keeps the artist", async () => {
@@ -61,14 +62,15 @@ describe("profiles", () => {
     const attempts = () => Promise.all([
       list(), create(request("POST", { name: "B", kind: "LIVING" })),
       read(request("GET"), params({ id })), change(request("PATCH", { summary: "x" }), params({ id })),
+      remove(request("DELETE"), params({ id })),
     ]);
     const statuses = async () => (await attempts()).map((response) => response.status);
 
     signOut();
-    expect(await statuses()).toEqual([401, 401, 401, 401]);
+    expect(await statuses()).toEqual([401, 401, 401, 401, 401]);
     for (const role of ["USER", "EDITOR", "COMMUNITY_ADMIN"] as UserRole[]) {
       await signInAs(role);
-      expect(await statuses(), role).toEqual([403, 403, 403, 403]);
+      expect(await statuses(), role).toEqual([403, 403, 403, 403, 403]);
     }
     expect(await db.artistProfile.count()).toBe(1);
     expect((await db.artistProfile.findUniqueOrThrow({ where: { id } })).summary).toBeNull();
@@ -126,6 +128,27 @@ describe("profiles", () => {
       expect(await db.profileChange.count()).toBe(0);
     });
 
+    it("refuses writing based on text another person has replaced", async () => {
+      const { id } = await addProfile();
+      const biography = [{ heading: "Early life", text: "Mine" }];
+      const save = (body: unknown) => change(request("PATCH", body), params({ id }));
+      expect((await save({ biography, before: { biography: [] } })).status).toBe(200);
+      const late = await save({ summary: "x", biography: [], before: { summary: "", biography: [] } });
+      expect(late.status).toBe(409);
+      expect((await save({ summary: "A painter.", before: { summary: null } })).status).toBe(200);
+      expect((await save({ biography: [], before: { biography } })).status).toBe(200);
+      expect((await save({ before: { biography } })).status).toBe(400);
+      expect(await db.artistProfile.findUnique({ where: { id } })).toMatchObject({ summary: "A painter.", biography: [] });
+    });
+
+    it("names the profile that already uses an artist's address", async () => {
+      await addProfile("Jane Doe");
+      const artist = await db.artist.create({ data: { name: "Jane Doe", slug: "jane-doe" } });
+      const response = await create(request("POST", { artistId: artist.id }));
+      expect(response.status).toBe(409);
+      expect((await response.json()).error).toContain("Jane Doe");
+    });
+
     it("lists how many facts still need sources", async () => {
       const { id } = await addProfile();
       await db.profileFact.create({ data: { profileId: id, kind: "AWARD", value: { title: "a", organisation: "b" } } });
@@ -141,7 +164,9 @@ describe("facts and sources", () => {
   let staff: { id: string };
 
   const fact = () => db.profileFact.findUniqueOrThrow({ where: { id: factId } });
-  const approve = () => changeFact(request("PATCH", { status: "APPROVED" }), params({ id, factId }));
+  const seen = async () => (await db.artistProfile.findUniqueOrThrow({ where: { id } })).updatedAt.toISOString();
+  const approve = async (screen?: string) =>
+    changeFact(request("PATCH", { status: "APPROVED", seen: screen ?? (await seen()) }), params({ id, factId }));
   const cite = (sourceId: string, more = {}) =>
     addEvidence(request("POST", { sourceId, stance: "SUPPORTS", quote: "won the gold medal", ...more }), params({ id, factId }));
 
@@ -216,6 +241,16 @@ describe("facts and sources", () => {
       expect((await change(request("PATCH", { kind: "LIVING" }), params({ id }))).status).toBe(200);
       await proposed();
     });
+  });
+
+  it("approval is refused when the profile changed after the screen was loaded", async () => {
+    for (let i = 0; i < 2; i++) await cite((await addSource(id)).id);
+    const old = await seen();
+    await changeFact(request("PATCH", { value: { ...award, year: 1999 } }), params({ id, factId }));
+    expect((await approve(old)).status).toBe(409);
+    expect((await changeFact(request("PATCH", { status: "APPROVED" }), params({ id, factId }))).status).toBe(409);
+    expect((await fact()).status).toBe("PROPOSED");
+    expect((await approve()).status).toBe(200);
   });
 
   it("moving a fact in the list keeps its approval", async () => {
@@ -366,6 +401,18 @@ describe("images", () => {
     expect((await removeImage(request("DELETE"), context)).status).toBe(200);
     expect(await db.profileImage.count()).toBe(0);
     expect(await files()).toEqual([]);
+  });
+
+  it("deleting a draft profile removes its files, and a published one stays", async () => {
+    await upload();
+    await db.artistProfile.update({ where: { id }, data: { state: "PUBLISHED" } });
+    expect((await remove(request("DELETE"), params({ id }))).status).toBe(409);
+    expect(await files()).toHaveLength(1);
+    await db.artistProfile.update({ where: { id }, data: { state: "DRAFT" } });
+    expect((await remove(request("DELETE"), params({ id }))).status).toBe(200);
+    expect(await db.artistProfile.count()).toBe(0);
+    expect(await files()).toEqual([]);
+    expect((await remove(request("DELETE"), params({ id }))).status).toBe(404);
   });
 
   it("another profile's image gives 404, and others are refused", async () => {
