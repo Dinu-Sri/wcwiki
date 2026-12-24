@@ -345,7 +345,7 @@ test("an artist claims and keeps their page", async ({ page: staff, browser }) =
   await asked.getByRole("button", { name: "Accept", exact: true }).click();
   await expect(asked).toHaveCount(0);
 
-  await owner.getByRole("listitem").filter({ hasText: "Changed the statement" }).getByRole("button", { name: "Undo" }).click();
+  await owner.getByRole("listitem").filter({ hasText: "Changed the statement" }).first().getByRole("button", { name: "Undo" }).click();
   await expect(owner.getByLabel("Statement")).toHaveValue("");
   await visitor.reload();
   await expect(visitor.getByText("I paint what the tide leaves.")).toHaveCount(0);
@@ -354,7 +354,7 @@ test("an artist claims and keeps their page", async ({ page: staff, browser }) =
   await staff.getByRole("button", { name: "End verification" }).click();
   await staff.getByLabel("Reason").fill("Test finished");
   await staff.getByRole("button", { name: "End it" }).click();
-  await expect(staff.getByRole("button", { name: "End verification" })).toHaveCount(0);
+  await expect(staff.getByRole("heading", { name: /^Kept by/ })).toHaveCount(0); // gone only once the server has ended it
   await visitor.reload();
   await expect(visitor.getByRole("link", { name: "Claim this page" })).toBeVisible();
   await expect(visitor.getByText("Low tide")).toHaveCount(0);
