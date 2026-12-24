@@ -23,6 +23,7 @@ export default function AdminEditsPage() {
   const [edits, setEdits] = useState<Edit[]>([]);
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState<string | null>(null);
+  const [refused, setRefused] = useState<{ id: string; error: string } | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
 
   useEffect(() => {
@@ -36,6 +37,7 @@ export default function AdminEditsPage() {
 
   const handleAction = async (editId: string, action: "APPROVED" | "REJECTED") => {
     setProcessing(editId);
+    setRefused(null);
     const res = await fetch("/api/admin/edits", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -44,6 +46,9 @@ export default function AdminEditsPage() {
 
     if (res.ok) {
       setEdits((prev) => prev.filter((e) => e.id !== editId));
+    } else {
+      const answer = await res.json().catch(() => null);
+      setRefused({ id: editId, error: answer?.error ?? "This could not be saved. Try again." });
     }
     setProcessing(null);
   };
@@ -129,6 +134,10 @@ export default function AdminEditsPage() {
                 </button>
               </div>
             </div>
+
+            {refused?.id === edit.id && (
+              <p role="alert" className="mt-3 text-sm text-foreground">{refused.error}</p>
+            )}
 
             {expanded === edit.id && (
               <div className="mt-4 grid grid-cols-2 gap-3">

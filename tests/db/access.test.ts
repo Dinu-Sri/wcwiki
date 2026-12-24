@@ -41,6 +41,7 @@ const PUBLIC = new Set<string>([
   "GET /llms.txt",
   "GET /r/[code]",
   "POST /api/auth/register",
+  "POST /api/profile-reports",
   "POST /api/v1/app/auth/google",
   "POST /api/v1/app/auth/login",
   "POST /api/v1/app/auth/logout",

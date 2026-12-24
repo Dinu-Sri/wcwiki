@@ -7,7 +7,25 @@ export type ParsedValue = { ok: true; value: FactValue } | { ok: false; error: s
 export type FieldType = "text" | "longText" | "date" | "year" | "url" | "flag" | "platform";
 export type FactField = { name: string; label: string; type: FieldType; required?: boolean };
 
-export const PLATFORMS = ["website", "instagram", "facebook", "youtube", "x", "pinterest", "behance"];
+/** The sites each platform lives on. A website can be anywhere. */
+const PLATFORM_HOSTS: Record<string, string[] | null> = {
+  website: null,
+  instagram: ["instagram.com"],
+  facebook: ["facebook.com"],
+  youtube: ["youtube.com"],
+  x: ["x.com", "twitter.com"],
+  pinterest: ["pinterest.com"],
+  behance: ["behance.net"],
+  ulan: ["vocab.getty.edu", "getty.edu"],
+  wikidata: ["wikidata.org"],
+};
+export const PLATFORMS = Object.keys(PLATFORM_HOSTS);
+
+function isOnPlatform(platform: string, address: string) {
+  const hosts = PLATFORM_HOSTS[platform];
+  const host = new URL(address).hostname;
+  return !hosts || hosts.some((name) => host === name || host.endsWith(`.${name}`));
+}
 
 const need = (name: string, label: string, type: FieldType = "text"): FactField => ({ name, label, type, required: true });
 const may = (name: string, label: string, type: FieldType = "text"): FactField => ({ name, label, type });
@@ -88,6 +106,9 @@ export function parseFactValue(kind: FactKind, input: unknown): ParsedValue {
       return { ok: false, error: `${field.label} is not valid` };
     }
     value[field.name] = item as string | number | boolean;
+  }
+  if (kind === "LINK" && !isOnPlatform(String(value.platform), String(value.url))) {
+    return { ok: false, error: "The web address does not belong to this platform" };
   }
   return { ok: true, value };
 }

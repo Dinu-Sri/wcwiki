@@ -5,6 +5,9 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // Send every page's title, canonical link and card tags in the head. Next.js may otherwise add them
+  // to the body later, where crawlers that run no scripts do not look.
+  htmlLimitedBots: /.*/,
   eslint: { ignoreDuringBuilds: true },
   images: {
     formats: ["image/avif", "image/webp"],

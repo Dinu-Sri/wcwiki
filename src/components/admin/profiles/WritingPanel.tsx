@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { buttonClass, ErrorText, inputClass, quietButtonClass } from "./FieldsForm";
 import type { ProfileItem, Send, SourceItem } from "./types";
 
@@ -62,7 +62,7 @@ function Parts({ heading, titleLabel, textLabel, addLabel, removeLabel, parts, s
   );
 }
 
-export function WritingPanel({ profile, send }: { profile: ProfileItem; send: Send }) {
+export function WritingPanel({ profile, send, onUnsaved }: { profile: ProfileItem; send: Send; onUnsaved: (unsaved: boolean) => void }) {
   const [summary, setSummary] = useState(profile.summary ?? "");
   const [sections, setSections] = useState<Part[]>(profile.biography.map((item, key) => ({ key, title: item.heading, text: item.text })));
   const [questions, setQuestions] = useState<Part[]>(profile.questions.map((item, key) => ({ key, title: item.question, text: item.answer })));
@@ -74,6 +74,15 @@ export function WritingPanel({ profile, send }: { profile: ProfileItem; send: Se
   const [saved, setSaved] = useState(written);
   const [result, setResult] = useState<{ error: string | null } | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const unsaved = JSON.stringify(written) !== JSON.stringify(saved);
+  useEffect(() => {
+    onUnsaved(unsaved);
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved, onUnsaved]);
 
   async function save() {
     // Send only what changed, with the text it started from, so that nobody's work is replaced unseen.

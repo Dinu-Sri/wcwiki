@@ -1,8 +1,10 @@
 import { type ArtistProfile, ProfileKind } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { changeProfile, readBody, recordChange, Refusal, returnToProposed, staffRoute, verdictOf, withEvidence } from "@/lib/profiles/staff";
+import { changeProfile, readBody, recordChange, Refusal, returnToProposed, staffRoute, verdictOf } from "@/lib/profiles/staff";
 import { deleteProfileImage } from "@/lib/profiles/images";
+import { loadFull } from "@/lib/profiles/publish";
+import { publishProblems } from "@/lib/profiles/published";
 import { parseBiography, parseQuestions, sourceIdsIn } from "@/lib/profiles/text";
 
 type Context = { params: Promise<{ id: string }> };
@@ -15,16 +17,13 @@ type Changes = Partial<Pick<ArtistProfile, "name" | "kind" | "summary" | "state"
 export async function GET(_req: NextRequest, { params }: Context) {
   return staffRoute(async () => {
     const { id } = await params;
-    const profile = await db.artistProfile.findUnique({
-      where: { id },
-      include: {
-        sources: { orderBy: { createdAt: "asc" } },
-        images: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
-        facts: { orderBy: [{ kind: "asc" }, { position: "asc" }, { createdAt: "asc" }], include: withEvidence },
-      },
-    });
-    if (!profile) throw new Refusal(404, "Profile not found");
-    return { ...profile, facts: profile.facts.map((fact) => ({ ...fact, verdict: verdictOf(fact, profile.kind) })) };
+    const { published, artistBefore: _artistBefore, ...profile } = await db.$transaction((tx) => loadFull(tx, id));
+    return {
+      ...profile,
+      live: published !== null,
+      problems: publishProblems({ ...profile, published, artistBefore: null }),
+      facts: profile.facts.map((fact) => ({ ...fact, verdict: verdictOf(fact, profile.kind) })),
+    };
   });
 }
 
@@ -54,7 +53,7 @@ function parseChanges(body: Record<string, unknown>): Changes {
         if (!changes.questions) throw new Refusal(400, "Every question needs an answer");
         break;
       case "state":
-        // Publishing arrives with the public page.
+        // Publishing has its own route, with its own checks.
         if (value !== "DRAFT" && value !== "IN_REVIEW") throw invalid;
         changes.state = value;
         break;
@@ -113,7 +112,7 @@ export async function DELETE(_req: NextRequest, { params }: Context) {
   return staffRoute(async () => {
     const { id } = await params;
     const images = await changeProfile(id, async (tx, profile) => {
-      if (profile.state === "PUBLISHED") throw new Refusal(409, "A published profile cannot be deleted");
+      if (profile.published) throw new Refusal(409, "Take the public page down first");
       const found = await tx.profileImage.findMany({ where: { profileId: id }, select: { url: true } });
       await tx.artistProfile.delete({ where: { id } });
       return found;

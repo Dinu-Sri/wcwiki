@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { syncArtist, syncPainting, syncArticle } from "@/lib/search/sync";
 import { parseEdit } from "@/lib/editable-fields";
+import { isManagedArtist, managedArtistAnswer } from "@/lib/profiles/managed";
 import { canViewArticle, isReviewer } from "@/lib/content-visibility";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -34,6 +35,8 @@ export async function POST(req: NextRequest) {
   if (!validTypes.includes(entityType)) {
     return NextResponse.json({ error: "Invalid entityType" }, { status: 400 });
   }
+
+  if (entityType === "ARTIST" && (await isManagedArtist(String(entityId)))) return managedArtistAnswer();
 
   // APPROVER and SUPER_ADMIN edits are auto-approved
   const autoApprove =

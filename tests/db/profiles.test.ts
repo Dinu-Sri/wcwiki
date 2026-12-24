@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
-import type { UserRole } from "@prisma/client";
+import { Prisma, type UserRole } from "@prisma/client";
 import { NextRequest } from "next/server";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -405,10 +405,10 @@ describe("images", () => {
 
   it("deleting a draft profile removes its files, and a published one stays", async () => {
     await upload();
-    await db.artistProfile.update({ where: { id }, data: { state: "PUBLISHED" } });
+    await db.artistProfile.update({ where: { id }, data: { published: {} } });
     expect((await remove(request("DELETE"), params({ id }))).status).toBe(409);
     expect(await files()).toHaveLength(1);
-    await db.artistProfile.update({ where: { id }, data: { state: "DRAFT" } });
+    await db.artistProfile.update({ where: { id }, data: { published: Prisma.DbNull } });
     expect((await remove(request("DELETE"), params({ id }))).status).toBe(200);
     expect(await db.artistProfile.count()).toBe(0);
     expect(await files()).toEqual([]);

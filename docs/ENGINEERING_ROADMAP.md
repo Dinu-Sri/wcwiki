@@ -157,7 +157,7 @@ Technical SEO makes pages findable; it cannot replace them. With 1 artist, 14 pa
 
 Track weekly: indexed pages, search clicks, visitor-to-sign-up rate, new members who save or publish within 7 days, members returning after 30 days. Set targets after four weeks of real data. No ranking or traffic level can be guaranteed.
 
-Artist profiles are the main content work. The design and its six steps are in `docs/superpowers/specs/2026-12-24-artist-profiles-design.md`. Step 1, sourced facts and the staff editor, is built. Step 2 is the public page, publishing and schemas.
+Artist profiles are the main content work. The design and its six steps are in `docs/superpowers/specs/2026-12-24-artist-profiles-design.md`. Step 1, sourced facts and the staff editor, is built. Step 2, the public page, publishing, structured data and visitor reports, is built. Step 3 is claims and verified pages.
 
 ## Development cycle
 

@@ -32,6 +32,20 @@ describe("parseFactValue", () => {
     expect(parseFactValue(kind, value)).toEqual({ ok: true, value });
   });
 
+  it.each([
+    ["instagram", "https://example.com/x"], ["instagram", "https://instagram.com.example.com/x"],
+    ["ulan", "https://example.org/500026846"], ["wikidata", "https://en.wikipedia.org/wiki/Turner"],
+  ])("refuses a %s link to %s", (platform, url) => {
+    expect(parseFactValue("LINK", { platform, url }).ok).toBe(false);
+  });
+
+  it.each([
+    ["website", "https://example.org"], ["x", "https://twitter.com/a"], ["youtube", "https://www.youtube.com/@a"],
+    ["ulan", "http://vocab.getty.edu/ulan/500026846"], ["wikidata", "https://www.wikidata.org/wiki/Q159758"],
+  ])("accepts a %s link to %s", (platform, url) => {
+    expect(parseFactValue("LINK", { platform, url }).ok).toBe(true);
+  });
+
   it("trims text and drops empty optional fields", () => {
     expect(parseFactValue("COLLECTION", { institution: " Tate ", place: " " })).toEqual({
       ok: true, value: { institution: "Tate" },

@@ -1,4 +1,5 @@
 import { ProfileKind } from "@prisma/client";
+import { draftFrom } from "@/lib/profiles/starting-draft";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { readBody, recordChange, Refusal, staffRoute, verdictOf, withEvidence } from "@/lib/profiles/staff";
@@ -11,8 +12,9 @@ export async function GET() {
       orderBy: { updatedAt: "desc" },
       include: { facts: { include: withEvidence } },
     });
-    return profiles.map(({ id, name, slug, kind, state, updatedAt, facts }) => ({
+    return profiles.map(({ id, name, slug, kind, state, updatedAt, facts, published }) => ({
       id, name, slug, kind, state, updatedAt,
+      live: published !== null,
       facts: facts.length,
       blocked: facts.filter((fact) => verdictOf(fact, kind).result === "BLOCKED").length,
     }));
@@ -28,20 +30,23 @@ async function startingPoint(body: Record<string, unknown>) {
       throw new Refusal(409, `The profile "${other.name}" already uses this artist's address. If it is the same artist, continue with that profile.`);
     }
     const kind = artist.deathYear ? ProfileKind.HISTORICAL : ProfileKind.LIVING;
-    return { artistId: artist.id, name: artist.name, slug: artist.slug, kind };
+    return { data: { artistId: artist.id, name: artist.name, slug: artist.slug, kind }, draft: draftFrom(artist) };
   }
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const kind = Object.values(ProfileKind).find((item) => item === body.kind);
   if (!name || name.length > 200 || !kind) throw new Refusal(400, "Give a name and say if the artist is living");
-  return { artistId: null, name, slug: await generateSlug(name, "artistProfile"), kind };
+  const data = { artistId: null, name, slug: await generateSlug(name, "artistProfile"), kind };
+  return { data, draft: { facts: [], sources: [] } };
 }
 
 // POST /api/admin/profiles — start from { artistId } or { name, kind }
 export async function POST(req: NextRequest) {
   return staffRoute(async (user) => {
-    const data = await startingPoint(await readBody(req));
+    const { data, draft } = await startingPoint(await readBody(req));
     return db.$transaction(async (tx) => {
-      const profile = await tx.artistProfile.create({ data });
+      const profile = await tx.artistProfile.create({
+        data: { ...data, facts: { create: draft.facts }, sources: { create: draft.sources } },
+      });
       await recordChange(tx, { profileId: profile.id, userId: user.id, action: "create", target: "profile", after: data });
       return profile;
     });

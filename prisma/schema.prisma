@@ -109,6 +109,7 @@ model User {
   reportedAsUser           CommunityReport[] @relation("ReportedUser")
   approvedFacts            ProfileFact[]
   profileChanges           ProfileChange[]
+  handledProfileReports    ProfileReport[]
 
   @@index([username])
 }
@@ -915,6 +916,11 @@ model ArtistProfile {
   biography Json         @default("[]") // Array of {heading, text}
   questions Json         @default("[]") // Array of {question, answer}
 
+  published        Json? // The reviewed copy visitors see: src/lib/profiles/published.ts
+  firstPublishedAt DateTime?
+  publishedAt      DateTime?
+  artistBefore     Json? // Artist fields before the first publish, to restore on take down
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -922,6 +928,7 @@ model ArtistProfile {
   facts   ProfileFact[]
   images  ProfileImage[]
   changes ProfileChange[]
+  reports ProfileReport[]
 
   @@index([state])
 }
@@ -1005,9 +1012,44 @@ model ProfileImage {
   rightNote String? // Who agreed and when, or the licence name
   note      String?          @db.Text // What the writer says about the painting
   position  Int              @default(0)
+  cover     Boolean          @default(false)
+  hiddenAt  DateTime? // Someone asked us to remove it. Hidden until staff decide
+  keptAt    DateTime? // Staff decided to keep it after a request
 
   createdAt DateTime @default(now())
 
+  @@index([profileId])
+}
+
+enum ProfileReportKind {
+  MISTAKE
+  REMOVE_IMAGE
+}
+
+enum ProfileReportStatus {
+  OPEN
+  CLOSED
+}
+
+model ProfileReport {
+  id        String        @id @default(cuid())
+  profileId String
+  profile   ArtistProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  imageId   String? // Kept after the image is deleted
+
+  kind    ProfileReportKind
+  message String              @db.Text
+  name    String?
+  email   String?
+  status  ProfileReportStatus @default(OPEN)
+
+  handledById String?
+  handledBy   User?     @relation(fields: [handledById], references: [id], onDelete: SetNull)
+  handledAt   DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
   @@index([profileId])
 }
 

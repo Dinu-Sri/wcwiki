@@ -53,6 +53,11 @@ test("an editor's change appears only after approval", async ({ page, browser })
   const reviewer = await (await browser.newContext()).newPage();
   await signIn(reviewer, approver.email);
   await reviewer.goto("/admin/edits");
+  const refusal = "wcWIKI staff keep this page.";
+  await reviewer.route("**/api/admin/edits", (route) => route.fulfill({ status: 409, json: { error: refusal } }));
+  await reviewer.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(reviewer.getByText(refusal)).toBeVisible();
+  await reviewer.unroute("**/api/admin/edits");
   await reviewer.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(reviewer.getByText("No pending edits to review.")).toBeVisible();
 
@@ -153,4 +158,98 @@ test("staff build a sourced fact", async ({ page }) => {
   await page.getByRole("button", { name: "Delete profile" }).click();
   await page.getByRole("button", { name: "Yes, delete" }).click();
   await expect(page.getByText("No profiles yet.")).toBeVisible();
+});
+
+test("staff publish an artist page", async ({ page, browser }) => {
+  await signIn(page, approver.email);
+  await page.goto("/admin/profiles");
+  await page.getByLabel("Artist name").fill("Published Painter");
+  await page.getByLabel("Type", { exact: true }).selectOption("LIVING");
+  await page.getByRole("button", { name: "Create profile" }).click();
+  await expect(page.getByRole("heading", { name: "Published Painter" })).toBeVisible();
+
+  const panel = page.getByRole("tabpanel");
+  await panel.getByLabel("Kind of source").selectOption("PRESS");
+  await panel.getByLabel("Title", { exact: true }).fill("City Paper");
+  await panel.getByLabel("Web address", { exact: true }).fill("https://example.org/city");
+  await panel.getByRole("button", { name: "Add source" }).click();
+  await expect(panel.getByRole("listitem").filter({ hasText: "City Paper" })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Facts" }).click();
+  await panel.getByLabel("Kind of fact").selectOption("NATIONALITY");
+  await panel.getByLabel("Nationality", { exact: true }).fill("Australian");
+  await panel.getByRole("button", { name: "Add fact" }).click();
+  const fact = panel.getByRole("article").filter({ hasText: "Australian" });
+  await fact.getByRole("button", { name: "Add evidence" }).click();
+  await fact.getByLabel("Source", { exact: true }).selectOption({ label: "City Paper" });
+  await fact.getByLabel("Quote").fill("the Australian painter");
+  await fact.getByRole("button", { name: "Save evidence" }).click();
+  await expect(fact.getByText("Confirmed")).toBeVisible();
+  await fact.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(fact.getByText("Approved", { exact: true })).toBeVisible();
+
+  const write = async (label: string, text: string) => {
+    await panel.getByLabel(label, { exact: true }).fill(text);
+    await panel.getByLabel(`Add a source to: ${label}`).selectOption({ label: "City Paper" });
+  };
+  await page.getByRole("tab", { name: "Writing" }).click();
+  await write("Summary", "Paints harbours in watercolour.");
+  await panel.getByRole("button", { name: "Add section" }).click();
+  await panel.getByLabel("Heading 1").fill("Early life");
+  await write("Section 1", "Grew up by the sea.");
+  await expect(page.getByText("You have unsaved writing")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Preview" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send to review" })).toHaveCount(0);
+  await panel.getByRole("button", { name: "Save writing" }).click();
+  await expect(page.getByText("Ready to publish after review")).toBeVisible();
+
+  const [preview] = await Promise.all([page.waitForEvent("popup"), page.getByRole("link", { name: "Preview" }).click()]);
+  await expect(preview.getByText("Visitors cannot see this version")).toBeVisible();
+  await expect(preview.getByRole("heading", { name: "Published Painter", level: 1 })).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Report a mistake" })).toHaveCount(0);
+
+  const context = await browser.newContext();
+  const visitor = await context.newPage();
+  expect((await visitor.goto("/artists/published-painter"))?.status()).toBe(404);
+  expect((await visitor.goto(new URL(preview.url()).pathname))?.url()).toContain("/auth/login");
+
+  await page.getByRole("button", { name: "Send to review" }).click();
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByRole("link", { name: "View live page" })).toBeVisible();
+
+  expect((await visitor.goto("/artists/published-painter"))?.status()).toBe(200);
+  await expect(visitor.getByRole("main").getByText("Australian painter")).toBeVisible();
+  const facts = visitor.getByRole("complementary", { name: "Key facts" });
+  await expect(facts.getByRole("link", { name: "Source 1" })).toHaveAttribute("href", "#source-1");
+  const schemas = await visitor.locator('script[type="application/ld+json"]').allTextContents();
+  expect(schemas.filter((text) => text.includes('"ProfilePage"'))).toHaveLength(1);
+
+  // Crawlers that run no scripts read the title and address only inside the head.
+  const [head] = (await (await visitor.request.get("/artists/published-painter")).text()).split("</head>");
+  expect(head).toContain("<title>Published Painter, Australian painter");
+  expect(head).toContain('rel="canonical"');
+
+  await visitor.getByRole("button", { name: "Report a mistake" }).click();
+  await visitor.getByLabel("What is wrong, and how do you know?").fill("The town name is wrong.");
+  await visitor.getByRole("button", { name: "Send" }).click();
+  await expect(visitor.getByText("Our staff will check it.")).toBeVisible();
+
+  await panel.getByLabel("Summary", { exact: true }).fill("Unreviewed words.");
+  await panel.getByRole("button", { name: "Save writing" }).click();
+  await expect(page.getByText("Your later changes are not public")).toBeVisible();
+  await visitor.reload();
+  await expect(visitor.getByText("Paints harbours in watercolour.")).toBeVisible();
+  await expect(visitor.getByText("Unreviewed words.")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Take down" }).click();
+  await page.getByLabel("Why", { exact: true }).fill("Test finished");
+  await page.getByRole("button", { name: "Take the page down" }).click();
+  await expect(page.getByRole("link", { name: "View live page" })).toHaveCount(0);
+  expect((await visitor.goto("/artists/published-painter"))?.status()).toBe(404);
+  await context.close();
+
+  await page.goto("/admin/profiles");
+  const report = page.getByRole("listitem").filter({ hasText: "The town name is wrong." });
+  await report.getByRole("button", { name: "Mark as answered" }).click();
+  await expect(report).toHaveCount(0);
 });

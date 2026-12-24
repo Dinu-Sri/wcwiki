@@ -19,6 +19,7 @@ interface ArtistData {
   styles: string[];
   website: string | null;
   socialLinks: Record<string, string> | null;
+  managed: boolean;
 }
 
 export default function EditArtistPage({
@@ -114,6 +115,24 @@ export default function EditArtistPage({
         <Header />
         <main className="min-h-screen flex items-center justify-center text-muted">
           Artist not found.
+        </main>
+        <Footer />
+      </>
+    );
+  }
+
+  if (artist.managed) {
+    return (
+      <>
+        <Header />
+        <main className="min-h-screen flex items-center justify-center px-4">
+          <div className="text-center">
+            <h1 className="text-xl font-bold text-foreground mb-2">wcWIKI staff keep this page</h1>
+            <p className="text-muted">
+              Found something wrong? Use Report a mistake on{" "}
+              <Link href={`/artists/${artist.slug}#sources`} className="text-primary underline">the page for {artist.name}</Link>.
+            </p>
+          </div>
         </main>
         <Footer />
       </>
