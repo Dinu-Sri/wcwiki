@@ -15,6 +15,7 @@ import { POST as staffUndo } from "@/app/api/admin/profiles/[id]/undo/route";
 import { GET as myPage, PATCH as saveMyPage } from "@/app/api/my-page/route";
 import { POST as addPainting } from "@/app/api/my-page/paintings/route";
 import { DELETE as removePainting, PATCH as changePainting } from "@/app/api/my-page/paintings/[id]/route";
+import { POST as dailyJob } from "@/app/api/admin/search-analytics/auto-aggregate/route";
 import { GET as listRequests } from "@/app/api/admin/artist-requests/route";
 import { PATCH as answerRequest } from "@/app/api/admin/artist-requests/[id]/route";
 import { POST as sendRequest } from "@/app/api/my-page/requests/route";
@@ -459,6 +460,19 @@ describe("the artist's part", () => {
     expect(await files()).toHaveLength(2);
     const answer = await undo(request("POST", { changeId: changes[0].id }));
     expect([answer.status, (await answer.json()).error]).toEqual([409, "This painting is no longer stored"]);
+  });
+
+  it("the daily job deletes them too, when the artist never comes back", async () => {
+    await removePainting(request("DELETE"), params({ id: await idOf(await paint("Old")) }));
+    const daily = (secret: string) => dailyJob(new NextRequest("http://test.local/", { method: "POST", headers: { "x-cron-secret": secret } }));
+    vi.stubEnv("CRON_SECRET", "test-only");
+    await daily("test-only");
+    expect(await files()).toHaveLength(2);
+    await db.profileImage.updateMany({ data: { removedAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) } });
+    expect((await daily("wrong")).status).toBe(401);
+    expect(await files()).toHaveLength(2);
+    expect((await daily("test-only")).status).toBe(200);
+    expect(await files()).toEqual([]);
   });
 
   it("undoes text, and the undo is in the history too", async () => {

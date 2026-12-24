@@ -30,7 +30,7 @@ export function RequestsPanel() {
             {factKind && value ? <p className="break-words">{FACT_NAMES[factKind]}: {factText({ kind: factKind, value })}</p> : null}
             {message ? <p className="whitespace-pre-line break-words">{message}</p> : null}
             {proofUrl ? <p><a href={proofUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-primary underline break-all">{proofUrl}</a></p> : null}
-            <p className={late ? "text-warm font-medium" : "text-muted"}>{late ? "Late. " : ""}Answer by {formatDate(dueAt.slice(0, 10))}.</p>
+            <p className={late ? "text-amber-800 dark:text-amber-300 font-medium" : "text-muted"}>{late ? "Late. " : ""}Answer by {formatDate(dueAt.slice(0, 10))}.</p>
             <p className="text-muted">
               {kind === "DISPUTE"
                 ? "Accept puts the fact back to Proposed, so you can check it again. Visitors see the old version until you publish."

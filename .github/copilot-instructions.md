@@ -44,8 +44,9 @@ ROLLBACK: <how to undo>
 - `docs/DEPLOYMENT_WORKFLOW.md` — deploy checklist
 - `docs/PRODUCTION_RULES.md` — hard production rules
 - `docs/KNOWN_ERRORS.md` — known issues catalog
-- `src/lib/profiles/` — artist profile rules: sourcing, image rights, publishing, visitor reports, staff access (`APPROVER` and `SUPER_ADMIN` only)
-- `src/components/artist-profile/` — the public page of an artist with a published profile
+- `src/lib/profiles/` — artist profile rules: sourcing, image rights, publishing, visitor reports, artist claims, the verified artist's own part, staff access (`APPROVER` and `SUPER_ADMIN` only)
+- `src/components/artist-profile/` — the public page of an artist with a published profile, and the claim form
+- `src/components/my-page/` — the editor that a verified artist uses at `/my-page`
 - `docs/TASK_LOG.md` — change log with rollback notes
 - `.env.example` — all environment variables (no secrets)
 

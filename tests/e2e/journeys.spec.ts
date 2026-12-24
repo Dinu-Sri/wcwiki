@@ -255,6 +255,7 @@ test("staff publish an artist page", async ({ page, browser }) => {
 });
 
 test("an artist claims and keeps their page", async ({ page: staff, browser }) => {
+  test.setTimeout(120_000); // three people and many pages
   await signIn(staff, approver.email);
   const call = async (method: "post" | "patch", path: string, data: object) => {
     const response = await staff.request[method](`/api/admin/profiles${path}`, { data });
@@ -263,9 +264,10 @@ test("an artist claims and keeps their page", async ({ page: staff, browser }) =
   };
   const { id } = await call("post", "", { name: "Claimed Painter", kind: "LIVING" });
   const source = await call("post", `/${id}/sources`, { level: "PRESS", title: "City Paper", url: "https://example.org/city", readAt: "2026-12-01" });
-  const { updatedAt } = await call("patch", `/${id}`, {
+  await call("patch", `/${id}`, {
     summary: `Paints harbours.[source:${source.id}]`, biography: [{ heading: "Early life", text: `Grew up by the sea.[source:${source.id}]` }], state: "IN_REVIEW",
   });
+  const { data: { updatedAt } } = await (await staff.request.get(`/api/admin/profiles/${id}`)).json();
   await call("post", `/${id}/publish`, { seen: updatedAt });
 
   const visitor = await (await browser.newContext()).newPage();
@@ -319,6 +321,7 @@ test("an artist claims and keeps their page", async ({ page: staff, browser }) =
   await owner.getByRole("button", { name: "Add an award or other fact" }).click();
   await owner.getByLabel("Kind of fact").selectOption("AWARD");
   await owner.getByLabel("Award", { exact: true }).fill("Gold medal");
+  await owner.getByLabel("Awarded by").fill("Watercolour Society");
   await owner.getByRole("button", { name: "Send to staff" }).click();
   await expect(owner.getByText("Staff are checking this")).toBeVisible();
   await staff.goto("/admin/profiles");

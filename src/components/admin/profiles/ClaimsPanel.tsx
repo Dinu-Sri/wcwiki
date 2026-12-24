@@ -43,8 +43,8 @@ function OpenClaim({ claim, onAnswer }: { claim: Claim; onAnswer: (accepted: boo
   return (
     <li className="p-4 bg-card border border-border rounded-lg space-y-3 text-sm text-foreground">
       <p><strong className="font-medium">{user.name ?? "No name"}</strong> claims <ArtistName artist={artist} /></p>
-      <p className="text-muted">{user.email}, member since {day(user.createdAt)}. Sent {day(claim.createdAt)}.</p>
-      {warnings.length ? <ul className="space-y-1 text-warm font-medium">{warnings.map((warning) => <li key={String(warning)}>{warning}</li>)}</ul> : null}
+      <p className="text-muted break-words">{user.email}, member since {day(user.createdAt)}. Sent {day(claim.createdAt)}.</p>
+      {warnings.length ? <ul className="space-y-1 text-amber-800 dark:text-amber-300 font-medium">{warnings.map((warning) => <li key={String(warning)}>{warning}</li>)}</ul> : null}
       <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-[10rem_minmax(0,1fr)]">
         <dt className="text-muted">Proof</dt><dd>{proof ? PROOF_NAMES[proof] : "None. This came through the earlier form, so ask for a new claim."}</dd>
         {proofUrl ? <><dt className="text-muted">Their address</dt><dd><Outside url={proofUrl} /></dd></> : null}

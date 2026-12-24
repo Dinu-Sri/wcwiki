@@ -211,11 +211,14 @@ export async function removePainting(owner: Owner, id: string) {
   return result;
 }
 
-/** Free the space of paintings removed long ago, or of all but the latest ones. */
-async function deleteOldPaintings(profileId: string) {
-  const removed = await db.profileImage.findMany({ where: { profileId, removedAt: { not: null } }, orderBy: { removedAt: "desc" } });
-  const limit = Date.now() - KEEP_REMOVED_DAYS * 24 * 60 * 60 * 1000;
-  for (const image of removed.filter((item, index) => index >= KEEP_REMOVED_COUNT || item.removedAt!.getTime() < limit)) {
+/** Delete paintings that were removed long ago. For one page, also all but the latest ones, to save space. */
+export async function deleteOldPaintings(profileId?: string) {
+  const limit = new Date(Date.now() - KEEP_REMOVED_DAYS * 24 * 60 * 60 * 1000);
+  const old = await db.profileImage.findMany({ where: { removedAt: { lt: limit } } });
+  const extra = profileId
+    ? await db.profileImage.findMany({ where: { profileId, removedAt: { gte: limit } }, orderBy: { removedAt: "desc" }, skip: KEEP_REMOVED_COUNT })
+    : [];
+  for (const image of [...old, ...extra]) {
     // It may have been restored a moment ago.
     const { count } = await db.profileImage.deleteMany({ where: { id: image.id, removedAt: image.removedAt } });
     if (count) await deleteProfileImage(image.url);

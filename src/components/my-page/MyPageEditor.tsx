@@ -85,7 +85,7 @@ function PartFields({ part, onChange }: { part: ArtistPart; onChange: (part: Art
               <input id={`${id}-contact`} type={part.contact.kind === "email" ? "email" : "url"} required className={inputClass}
                 aria-describedby={part.contact.kind === "email" ? `${id}-warning` : undefined}
                 value={part.contact.value} onChange={(event) => onChange({ ...part, contact: { ...part.contact!, value: event.target.value } })} />
-              {part.contact.kind === "email" ? <p id={`${id}-warning`} className="text-sm text-warm">Anyone can see this address.</p> : null}
+              {part.contact.kind === "email" ? <p id={`${id}-warning`} className="text-sm text-amber-800 dark:text-amber-300">Anyone can see this address.</p> : null}
             </div>
           ) : null}
         </div>
