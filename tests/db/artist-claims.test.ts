@@ -14,6 +14,9 @@ import { POST as staffUndo } from "@/app/api/admin/profiles/[id]/undo/route";
 import { GET as myPage, PATCH as saveMyPage } from "@/app/api/my-page/route";
 import { POST as addPainting } from "@/app/api/my-page/paintings/route";
 import { DELETE as removePainting, PATCH as changePainting } from "@/app/api/my-page/paintings/[id]/route";
+import { GET as listRequests } from "@/app/api/admin/artist-requests/route";
+import { PATCH as answerRequest } from "@/app/api/admin/artist-requests/[id]/route";
+import { POST as sendRequest } from "@/app/api/my-page/requests/route";
 import { POST as undo } from "@/app/api/my-page/undo/route";
 import { db } from "@/lib/db";
 import { type ArtistPart, EMPTY_PART } from "@/lib/profiles/artist-part";
@@ -508,5 +511,95 @@ describe("the artist's part", () => {
     }
     expect(answers.slice(0, 60).every((status) => status === 200)).toBe(true);
     expect(answers[60]).toBe(429);
+  });
+});
+
+describe("requests about facts", () => {
+  const AWARD = { title: "Gold medal", organisation: "Watercolour Society", year: 2020 };
+  let page: Awaited<ReturnType<typeof verified>>;
+  let factId: string;
+  beforeEach(async () => {
+    page = await verified();
+    const value = { text: "Australian" };
+    factId = (await db.profileFact.create({ data: { profileId: page.profileId, kind: "NATIONALITY", value, status: "APPROVED" } })).id;
+    const profile = await db.artistProfile.findUniqueOrThrow({ where: { id: page.profileId } });
+    const fact = { id: factId, kind: "NATIONALITY", value, result: "CONFIRMED", sources: [], others: [] };
+    await db.artistProfile.update({ where: { id: page.profileId }, data: { published: { ...(profile.published as object), facts: [fact] } } });
+  });
+  const ask = (body: object) => sendRequest(request("POST", body));
+  const newAward = (more: object = {}) => ask({ kind: "NEW_FACT", factKind: "AWARD", value: AWARD, ...more });
+  const dispute = (more: object = {}) => ask({ kind: "DISPUTE", factId, message: "I was born in New Zealand.", ...more });
+  const answer = async (body: object) => {
+    switchTo(page.staff);
+    const { id } = await db.artistRequest.findFirstOrThrow({ orderBy: { createdAt: "desc" } });
+    return answerRequest(request("PATCH", body), params({ id }));
+  };
+  const facts = async () => (await loadPublished(page.slug))!.profile.facts;
+
+  it("a new award is a proposal without evidence, and never public by itself", async () => {
+    expect((await newAward({ proofUrl: "https://example.org/winners" })).status).toBe(201);
+    expect((await facts()).map((fact) => fact.kind)).toEqual(["NATIONALITY"]);
+    expect((await answer({ action: "accept" })).status).toBe(200);
+    expect(await db.profileFact.findFirst({ where: { kind: "AWARD" }, include: { evidence: true } })).toMatchObject({ status: "PROPOSED", value: AWARD, evidence: [] });
+    expect((await facts()).map((fact) => fact.kind)).toEqual(["NATIONALITY"]);
+    expect(await db.artistProfile.findUnique({ where: { id: page.profileId } })).toMatchObject({ state: "DRAFT" });
+    expect(await db.notification.findFirst({ where: { type: "ARTIST_REQUEST" } })).toMatchObject({ userId: page.owner.id, link: "/my-page" });
+  });
+
+  it("a dispute leaves the public fact until staff publish", async () => {
+    expect((await dispute()).status).toBe(201);
+    expect((await dispute()).status).toBe(409);
+    expect(await db.profileFact.findUnique({ where: { id: factId } })).toMatchObject({ status: "APPROVED" });
+    expect((await answer({ action: "accept", answer: "We will check it again." })).status).toBe(200);
+    expect(await db.profileFact.findUnique({ where: { id: factId } })).toMatchObject({ status: "PROPOSED" });
+    expect((await facts())[0].value.text).toBe("Australian");
+  });
+
+  it("declining needs an answer, which the artist can read, and changes nothing else", async () => {
+    await dispute();
+    expect((await answer({ action: "decline" })).status).toBe(400);
+    expect((await answer({ action: "decline", answer: "Two registers say Australian." })).status).toBe(200);
+    expect((await answer({ action: "accept" })).status).toBe(409);
+    expect(await db.artistProfile.findUnique({ where: { id: page.profileId } })).toMatchObject({ state: "PUBLISHED" });
+    switchTo(page.owner);
+    expect((await (await myPage()).json()).data.requests).toEqual([expect.objectContaining({ status: "DECLINED", answer: "Two registers say Australian." })]);
+  });
+
+  it.each([
+    ["a birth as a new fact", { kind: "NEW_FACT", factKind: "BIRTH", value: { date: "1950" } }],
+    ["a link as a new fact", { kind: "NEW_FACT", factKind: "LINK", value: { platform: "website", url: SITE } }],
+    ["a fact with a missing field", { kind: "NEW_FACT", factKind: "AWARD", value: { title: "Gold" } }],
+    ["a dispute without words", { kind: "DISPUTE", message: "wrong" }], ["an unknown kind", { kind: "OTHER" }],
+    ["a script address", { kind: "NEW_FACT", factKind: "AWARD", value: AWARD, proofUrl: "javascript:alert(1)" }],
+  ])("refuses %s", async (_name, body) => expect((await ask(body)).status).toBe(400));
+
+  it("refuses a fact from another page", async () => {
+    const other = await db.artistProfile.create({ data: { name: "O", slug: "o", kind: "LIVING" } });
+    const foreign = await db.profileFact.create({ data: { profileId: other.id, kind: "NAME", value: { text: "O" } } });
+    expect((await dispute({ factId: foreign.id })).status).toBe(404);
+  });
+
+  it("is late after seven days", async () => {
+    await dispute();
+    await newAward();
+    await db.artistRequest.updateMany({ where: { kind: "DISPUTE" }, data: { createdAt: new Date(Date.now() - 7.1 * 24 * 60 * 60 * 1000) } });
+    switchTo(page.staff);
+    const { data } = await (await listRequests()).json();
+    expect(data.map((item: { kind: string; late: boolean }) => [item.kind, item.late])).toEqual([["DISPUTE", true], ["NEW_FACT", false]]);
+  });
+
+  it("refuses the 31st open request", async () => {
+    const data = { profileId: page.profileId, userId: page.owner.id, kind: "NEW_FACT" as const, message: "" };
+    await db.artistRequest.createMany({ data: Array.from({ length: 30 }, () => data) });
+    expect((await newAward()).status).toBe(429);
+  });
+
+  it.each(["USER", "EDITOR"] as const)("%s cannot read or answer requests", async (role) => {
+    await dispute();
+    const { id } = await db.artistRequest.findFirstOrThrow();
+    await signInAs(role);
+    expect((await listRequests()).status).toBe(403);
+    expect((await answerRequest(request("PATCH", { action: "accept" }), params({ id }))).status).toBe(403);
+    expect((await newAward()).status).toBe(403);
   });
 });

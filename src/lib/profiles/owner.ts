@@ -69,7 +69,7 @@ export async function refreshLinks(tx: Tx, artistId: string) {
   await tx.artist.update({ where: { id: artistId }, data: linkFields(withArtistLinks(copy, partOf(artist.profile, artist.connectedUserId))) });
 }
 
-function countChange({ userId }: Owner) {
+export function countChange({ userId }: Owner) {
   if (!rateLimit(`my-page:${userId}`, CHANGES_PER_HOUR, 60 * 60 * 1000)) {
     throw new Refusal(429, "You have made many changes this hour. Try again later.");
   }
