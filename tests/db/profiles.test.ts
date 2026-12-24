@@ -2,6 +2,12 @@ import type { UserRole } from "@prisma/client";
 import { beforeEach, describe, expect, it } from "vitest";
 import { GET as list, POST as create } from "@/app/api/admin/profiles/route";
 import { GET as read, PATCH as change } from "@/app/api/admin/profiles/[id]/route";
+import { POST as addFact } from "@/app/api/admin/profiles/[id]/facts/route";
+import { DELETE as removeFact, PATCH as changeFact } from "@/app/api/admin/profiles/[id]/facts/[factId]/route";
+import { POST as addEvidence } from "@/app/api/admin/profiles/[id]/facts/[factId]/evidence/route";
+import { DELETE as removeEvidence } from "@/app/api/admin/profiles/[id]/facts/[factId]/evidence/[evidenceId]/route";
+import { POST as postSource } from "@/app/api/admin/profiles/[id]/sources/route";
+import { DELETE as removeSource, PATCH as changeSource } from "@/app/api/admin/profiles/[id]/sources/[sourceId]/route";
 import { db } from "@/lib/db";
 import { params, request, signInAs, signOut } from "./helpers";
 
@@ -118,5 +124,164 @@ describe("profiles", () => {
       await db.profileFact.create({ data: { profileId: id, kind: "AWARD", value: { title: "a", organisation: "b" } } });
       expect((await (await list()).json()).data).toMatchObject([{ id, name: "Test Painter", facts: 1, blocked: 1 }]);
     });
+  });
+});
+
+describe("facts and sources", () => {
+  const award = { title: "Gold medal", organisation: "Society" };
+  let id: string;
+  let factId: string;
+  let staff: { id: string };
+
+  const fact = () => db.profileFact.findUniqueOrThrow({ where: { id: factId } });
+  const approve = () => changeFact(request("PATCH", { status: "APPROVED" }), params({ id, factId }));
+  const cite = (sourceId: string, more = {}) =>
+    addEvidence(request("POST", { sourceId, stance: "SUPPORTS", quote: "won the gold medal", ...more }), params({ id, factId }));
+
+  beforeEach(async () => {
+    staff = await signInAs("APPROVER");
+    id = (await addProfile()).id;
+    const response = await addFact(request("POST", { kind: "AWARD", value: award }), params({ id }));
+    expect(response.status).toBe(201);
+    factId = (await response.json()).data.id;
+  });
+
+  async function approved() {
+    const sources = [await addSource(id), await addSource(id)];
+    for (const source of sources) expect((await cite(source.id)).status).toBe(201);
+    expect((await approve()).status).toBe(200);
+    return sources;
+  }
+
+  it("an award with one newspaper cannot be approved", async () => {
+    expect((await cite((await addSource(id)).id)).status).toBe(201);
+    const response = await approve();
+    expect(response.status).toBe(409);
+    expect((await response.json()).reasons).not.toEqual([]);
+    expect((await fact()).status).toBe("PROPOSED");
+  });
+
+  it("a second independent source allows approval", async () => {
+    await approved();
+    expect(await fact()).toMatchObject({ status: "APPROVED", approvedById: staff.id, approvedAt: expect.any(Date) });
+  });
+
+  describe("an approved fact returns to proposed when", () => {
+    const proposed = async () => expect(await fact()).toMatchObject({ status: "PROPOSED", approvedById: null, approvedAt: null });
+
+    it("a source is deleted", async () => {
+      const [source] = await approved();
+      expect((await removeSource(request("DELETE"), params({ id, sourceId: source.id }))).status).toBe(200);
+      await proposed();
+    });
+
+    it("a source changes its origin group", async () => {
+      const [source] = await approved();
+      const response = await changeSource(request("PATCH", { originGroup: "wire" }), params({ id, sourceId: source.id }));
+      expect(response.status).toBe(200);
+      expect((await response.json()).data).toMatchObject({ originGroup: "wire", title: "Paper" });
+      await proposed();
+    });
+
+    it("its value changes", async () => {
+      await approved();
+      const value = { ...award, title: "Silver medal" };
+      expect((await changeFact(request("PATCH", { value }), params({ id, factId }))).status).toBe(200);
+      await proposed();
+      expect((await fact()).value).toEqual(value);
+    });
+
+    it("evidence is added or removed", async () => {
+      await approved();
+      const response = await cite((await addSource(id)).id, { stance: "CONTRADICTS", otherValue: "Silver" });
+      await proposed();
+      await approve();
+      const evidenceId = (await response.json()).data.id;
+      expect((await removeEvidence(request("DELETE"), params({ id, factId, evidenceId }))).status).toBe(200);
+      await proposed();
+    });
+
+    it("the artist turns out to be living or historical", async () => {
+      await change(request("PATCH", { kind: "HISTORICAL" }), params({ id }));
+      const death = await (await addFact(request("POST", { kind: "DEATH", value: { date: "2020" } }), params({ id }))).json();
+      factId = death.data.id;
+      await approved();
+      expect((await change(request("PATCH", { kind: "LIVING" }), params({ id }))).status).toBe(200);
+      await proposed();
+    });
+  });
+
+  it("moving a fact in the list keeps its approval", async () => {
+    await approved();
+    expect((await changeFact(request("PATCH", { position: 3 }), params({ id, factId }))).status).toBe(200);
+    expect(await fact()).toMatchObject({ status: "APPROVED", position: 3 });
+  });
+
+  it("another profile's fact, source and evidence give 404 and stay unchanged", async () => {
+    const [source] = await approved();
+    const evidence = await db.factEvidence.findFirstOrThrow({ where: { sourceId: source.id } });
+    const other = await addProfile("Other");
+    const mine = { id: other.id, factId, sourceId: source.id, evidenceId: evidence.id };
+    const foreign = await addSource(other.id);
+    const history = await db.profileChange.count();
+
+    const responses = [
+      await changeFact(request("PATCH", { status: "REJECTED" }), params(mine)),
+      await removeFact(request("DELETE"), params(mine)),
+      await addEvidence(request("POST", { sourceId: foreign.id, stance: "SUPPORTS", quote: "x" }), params(mine)),
+      await removeEvidence(request("DELETE"), params(mine)),
+      await changeSource(request("PATCH", { title: "x" }), params(mine)),
+      await removeSource(request("DELETE"), params(mine)),
+      await cite(foreign.id),
+    ];
+    expect(responses.map((response) => response.status)).toEqual(Array(7).fill(404));
+    expect((await fact()).status).toBe("APPROVED");
+    expect(await db.factEvidence.count()).toBe(2);
+    expect(await db.profileChange.count()).toBe(history);
+  });
+
+  it("a source used in the biography cannot be deleted", async () => {
+    const source = await addSource(id);
+    await change(request("PATCH", { biography: [{ heading: "a", text: `b [source:${source.id}]` }] }), params({ id }));
+    expect((await removeSource(request("DELETE"), params({ id, sourceId: source.id }))).status).toBe(409);
+    expect(await db.profileSource.count()).toBe(1);
+  });
+
+  it("checks new sources", async () => {
+    const good = { level: "BOOK", title: "Book", isbn: "9780000000000", readAt: "2026-01-02" };
+    const send = async (body: unknown) => (await postSource(request("POST", body), params({ id }))).status;
+    expect(await send(good)).toBe(201);
+    for (const bad of [
+      { ...good, isbn: undefined }, { ...good, level: "BLOG" }, { ...good, title: " " }, { ...good, readAt: "soon" },
+      { ...good, readAt: undefined }, { ...good, url: "javascript:alert(1)" }, { ...good, profileId: "x" },
+    ]) {
+      expect(await send(bad), JSON.stringify(bad)).toBe(400);
+    }
+  });
+
+  it("checks new facts and evidence", async () => {
+    expect((await addFact(request("POST", { kind: "AWARD", value: {} }), params({ id }))).status).toBe(400);
+    expect((await addFact(request("POST", { kind: "GOSSIP", value: {} }), params({ id }))).status).toBe(400);
+    const press = await addSource(id);
+    expect((await cite(press.id, { quote: "" })).status).toBe(400);
+    expect((await cite(press.id, { quote: "x".repeat(301) })).status).toBe(400);
+    expect((await cite(press.id, { stance: "MAYBE" })).status).toBe(400);
+    expect((await cite(press.id, { originalRecord: true })).status).toBe(400);
+    expect((await changeFact(request("PATCH", { status: "APPROVED", value: award }), params({ id, factId }))).status).toBe(400);
+    expect((await cite(press.id)).status).toBe(201);
+    expect((await cite(press.id)).status).toBe(409);
+  });
+
+  it("is closed to everyone but staff", async () => {
+    const source = await addSource(id);
+    await signInAs("EDITOR");
+    const all = { id, factId, sourceId: source.id, evidenceId: "x" };
+    const responses = await Promise.all([
+      addFact(request("POST", {}), params(all)), changeFact(request("PATCH", {}), params(all)),
+      removeFact(request("DELETE"), params(all)), addEvidence(request("POST", {}), params(all)),
+      removeEvidence(request("DELETE"), params(all)), postSource(request("POST", {}), params(all)),
+      changeSource(request("PATCH", {}), params(all)), removeSource(request("DELETE"), params(all)),
+    ]);
+    expect(responses.map((response) => response.status)).toEqual(Array(8).fill(403));
   });
 });

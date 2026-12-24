@@ -83,3 +83,23 @@ type FactWithEvidence = Prisma.ProfileFactGetPayload<{ include: typeof withEvide
 
 export const verdictOf = (fact: FactWithEvidence, profileKind: ArtistProfile["kind"]) =>
   assessFact({ kind: fact.kind, value: fact.value as FactValue }, profileKind, fact.evidence);
+
+/** Approval covers the fact as it was. Any change to it or its evidence needs a new review. */
+export async function returnToProposed(tx: Tx, profileId: string, where: Prisma.ProfileFactWhereInput) {
+  await tx.profileFact.updateMany({
+    where: { ...where, profileId, status: "APPROVED" },
+    data: { status: "PROPOSED", approvedById: null, approvedAt: null },
+  });
+}
+
+export async function findFact(tx: Tx, profileId: string, factId: string) {
+  const fact = await tx.profileFact.findFirst({ where: { id: factId, profileId }, include: withEvidence });
+  if (!fact) throw new Refusal(404, "Fact not found");
+  return fact;
+}
+
+export async function findSource(tx: Tx, profileId: string, sourceId: string) {
+  const source = await tx.profileSource.findFirst({ where: { id: sourceId, profileId } });
+  if (!source) throw new Refusal(404, "Source not found");
+  return source;
+}

@@ -1,7 +1,7 @@
 import { type ArtistProfile, ProfileKind } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { changeProfile, readBody, recordChange, Refusal, staffRoute, verdictOf, withEvidence } from "@/lib/profiles/staff";
+import { changeProfile, readBody, recordChange, Refusal, returnToProposed, staffRoute, verdictOf, withEvidence } from "@/lib/profiles/staff";
 import { parseBiography, parseQuestions, sourceIdsIn } from "@/lib/profiles/text";
 
 type Context = { params: Promise<{ id: string }> };
@@ -76,6 +76,9 @@ export async function PATCH(req: NextRequest, { params }: Context) {
         throw new Refusal(400, "The text names a source that is not on this profile");
       }
       const before = Object.fromEntries(Object.keys(changes).map((field) => [field, profile[field as keyof ArtistProfile]]));
+      if (changes.kind && changes.kind !== profile.kind) {
+        await returnToProposed(tx, id, { kind: { in: ["BIRTH", "DEATH"] } });
+      }
       const saved = await tx.artistProfile.update({ where: { id }, data: changes });
       await recordChange(tx, { profileId: id, userId: user.id, action: "update", target: "profile", before, after: changes });
       return saved;
