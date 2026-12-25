@@ -31,6 +31,10 @@ export async function PATCH(req: NextRequest, { params }: Context) {
       if (body.right !== undefined && body.right !== before.right) {
         throw new Refusal(400, "To change the right, remove the image and add it again");
       }
+      // Paintings and portraits have their own limits.
+      if (before.right === "COMMENTARY" && body.role !== undefined && body.role !== before.role) {
+        throw new Refusal(400, "To change a painting into a portrait, remove the image and add it again");
+      }
       const current = Object.fromEntries(IMAGE_FIELDS.map((name) => [name, before[name]]));
       const parsed = parseImageDetails({ ...current, ...body });
       if (!parsed.ok) throw new Refusal(400, parsed.error);

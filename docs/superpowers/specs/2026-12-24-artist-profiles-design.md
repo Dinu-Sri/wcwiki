@@ -105,7 +105,7 @@ An educational purpose helps a fair use argument but does not settle it, and the
 - Not used as decoration, page header, preview card, PDF content or image sitemap entry.
 - "Ask us to remove one" hides the image at once. Staff review afterwards.
 - Staff ask the artist for permission first where a contact exists, and record the answer.
-- Photographs of the artist need permission or an open licence. This includes portraits, because the photographer owns them.
+- One portrait of the artist may be shown without permission, small, with its credit and a link to the source. It has the same removal link and stays off cards, PDFs, lists and search data. The owner decided this on 25 December 2026. The photographer still owns the picture, so permission or an open licence is better, and staff must not record a permission that nobody gave.
 
 This lowers risk and is not legal advice. The owner should have a copyright lawyer review it before many living artists are published.
 

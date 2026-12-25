@@ -59,7 +59,7 @@ export function profileSchemas(
     ...(fullName && fullName !== profile.name && { alternateName: fullName }),
     ...life("BIRTH", "birth"), ...life("DEATH", "death"),
     ...(nationality && { nationality }),
-    ...(portrait && { image: imageObject(portrait) }),
+    ...(portrait && portrait.right !== "COMMENTARY" && { image: imageObject(portrait) }),
     // No alumniOf: a training fact may name a teacher, and a teacher is not a school.
     ...listed("memberOf", ofKind(certain, "MEMBERSHIP").map(({ value }) => ({ "@type": "Organization", name: value.organisation }))),
     ...listed("award", ofKind(certain, "AWARD").map((fact) => factText(fact))),

@@ -204,7 +204,7 @@ describe("profile images", () => {
   });
 
   it.each([
-    ["a portrait shown for commentary", { role: "PORTRAIT" }], ["no title", { title: "" }], ["no credit", { credit: " " }],
+    ["no title", { title: "" }], ["no credit", { credit: " " }],
     ["no source", { sourceUrl: null }], ["a short note", { note: "Lovely painting." }], ["a padded note", { note: `Short${" ".repeat(90)}note` }],
     ["a script link", { sourceUrl: "javascript:alert(1)" }], ["an unknown right", { right: "FAIR" }], ["a year in words", { year: "old" }],
     ["an unknown field", { url: "/uploads/x.webp" }],
@@ -212,6 +212,13 @@ describe("profile images", () => {
     ["an artist's image without saying when", { right: "ARTIST_PROVIDED" }],
   ])("refuses %s", (_, change) => {
     expect(parseImageDetails({ ...commentary, ...change }).ok).toBe(false);
+  });
+
+  it("accepts a small credited portrait without a note, but not without its source or credit", () => {
+    const portrait = { ...commentary, role: "PORTRAIT", note: null };
+    expect(parseImageDetails(portrait)).toMatchObject({ ok: true, value: { role: "PORTRAIT", right: "COMMENTARY", note: null } });
+    expect(parseImageDetails({ ...portrait, sourceUrl: null }).ok).toBe(false);
+    expect(parseImageDetails({ ...portrait, credit: "" }).ok).toBe(false);
   });
 
   it("accepts a public domain painting without a note", () => {

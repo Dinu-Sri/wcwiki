@@ -100,6 +100,16 @@ describe("the panel beside the summary", () => {
     expect(panel).toMatch(/href="#career"[^>]*>All 4 awards/);
   });
 
+  it("shows a credited portrait before any fact is checked, with its source and a way to have it removed", () => {
+    const face = { ...kept.profile.images[0], id: "f", role: "PORTRAIT" as const, right: "COMMENTARY" as const, url: "/f.webp", title: "Test Painter at work", credit: "Photo: A. Friend", sourceUrl: "https://www.example.org/about", byArtist: undefined };
+    const page = { ...empty, profile: { ...empty.profile, images: [face] } };
+    const panel = panelOf(show(page));
+    for (const text of ["/f.webp", "Photo: A. Friend", 'href="https://www.example.org/about"', "Ask us to remove this image"]) expect(panel).toContain(text);
+    expect(panelOf(show(page, { preview: true }))).not.toContain("Ask us to remove");
+    const free = { ...page, profile: { ...page.profile, images: [{ ...face, right: "PUBLIC_DOMAIN" as const }] } };
+    expect(panelOf(show(free))).not.toContain("Ask us to remove");
+  });
+
   it("is left out when there is nothing to put in it", () => {
     expect(show(empty)).not.toContain("<aside");
   });

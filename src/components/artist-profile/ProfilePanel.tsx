@@ -3,7 +3,7 @@ import type { LivePage } from "@/lib/profiles/load";
 import type { PublishedFact } from "@/lib/profiles/published";
 import { artistLinks, factText, keeperName, keyFacts, ofKind } from "@/lib/profiles/wording";
 import styles from "./artist-profile.module.css";
-import { Portrait } from "./ProfileHero";
+import { Portrait, portraitOf } from "./Portrait";
 import { FactSources } from "./SourcedText";
 
 const LINK_NAMES: Record<string, string> = {
@@ -14,13 +14,15 @@ const MAX_AWARDS = 3;
 const linkName = (fact: PublishedFact) => LINK_NAMES[String(fact.value.platform)] ?? factText(fact);
 const isWebsite = (fact: PublishedFact) => fact.value.platform === "website";
 
-export const hasPanel = ({ profile }: LivePage) => profile.facts.some((fact) => !["NAME", "EVENT", "EXHIBITION", "PRESS", "TEACHING"].includes(fact.kind));
+// The cover layout already shows the portrait beside the name.
+const showsPortrait = (page: LivePage) => !!portraitOf(page) && !page.profile.images.some((image) => image.cover);
+
+export const hasPanel = (page: LivePage) =>
+  showsPortrait(page) || page.profile.facts.some((fact) => !["NAME", "EVENT", "EXHIBITION", "PRESS", "TEACHING"].includes(fact.kind));
 
 /** The artist in short, beside the summary: portrait, key facts, awards, books and links. */
-export function ProfilePanel({ page }: { page: LivePage }) {
+export function ProfilePanel({ page, preview }: { page: LivePage; preview?: boolean }) {
   const { profile: copy, owner } = page;
-  const portrait = copy.images.find((image) => image.role === "PORTRAIT");
-  const underCover = copy.images.some((image) => image.cover);
   const awards = newestFirst(ofKind(copy, "AWARD"));
   const books = newestFirst(ofKind(copy, "BOOK"));
   const links = [...artistLinks(copy)].sort((a, b) => Number(isWebsite(b)) - Number(isWebsite(a)));
@@ -38,8 +40,7 @@ export function ProfilePanel({ page }: { page: LivePage }) {
 
   return (
     <aside aria-label="Key facts" className={styles.facts}>
-      {/* The cover layout already shows the portrait beside the name. */}
-      {portrait && !underCover ? <Portrait image={portrait} className={styles.panelPortrait} /> : null}
+      {showsPortrait(page) ? <Portrait page={page} preview={preview} className={styles.panelPortrait} /> : null}
       <h2>{copy.name}</h2>
       {rows.length ? (
         <dl>

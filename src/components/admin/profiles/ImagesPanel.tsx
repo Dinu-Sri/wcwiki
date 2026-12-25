@@ -12,7 +12,7 @@ const RIGHT_NAMES: Record<ImageRight, string> = {
   OPEN_LICENCE: "Open licence",
   ARTIST_PROVIDED: "Given to us by the artist",
   PERMITTED: "Used with permission",
-  COMMENTARY: "Shown small, to discuss the painting",
+  COMMENTARY: "Shown small, with credit and source",
 };
 
 const DETAILS: FormField[] = [
@@ -78,7 +78,7 @@ export function ImagesPanel({ profile, send }: { profile: ProfileItem; send: Sen
   const id = useId();
   const [file, setFile] = useState<File | null>(null);
   const [round, setRound] = useState(0); // a new key empties the file box
-  const used = profile.images.filter((image) => image.right === "COMMENTARY").length;
+  const used = profile.images.filter((image) => image.right === "COMMENTARY" && image.role === "PAINTING").length;
 
   async function add(details: Record<string, unknown>) {
     if (!file) return "Choose an image";
@@ -97,7 +97,7 @@ export function ImagesPanel({ profile, send }: { profile: ProfileItem; send: Sen
     <div className="space-y-6">
       <section className="p-4 bg-card border border-border rounded-lg space-y-3">
         <h2 className="font-semibold text-foreground">New image</h2>
-        <p className="text-sm text-muted">{used} of {MAX_COMMENTARY_IMAGES} commentary images used</p>
+        <p className="text-sm text-muted">{used} of {MAX_COMMENTARY_IMAGES} commentary paintings used. One portrait may also be shown with credit and source.</p>
         <div>
           <label htmlFor={id} className="text-sm font-medium text-foreground">Image file</label>
           <input key={round} id={id} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" className={inputClass}

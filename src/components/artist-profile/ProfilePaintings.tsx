@@ -5,11 +5,9 @@ import type { PublishedImage } from "@/lib/profiles/published";
 import { captionOf, creditOf, keeperName } from "@/lib/profiles/wording";
 import styles from "./artist-profile.module.css";
 import { EnlargeImage } from "./EnlargeImage";
+import { SourceLink } from "./Portrait";
 import { ReportForm } from "./ReportForm";
 import { Paragraphs } from "./SourcedText";
-
-const SourceLink = ({ image }: { image: PublishedImage }) =>
-  image.sourceUrl ? <> Source: <a href={image.sourceUrl} rel="noopener">{new URL(image.sourceUrl).hostname.replace(/^www\./, "")}</a>.</> : null;
 
 const Picture = ({ image }: { image: PublishedImage }) => (
   // eslint-disable-next-line @next/next/no-img-element

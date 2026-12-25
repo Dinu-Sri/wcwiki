@@ -653,7 +653,7 @@ These routes use the website session. The routes that read, create and change pr
 | POST | `/{id}/facts/approve` | `{ seen }`. Approves every proposed fact that has enough sources. Staff only, never a key |
 | POST | `/{id}/facts/{factId}/evidence` | `sourceId`, `stance` (`SUPPORTS` or `CONTRADICTS`), `quote`. Optional `locator`, `otherValue`, `originalRecord` |
 | DELETE | `/{id}/facts/{factId}/evidence/{evidenceId}` | |
-| POST | `/{id}/images` | Form data: `file` (10 MB at most) and `details` as JSON. 409 after 8 commentary images |
+| POST | `/{id}/images` | Form data: `file` (10 MB at most) and `details` as JSON. 409 after 8 commentary paintings or 1 commentary portrait. A commentary portrait needs a credit and `sourceUrl`, not a note |
 | PATCH / DELETE | `/{id}/images/{imageId}` | The right cannot change. Remove the image and add it again. `{ cover }` alone chooses the page header: a free painting at least 1200 px wide |
 
 Visitors report problems, and staff answer them:

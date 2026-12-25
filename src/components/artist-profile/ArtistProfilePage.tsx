@@ -51,7 +51,7 @@ export function ArtistProfilePage({ page, preview, isOwner }: { page: LivePage; 
           </div>
         ) : null}
 
-        <ProfileHero page={page} />
+        <ProfileHero page={page} preview={preview} />
 
         <ShareBar url={pageAddress(slug)} title={shareTitle(page)} qr={qrCode(pageAddress(slug))} pdf={`/api/artists/${slug}/pdf`} preview={preview}>
           <nav aria-label="On this page">
@@ -69,7 +69,7 @@ export function ArtistProfilePage({ page, preview, isOwner }: { page: LivePage; 
               </figure>
             ) : null}
           </div>
-          {hasPanel(page) ? <ProfilePanel page={page} /> : null}
+          {hasPanel(page) ? <ProfilePanel page={page} preview={preview} /> : null}
           <article id="biography" className={styles.prose}>
             <h2 className={styles.heading}>{copy.kind === "LIVING" ? "About the artist" : "Biography"}</h2>
             {copy.biography.map((section, index) => (

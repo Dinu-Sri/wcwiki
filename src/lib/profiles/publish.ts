@@ -38,8 +38,8 @@ function artistFields(copy: PublishedProfile) {
     const date = value(kind)?.date;
     return date ? Number(String(date).slice(0, 4)) : null;
   };
-  // A permission may cover the artist's page only, not every list on the site.
-  const portrait = copy.images.find((image) => image.role === "PORTRAIT" && image.right !== "PERMITTED")?.url;
+  // A permission or a credited portrait covers the artist's page only, not every list on the site.
+  const portrait = copy.images.find((image) => image.role === "PORTRAIT" && !["PERMITTED", "COMMENTARY"].includes(image.right))?.url;
   return {
     name: copy.name,
     bio: [copy.summary, ...copy.biography.map((section) => section.text)].map(plainText).join("\n\n"),

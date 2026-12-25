@@ -110,7 +110,7 @@ export function withArtistLinks(copy: PublishedProfile, { links }: ArtistPart): 
 export function joinArtist(copy: PublishedProfile, part: ArtistPart, images: PublishedImage[], now = new Date()) {
   const ownCover = images.some((image) => image.cover);
   const staffImages = copy.images
-    .filter((image) => !images.length || image.right !== "COMMENTARY")
+    .filter((image) => !images.length || image.right !== "COMMENTARY" || image.role === "PORTRAIT")
     .map((image) => (ownCover ? { ...image, cover: false } : image));
   // It is still the last day somewhere on earth for 12 hours after midnight UTC.
   const today = new Date(now.getTime() - 12 * 60 * 60 * 1000).toISOString().slice(0, 10);

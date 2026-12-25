@@ -40,7 +40,7 @@ const image = (id: string, more: Partial<PublishedImage> = {}): PublishedImage =
 const copy: PublishedProfile = {
   version: 1, name: "Test Painter", kind: "LIVING", summary: "s", biography: [], questions: [], sources: [],
   facts: [link("website", "https://painter.example.org"), link("instagram", "https://instagram.com/old")],
-  images: [image("free", { cover: true }), image("shown", { right: "COMMENTARY" }), image("face", { role: "PORTRAIT" })],
+  images: [image("free", { cover: true }), image("shown", { right: "COMMENTARY" }), image("face", { role: "PORTRAIT", right: "COMMENTARY" })],
 };
 const at = (day: string) => new Date(`${day}T12:00:00Z`);
 const join = (part: ArtistPart, images: PublishedImage[] = [], day = "2026-04-01") => joinArtist(copy, part, images, at(day));
