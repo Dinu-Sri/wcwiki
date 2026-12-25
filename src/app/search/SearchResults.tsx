@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { SearchBox, SearchCategory } from "@/components/search/SearchBox";
 import { ArtistCard } from "@/components/cards/ArtistCard";
+import type { FlagInfo } from "@/lib/flags";
 import { PaintingCard } from "@/components/cards/PaintingCard";
 import { ArticleCard } from "@/components/cards/ArticleCard";
 
@@ -276,6 +277,7 @@ export default function SearchPage() {
                       deathYear={artist.deathYear as number}
                       bio={artist.bio as string}
                       styles={artist.styles as string[]}
+                      flag={artist.flag as FlagInfo | null}
                       _formatted={artist._formatted as Record<string, string>}
                     />
                   ))}

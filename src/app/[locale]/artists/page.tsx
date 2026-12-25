@@ -3,6 +3,7 @@ import { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { withPictures } from "@/lib/profiles/listed";
+import { Flag } from "@/components/Flag";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import {
@@ -138,8 +139,9 @@ export default async function ArtistsPage({ params }: { params: Promise<{ locale
                   <h2 className="font-medium text-foreground group-hover:text-primary transition-colors truncate">
                     {artist.name}
                   </h2>
-                  <p className="text-xs text-muted mt-0.5">
-                    {[artist.nationality, lifespan].filter(Boolean).join(" · ")}
+                  <p className="text-xs text-muted mt-0.5 flex items-center gap-1.5">
+                    <Flag flag={artist.flag} />
+                    <span>{[artist.nationality, lifespan].filter(Boolean).join(" · ")}</span>
                   </p>
                   {artist.styles.length > 0 && (
                     <p className="text-xs text-muted mt-1 truncate">

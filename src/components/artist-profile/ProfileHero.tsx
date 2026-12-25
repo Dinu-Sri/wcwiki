@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Flag } from "@/components/Flag";
+import { flagOf } from "@/lib/flags";
 import type { LivePage } from "@/lib/profiles/load";
 import { ownerLine } from "@/lib/profiles/share";
 import { captionOf, creditOf, formatDate, keeperName, lifeLine } from "@/lib/profiles/wording";
@@ -23,7 +25,7 @@ function Badge({ owner }: { owner: "artist" | "representative" }) {
 export function ProfileHero({ page, preview }: { page: LivePage; preview?: boolean }) {
   const { profile, owner } = page;
   const cover = profile.images.find((image) => image.cover);
-  const name = <>{owner ? <Badge owner={owner} /> : null}<h1 className={styles.name}>{profile.name}</h1><p className={styles.lifeLine}>{lifeLine(profile)}</p></>;
+  const name = <>{owner ? <Badge owner={owner} /> : null}<h1 className={styles.name}>{profile.name}</h1><p className={styles.lifeLine}><Flag flag={flagOf(profile.facts, null)} className="mr-2 align-[-0.1em]" />{lifeLine(profile)}</p></>;
 
   if (!cover) return <div className={`${styles.wrap} ${styles.plainHero}`}>{name}</div>;
   return (
