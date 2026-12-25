@@ -24,4 +24,4 @@ To stop the tool, disable the key in the admin panel.
 - When sources disagree, add the other version with `CONTRADICTS` and `otherValue`.
 - Write original text, using only facts that have evidence.
 - For living artists use the birth year only, unless the artist published the full date.
-- Images: public domain or an open licence that the museum states. For living artists, small commentary images only.
+- Images: public domain or an open licence that the museum states. For living artists, small commentary images only: up to 8 paintings, and one portrait with its credit and source.

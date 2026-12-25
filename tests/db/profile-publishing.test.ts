@@ -232,6 +232,14 @@ describe("publishing", () => {
     expect((await db.artistProfile.findUnique({ where: { id } }))?.state).toBe("IN_REVIEW");
   });
 
+  it.each([["COMMENTARY", null], ["PUBLIC_DOMAIN", "/uploads/profiles/face.webp"]] as const)("a %s portrait gives the lists the picture %s", async (right, listed) => {
+    const id = await ready();
+    await db.profileImage.create({ data: { profileId: id, role: "PORTRAIT", right, url: "/uploads/profiles/face.webp", width: 250, height: 250, title: "Face", credit: "c", sourceUrl: "https://example.org/" } });
+    expect((await send(id)).status).toBe(200);
+    expect((await db.artist.findFirstOrThrow()).image).toBe(listed);
+    expect(await copyOf(id)).toMatchObject({ images: [{ title: "Face", right }] });
+  });
+
   it("keeps the first date and the first earlier values, and restores them on take down", async () => {
     const before = { name: "Old Name", bio: "Old text", nationality: null, birthYear: 1700, deathYear: 1750, website: null, image: "/old.webp", socialLinks: null };
     const artist = await db.artist.create({ data: { ...before, socialLinks: undefined, slug: "test-painter" } });

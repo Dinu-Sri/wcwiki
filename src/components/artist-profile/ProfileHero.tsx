@@ -1,20 +1,10 @@
 import Link from "next/link";
 import type { LivePage } from "@/lib/profiles/load";
-import type { PublishedImage } from "@/lib/profiles/published";
 import { ownerLine } from "@/lib/profiles/share";
 import { captionOf, creditOf, formatDate, keeperName, lifeLine } from "@/lib/profiles/wording";
 import styles from "./artist-profile.module.css";
+import { Portrait } from "./Portrait";
 import { SourcedText } from "./SourcedText";
-
-export function Portrait({ image, className }: { image: PublishedImage; className: string }) {
-  return (
-    <figure className={className}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={image.smallUrl ?? image.url} alt={image.title} width={image.width} height={image.height} />
-      <figcaption className={styles.small}>{creditOf(image)}</figcaption>
-    </figure>
-  );
-}
 
 export const contactLink = ({ kind, value }: NonNullable<LivePage["contact"]>) => (kind === "email" ? `mailto:${value}` : value);
 
@@ -30,10 +20,9 @@ function Badge({ owner }: { owner: "artist" | "representative" }) {
 }
 
 /** The name of the artist under the cover, or on its own when there is none. */
-export function ProfileHero({ page }: { page: LivePage }) {
+export function ProfileHero({ page, preview }: { page: LivePage; preview?: boolean }) {
   const { profile, owner } = page;
   const cover = profile.images.find((image) => image.cover);
-  const portrait = profile.images.find((image) => image.role === "PORTRAIT");
   const name = <>{owner ? <Badge owner={owner} /> : null}<h1 className={styles.name}>{profile.name}</h1><p className={styles.lifeLine}>{lifeLine(profile)}</p></>;
 
   if (!cover) return <div className={`${styles.wrap} ${styles.plainHero}`}>{name}</div>;
@@ -45,7 +34,7 @@ export function ProfileHero({ page }: { page: LivePage }) {
         <img src={cover.url} alt={cover.title} width={cover.width} height={cover.height} fetchPriority="high" className={styles.cover} />
       </picture>
       <div className={`${styles.wrap} ${styles.underCover}`}>
-        {portrait ? <Portrait image={portrait} className={styles.overlapPortrait} /> : null}
+        <Portrait page={page} preview={preview} className={styles.overlapPortrait} />
         <div className={styles.names}>{name}</div>
         <p className={`${styles.small} ${styles.coverCredit}`}>Above: {captionOf(cover)}. {creditOf(cover)}</p>
       </div>

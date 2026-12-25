@@ -30,9 +30,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     try {
       return await changeProfile(id, async (tx) => {
         if (details.right === "COMMENTARY") {
-          const used = await tx.profileImage.count({ where: { profileId: id, right: "COMMENTARY" } });
-          if (used >= MAX_COMMENTARY_IMAGES) {
-            throw new Refusal(409, `This profile already has ${MAX_COMMENTARY_IMAGES} commentary images`);
+          const used = await tx.profileImage.count({ where: { profileId: id, right: "COMMENTARY", role: details.role } });
+          if (details.role === "PORTRAIT" ? used > 0 : used >= MAX_COMMENTARY_IMAGES) {
+            throw new Refusal(409, details.role === "PORTRAIT"
+              ? "This profile already has a portrait shown with credit. Delete it first."
+              : `This profile already has ${MAX_COMMENTARY_IMAGES} commentary images`);
           }
         }
         const image = await tx.profileImage.create({ data: { ...details, ...saved, profileId: id } });

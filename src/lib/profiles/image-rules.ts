@@ -70,9 +70,8 @@ export function parseImageDetails(
   }
 
   if (right === "COMMENTARY") {
-    if (role === "PORTRAIT") return no("A portrait needs permission or an open licence");
     if (!sourceUrl) return no("Say where the image comes from");
-    if (noteLength(note ?? "") < MIN_COMMENTARY_NOTE) {
+    if (role === "PAINTING" && noteLength(note ?? "") < MIN_COMMENTARY_NOTE) {
       return no(`Write at least ${MIN_COMMENTARY_NOTE} characters about this painting`);
     }
   } else if (right !== "PUBLIC_DOMAIN" && !rightNote) {

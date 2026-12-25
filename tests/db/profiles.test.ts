@@ -375,6 +375,18 @@ describe("images", () => {
     expect((await upload({ role: "PAINTING", right: "PUBLIC_DOMAIN", title: "Rigi", credit: "Museum" })).status).toBe(201);
   });
 
+  it("takes one credited portrait beside the eight paintings, and neither can become the other", async () => {
+    await seed(8);
+    const portrait = { ...commentary, role: "PORTRAIT", note: null };
+    expect((await upload(portrait)).status).toBe(201);
+    expect((await upload(portrait)).status).toBe(409);
+    expect((await upload()).status).toBe(409);
+    const { id: imageId } = await db.profileImage.findFirstOrThrow({ where: { role: "PORTRAIT" } });
+    const change = (body: object) => changeImage(request("PATCH", body), params({ id, imageId }));
+    expect((await change({ role: "PAINTING", note: commentary.note })).status).toBe(400);
+    expect((await change({ credit: "Photo: A. Friend" })).status).toBe(200);
+  });
+
   it("saves only one of two sent at the same moment for the last place", async () => {
     await seed(7);
     const statuses = (await Promise.all([upload(), upload()])).map((response) => response.status).sort();

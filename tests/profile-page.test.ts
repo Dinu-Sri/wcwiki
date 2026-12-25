@@ -240,6 +240,12 @@ describe("search data", () => {
     expect(text).not.toContain("/uploads/");
   });
 
+  it("never gives a credited portrait to search engines as the artist's image", () => {
+    const face = (right: "COMMENTARY" | "PUBLIC_DOMAIN") => JSON.stringify(schemas({ images: [image("a", { role: "PORTRAIT", right })] }));
+    expect(face("PUBLIC_DOMAIN")).toContain("/uploads/");
+    expect(face("COMMENTARY")).not.toContain("/uploads/");
+  });
+
   it("writes a title and a description that ends at a word", () => {
     const facts = [
       fact("NATIONALITY", { text: "English" }, [[tate]]), fact("BIRTH", { date: "1775" }, [[tate]]), fact("DEATH", { date: "1851" }, [[tate]]),

@@ -170,7 +170,7 @@ export function createServer({ base, key }) {
     ],
     add_image: [
       "Add an image from an https address or a file on this computer. right is PUBLIC_DOMAIN, OPEN_LICENCE (licence name in rightNote) or COMMENTARY " +
-      "(paintings of living artists, 8 at most, needs sourceUrl and a note of 80 or more characters about that painting).",
+      "(paintings of living artists, 8 at most, needs sourceUrl and a note of 80 or more characters about that painting; or one PORTRAIT, needs sourceUrl and the photographer or source as credit).",
       object({ id, url: text, file: text, details: free("role (PAINTING or PORTRAIT), right, title, credit, and if known year, sourceUrl, rightNote, note") }, ["id", "details"]),
       async (args) => {
         const place = `/${needed(args, "id")}/images`;
