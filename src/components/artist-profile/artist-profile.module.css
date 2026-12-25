@@ -45,22 +45,15 @@
 .lifeLine { font-size: 1.2rem; color: var(--quiet); }
 .summary { font-size: clamp(1.3rem, 2.2vw, 1.7rem); line-height: 1.45; text-wrap: pretty; }
 .cover { display: block; width: 100%; height: clamp(16rem, 46vw, 37.5rem); object-fit: cover; }
-.underCover { display: flex; flex-wrap: wrap; gap: 1.5rem 3rem; align-items: flex-start; }
+.underCover { padding-bottom: clamp(1.5rem, 3vw, 2.25rem); display: flex; flex-wrap: wrap; gap: 1.5rem 3rem; align-items: flex-start; }
 .overlapPortrait { width: clamp(8.75rem, 19vw, 15rem); margin-top: clamp(-9.5rem, -9vw, -4rem); position: relative; }
 .overlapPortrait img { width: 100%; height: auto; border: 6px solid var(--bg); }
 .overlapPortrait figcaption { padding: 0.25rem 0.375rem 0; }
 .names { flex: 1 1 26rem; min-width: 0; padding-top: 1.25rem; display: grid; gap: 0.875rem; }
 .coverCredit { flex: 0 1 14.5rem; padding-top: 1.125rem; }
-.intro { display: flex; flex-wrap: wrap; gap: 2rem 4rem; align-items: flex-start; padding-block: clamp(2rem, 5vw, 3.5rem); }
-.intro .summary { flex: 2 1 30rem; }
-.intro .actions { flex: 1 1 16rem; }
-.actions { display: grid; gap: 0.75rem; justify-items: start; }
-.online { display: flex; flex-wrap: wrap; gap: 0 1.375rem; color: var(--quiet); }
-.online > * { padding-block: 0.6rem; }
-.plainHero { display: flex; flex-wrap: wrap; gap: 2.25rem 4rem; align-items: center; padding-block: clamp(1.75rem, 5vw, 4rem); }
-.plainText { flex: 1 1 26rem; min-width: 0; max-width: 48rem; display: grid; gap: 1.375rem; }
-.sidePortrait { flex: 1 1 22rem; min-width: 0; }
-.sidePortrait img { width: 100%; height: auto; max-height: 36rem; object-fit: contain; object-position: left; }
+.intro { display: grid; gap: 1.375rem; max-width: 43.75rem; }
+.plainHero { display: grid; gap: 0.875rem; padding-block: clamp(2rem, 5vw, 3.75rem); }
+.plainHero .name { max-width: 60rem; }
 
 .bar { background: var(--white); border-block: 1px solid var(--line); }
 .bar nav { display: flex; gap: 1.625rem; overflow-x: auto; min-width: 0; }
@@ -76,22 +69,35 @@
 .page .bar nav a { padding-block: 0.95rem; white-space: nowrap; font-size: 0.95rem; font-weight: 500; text-decoration: none; }
 .page .bar nav a:hover { text-decoration: underline; }
 
-.statement { padding-top: clamp(3rem, 7vw, 5.5rem); }
-.statement blockquote { max-width: 54rem; font-family: var(--font-display), "Times New Roman", serif; font-size: clamp(1.5rem, 2.6vw, 2.1rem); line-height: 1.35; overflow-wrap: anywhere; text-wrap: pretty; }
+.statement { padding-top: clamp(2.25rem, 5vw, 3.5rem); max-width: 43.75rem; }
+.statement blockquote { font-family: var(--font-display), "Times New Roman", serif; font-size: clamp(1.5rem, 2.6vw, 2.1rem); line-height: 1.35; overflow-wrap: anywhere; text-wrap: pretty; }
 .statement p + p { margin-top: 1rem; }
 .statement figcaption { margin-top: 1.25rem; color: var(--quiet); }
 
-.life { display: flex; flex-wrap: wrap; gap: 3rem 5rem; align-items: flex-start; }
-.prose { flex: 999 1 33rem; min-width: 0; max-width: 43.75rem; }
+/* Phones read the summary, the panel, then the biography. Wide screens keep the panel on the right of both. */
+.life { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem clamp(2.5rem, 6vw, 5rem); }
+.life > *:first-child { min-width: 0; }
+@media (min-width: 60rem) {
+  .life { grid-template-columns: minmax(0, 1fr) 21.5rem; grid-template-rows: auto 1fr; }
+  .life .facts { grid-column: 2; grid-row: 1 / span 2; }
+}
+.prose { min-width: 0; max-width: 43.75rem; }
+.block:not(.life) > .prose { margin-top: 3rem; }
 .prose .subheading { margin: 2rem 0 0.75rem; }
 .prose .heading + .subheading { margin-top: 0; }
 .prose p { font-size: 1.125rem; line-height: 1.7; color: var(--body); text-wrap: pretty; overflow-wrap: anywhere; }
 .prose p + p { margin-top: 1.125rem; }
-.facts { flex: 1 1 18rem; background: var(--tint); padding: 1.75rem; min-width: 0; overflow-wrap: anywhere; }
-.facts h2 { font-size: 1.25rem; font-weight: 600; margin-bottom: 1rem; }
-.facts dl > div { display: grid; gap: 0.25rem; padding-block: 0.875rem; border-top: 1px solid var(--strong-line); }
+.facts { align-self: start; background: var(--tint); border-top: 3px solid var(--accent); padding: 1.5rem; min-width: 0; overflow-wrap: anywhere; }
+.facts h2 { font-family: var(--font-display), "Times New Roman", serif; font-weight: 400; font-size: 1.75rem; line-height: 1.15; margin-bottom: 1rem; }
+.facts dl > div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.25rem 1rem; padding-block: 0.75rem; border-top: 1px solid var(--strong-line); font-size: 0.9375rem; }
 .facts dt { font-size: 0.875rem; color: var(--quiet); }
-.facts dd { line-height: 1.45; }
+.facts dd { grid-column: 2; line-height: 1.45; }
+.panelPortrait { margin-bottom: 1.25rem; }
+.panelPortrait img { width: 100%; height: auto; }
+.panelPortrait figcaption { padding-top: 0.375rem; }
+.online { padding-top: 1rem; border-top: 1px solid var(--strong-line); }
+.online h3 { font-weight: 600; margin-bottom: 0.25rem; }
+.page .online li > a { display: inline-block; padding-block: 0.4rem; font-weight: 500; }
 
 .lead { max-width: 43.75rem; font-size: 1.125rem; margin-bottom: 2rem; }
 .rows { display: flex; flex-wrap: wrap; gap: 2rem 1.25rem; margin-bottom: 2.5rem; }

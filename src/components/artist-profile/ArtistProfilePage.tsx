@@ -5,12 +5,13 @@ import { Header } from "@/components/layout/Header";
 import { careerParts, careerTitle, pressTitle } from "@/lib/profiles/career";
 import type { LivePage } from "@/lib/profiles/load";
 import { pageAddress, qrCode, shareTitle } from "@/lib/profiles/share";
-import { FACT_NAMES, factText, formatDate, keeperName, keyFacts, otherText, timeline } from "@/lib/profiles/wording";
+import { FACT_NAMES, factText, formatDate, keeperName, otherText, timeline } from "@/lib/profiles/wording";
 import styles from "./artist-profile.module.css";
 import { CareerSections } from "./CareerSections";
 import { display } from "./fonts";
-import { contactLink, ProfileHero } from "./ProfileHero";
+import { contactLink, ProfileHero, ProfileIntro } from "./ProfileHero";
 import { ProfilePaintings } from "./ProfilePaintings";
+import { hasPanel, ProfilePanel } from "./ProfilePanel";
 import { ProfileSources } from "./ProfileSources";
 import { ReportForm } from "./ReportForm";
 import { ShareBar } from "./ShareBar";
@@ -33,7 +34,6 @@ function sectionsOf({ profile: copy, workshops }: LivePage, events: number) {
 export function ArtistProfilePage({ page, preview, isOwner }: { page: LivePage; preview?: boolean; isOwner?: boolean }) {
   const { profile: copy, slug, owner, statement, contact } = page;
   const updated = page.updatedAt.toISOString();
-  const facts = keyFacts(copy);
   const events = timeline(copy);
   const disputed = copy.facts.filter((fact) => fact.result === "DISPUTED");
 
@@ -51,7 +51,7 @@ export function ArtistProfilePage({ page, preview, isOwner }: { page: LivePage; 
           </div>
         ) : null}
 
-        <ProfileHero page={page} isOwner={isOwner} />
+        <ProfileHero page={page} />
 
         <ShareBar url={pageAddress(slug)} title={shareTitle(page)} qr={qrCode(pageAddress(slug))} pdf={`/api/artists/${slug}/pdf`} preview={preview}>
           <nav aria-label="On this page">
@@ -59,15 +59,18 @@ export function ArtistProfilePage({ page, preview, isOwner }: { page: LivePage; 
           </nav>
         </ShareBar>
 
-        {statement ? (
-          <figure className={`${styles.wrap} ${styles.statement}`}>
-            <blockquote><Paragraphs text={statement} /></blockquote>
-            <figcaption>{owner === "representative" ? `Written for wcWIKI by ${copy.name}'s representative` : `${copy.name}, written for wcWIKI`}</figcaption>
-          </figure>
-        ) : null}
-
-        <section id="biography" className={`${styles.wrap} ${styles.block} ${styles.life}`}>
-          <article className={styles.prose}>
+        <div className={`${styles.wrap} ${styles.block} ${hasPanel(page) ? styles.life : ""}`}>
+          <div>
+            <ProfileIntro page={page} isOwner={isOwner} />
+            {statement ? (
+              <figure className={styles.statement}>
+                <blockquote><Paragraphs text={statement} /></blockquote>
+                <figcaption>{owner === "representative" ? `Written for wcWIKI by ${copy.name}'s representative` : `${copy.name}, written for wcWIKI`}</figcaption>
+              </figure>
+            ) : null}
+          </div>
+          {hasPanel(page) ? <ProfilePanel page={page} /> : null}
+          <article id="biography" className={styles.prose}>
             <h2 className={styles.heading}>{copy.kind === "LIVING" ? "About the artist" : "Biography"}</h2>
             {copy.biography.map((section, index) => (
               <Fragment key={index}>
@@ -76,25 +79,7 @@ export function ArtistProfilePage({ page, preview, isOwner }: { page: LivePage; 
               </Fragment>
             ))}
           </article>
-          {facts.length ? (
-            <aside aria-label="Key facts" className={styles.facts}>
-              <h2>Key facts</h2>
-              <dl>
-                {facts.map(({ label, items }) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    {items.map(({ text, href, fact }) => (
-                      <dd key={fact.id}>
-                        {href ? <a href={href} rel="noopener">{text}</a> : text}
-                        {fact.byArtist ? <span className={styles.quiet}> (added by {keeperName(owner)})</span> : <FactSources fact={fact} />}
-                      </dd>
-                    ))}
-                  </div>
-                ))}
-              </dl>
-            </aside>
-          ) : null}
-        </section>
+        </div>
 
         <ProfilePaintings page={page} preview={preview} />
 

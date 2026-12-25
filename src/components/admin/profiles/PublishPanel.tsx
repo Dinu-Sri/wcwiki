@@ -10,7 +10,10 @@ const day = (date: string) => new Date(date).toLocaleDateString("en-GB", { day: 
 export function PublishPanel({ profile, send, unsaved }: { profile: ProfileItem; send: Send; unsaved: boolean }) {
   const [takingDown, setTakingDown] = useState(false);
   const { live, problems, state } = profile;
-  const waiting = profile.facts.filter((fact) => fact.status === "PROPOSED").length;
+  const proposed = profile.facts.filter((fact) => fact.status === "PROPOSED");
+  const ready = proposed.filter((fact) => fact.verdict.result !== "BLOCKED").length;
+  const unproven = proposed.length - ready;
+  const readyFacts = ready === 1 ? "1 fact is ready but not approved" : `${ready} facts are ready but not approved`;
   const upToDate = live && state === "PUBLISHED";
 
   return (
@@ -32,8 +35,17 @@ export function PublishPanel({ profile, send, unsaved }: { profile: ProfileItem;
           Ready to publish{state === "IN_REVIEW" ? "" : " after review"}.
         </p>
       )}
-      {waiting && !upToDate ? (
-        <p className="text-sm text-muted">{waiting === 1 ? "1 proposed fact" : `${waiting} proposed facts`} will stay out until approved.</p>
+      {ready ? (
+        <div className="p-3 border-l-4 border-warm bg-background text-sm text-foreground">
+          <p className="font-medium">{readyFacts}.</p>
+          <p>
+            The side panel, links, awards and timeline show approved facts only. Check them on the Facts tab and approve them
+            {upToDate ? ", then send the page to review and publish it again." : " before you publish."}
+          </p>
+        </div>
+      ) : null}
+      {unproven && !upToDate ? (
+        <p className="text-sm text-muted">{unproven === 1 ? "1 proposed fact needs" : `${unproven} proposed facts need`} more sources and will stay out.</p>
       ) : null}
 
       {unsaved ? <p role="status" className="text-sm font-medium text-foreground">You have unsaved writing. Save it before you preview or publish.</p> : null}
@@ -42,7 +54,8 @@ export function PublishPanel({ profile, send, unsaved }: { profile: ProfileItem;
         {unsaved ? null : <a href={`/artist-preview/${profile.id}`} target="_blank" className={quietButtonClass}>Preview</a>}
         {unsaved ? null : state === "IN_REVIEW" ? (
           <>
-            <ActionButton primary action={() => send("POST", "/publish", { seen: profile.updatedAt })}>Publish</ActionButton>
+            <ActionButton primary confirm={ready ? `${readyFacts}. Publish without them?` : undefined} yes="Publish without them" no="Go back"
+              action={() => send("POST", "/publish", { seen: profile.updatedAt })}>Publish</ActionButton>
             <ActionButton action={() => send("PATCH", "", { state: "DRAFT" })}>Return to draft</ActionButton>
           </>
         ) : upToDate ? null : (

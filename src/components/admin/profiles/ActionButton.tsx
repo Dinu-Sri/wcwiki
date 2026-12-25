@@ -4,9 +4,11 @@ import { type ReactNode, useState } from "react";
 import { buttonClass, ErrorText, quietButtonClass } from "./FieldsForm";
 
 /** A button for one change. Shows the server's reason when the change is refused. */
-export function ActionButton({ action, confirm, primary, children }: {
+export function ActionButton({ action, confirm, yes = "Yes, delete", no = "Keep", primary, children }: {
   action: () => Promise<string | null>;
   confirm?: string;
+  yes?: string;
+  no?: string;
   primary?: boolean;
   children: ReactNode;
 }) {
@@ -26,8 +28,8 @@ export function ActionButton({ action, confirm, primary, children }: {
     return (
       <span className="inline-flex flex-wrap items-center gap-2 text-sm">
         {confirm}
-        <button type="button" onClick={run} className={quietButtonClass}>Yes, delete</button>
-        <button type="button" autoFocus onClick={() => setAsking(false)} className={quietButtonClass}>Keep</button>
+        <button type="button" onClick={run} className={quietButtonClass}>{yes}</button>
+        <button type="button" autoFocus onClick={() => setAsking(false)} className={quietButtonClass}>{no}</button>
       </span>
     );
   }
