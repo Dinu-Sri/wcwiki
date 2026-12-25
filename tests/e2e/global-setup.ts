@@ -2,7 +2,7 @@ import { execSync } from "child_process";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { testDatabaseUrl } from "../db/test-database";
-import { admin, approver, artist, editor, member, password } from "./accounts";
+import { admin, approver, artist, editor, member, painting, password } from "./accounts";
 
 export default async function globalSetup() {
   const url = testDatabaseUrl("E2E_DATABASE_URL");
@@ -15,7 +15,7 @@ export default async function globalSetup() {
   await db.user.create({ data: { ...approver, role: "APPROVER", hashedPassword } });
   await db.user.create({ data: { ...admin, role: "SUPER_ADMIN", hashedPassword } });
   await db.user.create({ data: { ...member, hashedPassword } });
-  await db.artist.create({ data: artist });
+  await db.artist.create({ data: { ...artist, paintings: { create: painting } } });
   await db.$disconnect();
 
   if (process.env.MEILISEARCH_HOST) execSync("node scripts/sync-meilisearch.js", { env, stdio: "inherit" });
