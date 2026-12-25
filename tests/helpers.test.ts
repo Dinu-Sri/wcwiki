@@ -1,11 +1,18 @@
 import path from "path";
 import { describe, expect, it } from "vitest";
-import { returnPath } from "@/lib/utils";
+import { returnPath, slugify } from "@/lib/utils";
 import { canViewArticle } from "@/lib/content-visibility";
 import { parseEdit } from "@/lib/editable-fields";
 import { resolvePublicUpload } from "@/lib/public-uploads";
 import { sanitizeRichHtml } from "@/lib/safe-html";
 import { highlightHtml, jsonLdHtml } from "@/lib/safe-text";
+
+describe("slugify", () => {
+  it.each([
+    ["Albrecht Dürer", "albrecht-durer"], ["Eugène Delacroix", "eugene-delacroix"], ["Bjørn Łukasz Groß", "bjorn-lukasz-gross"],
+    ["  J.M.W. Turner ", "jmw-turner"], ["Rouen, View from Bon-Secours", "rouen-view-from-bon-secours"], ["簡忠威", ""],
+  ])("writes %s as %s", (text, slug) => expect(slugify(text)).toBe(slug));
+});
 
 describe("parseEdit", () => {
   it.each([

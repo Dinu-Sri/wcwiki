@@ -1,9 +1,14 @@
+/** Letters that have no plain letter inside them for NFKD to find. */
+const PLAIN: Record<string, string> = { ß: "ss", æ: "ae", œ: "oe", ø: "o", ł: "l", đ: "d", ð: "d", þ: "th", ı: "i" };
+
 /**
- * Generate a URL-safe slug from a string.
+ * Generate a URL-safe slug from a string. Accented letters keep their plain letter: Dürer becomes durer.
  */
 export function slugify(text: string): string {
   return text
     .toLowerCase()
+    .replace(/[ßæœøłđðþı]/g, (letter) => PLAIN[letter])
+    .normalize("NFKD")
     .trim()
     .replace(/[^\w\s-]/g, "")
     .replace(/[\s_]+/g, "-")
