@@ -1,4 +1,5 @@
 import { generateBreadcrumbSchema } from "@/lib/schema";
+import { paintingAnchor } from "./anchor";
 import type { LivePage } from "./load";
 import type { PublishedImage, PublishedProfile } from "./published";
 import { factText, lifeYears, ofKind, painterOf, plainText } from "./wording";
@@ -47,7 +48,8 @@ export function profileSchemas(
     const license = licenceUrl(image);
     return {
       "@type": "ImageObject", contentUrl: `${baseUrl}${image.url}`, width: image.width, height: image.height,
-      caption: image.title, creditText: image.credit, ...(image.byArtist && { copyrightNotice: image.credit }), ...(license && { license }),
+      caption: image.title, creditText: image.credit, ...(image.byArtist && { copyrightNotice: image.credit }), ...(license && { license, ...(image.sourceUrl && { acquireLicensePage: image.sourceUrl }) }),
+      ...(image.role === "PAINTING" && { creator: { "@type": "Person", "@id": personId, name: profile.name } }),
     };
   };
   const portrait = profile.images.find((image) => image.role === "PORTRAIT");
@@ -72,7 +74,7 @@ export function profileSchemas(
       dateCreated: firstPublishedAt.toISOString(), dateModified: updatedAt.toISOString(), mainEntity: person,
     },
     ...profile.images.filter((image) => image.role === "PAINTING").map((image) => ({
-      "@context": "https://schema.org", "@type": "VisualArtwork", name: image.title, artform: "Painting",
+      "@context": "https://schema.org", "@type": "VisualArtwork", name: image.title, artform: "Painting", url: `${url}#${paintingAnchor(image.id)}`, mainEntityOfPage: url,
       creator: { "@type": "Person", "@id": personId, name: profile.name },
       ...(image.year && { dateCreated: String(image.year) }),
       ...(image.note && { description: plainText(image.note) }),

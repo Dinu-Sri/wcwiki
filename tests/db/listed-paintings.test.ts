@@ -2,7 +2,9 @@ import { randomUUID } from "crypto";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import ArtistPaintingsPage from "@/app/[locale]/artists/[slug]/paintings/page";
 import PaintingsPage from "@/app/[locale]/paintings/page";
+import sitemap from "@/app/sitemap";
 import { ProfilePaintings } from "@/components/artist-profile/ProfilePaintings";
 import { db } from "@/lib/db";
 import { listedPaintings } from "@/lib/profiles/listed";
@@ -53,6 +55,29 @@ describe("paintings of artist pages in the painting list", () => {
     expect(data).not.toContain(lake.url);
     const artistPage = renderToStaticMarkup(createElement(ProfilePaintings, { page: (await loadPublished(slug))! }));
     expect(artistPage).toContain(`id="painting-${lake.id}"`);
+  });
+
+  it("gives the artist a page with all of them, for visitors, search engines and the sitemap", async () => {
+    const [open, lake] = [await add("Open lake"), await add("Discussed lake", { right: "COMMENTARY", credit: "© Living Painter" })];
+    await publish([open, lake]);
+    const artist = await db.artist.findUniqueOrThrow({ where: { slug } });
+    await db.painting.create({ data: { title: "Older lake", slug: `older-${slug}`, artistId: artist.id, images: ["/uploads/older.webp"] } });
+    const show = async (name: string) => renderToStaticMarkup(await ArtistPaintingsPage({ params: Promise.resolve({ locale: "en", slug: name }) }));
+    const html = await show(slug);
+    const data = [...html.matchAll(/<script[^>]*>([^]*?)<\/script>/g)].map((match) => match[1]).join();
+    for (const text of ["3 paintings", open.url, lake.url, "/uploads/older.webp", "© Living Painter"]) expect(html).toContain(text);
+    expect(data).toContain(open.url);
+    expect(data).not.toContain(lake.url);
+
+    const pages = await sitemap();
+    const at = (end: string) => pages.find((page) => page.url.endsWith(end));
+    expect(at(`/artists/${slug}/paintings`)).toBeDefined();
+    expect(at(`/artists/${slug}`)?.images).toEqual([`https://wcwiki.org${open.url}`]);
+    expect(at(`/paintings/older-${slug}`)?.images).toEqual(["https://wcwiki.org/uploads/older.webp"]);
+
+    const empty = await db.artist.create({ data: { name: "Empty", slug: `empty-${slug}` } });
+    await expect(show(empty.slug)).rejects.toThrow();
+    expect((await sitemap()).some((page) => page.url.endsWith(`/${empty.slug}/paintings`))).toBe(false);
   });
 
   it("drops credited paintings once the artist shows their own, as their page does", async () => {

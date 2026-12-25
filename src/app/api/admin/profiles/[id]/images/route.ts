@@ -26,7 +26,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       throw new Refusal(403, "Only a person can record that somebody gave permission");
     }
 
-    const saved = await storeImageFile(file, details.right);
+    const saved = await storeImageFile(file);
     try {
       return await changeProfile(id, async (tx) => {
         if (details.right === "COMMENTARY") {

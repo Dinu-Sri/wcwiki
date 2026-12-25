@@ -12,7 +12,7 @@ const RIGHT_NAMES: Record<ImageRight, string> = {
   OPEN_LICENCE: "Open licence",
   ARTIST_PROVIDED: "Given to us by the artist",
   PERMITTED: "Used with permission",
-  COMMENTARY: "Shown small, with credit and source",
+  COMMENTARY: "Shown with credit and source",
 };
 
 const DETAILS: FormField[] = [

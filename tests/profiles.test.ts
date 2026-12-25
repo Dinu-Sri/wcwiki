@@ -237,11 +237,10 @@ describe("profile images", () => {
     });
 
     it.each([
-      ["COMMENTARY", 2000, 1000, 600, 300], ["COMMENTARY", 1000, 2000, 300, 600], ["COMMENTARY", 200, 100, 200, 100],
-      ["PUBLIC_DOMAIN", 2000, 1000, 1920, 960],
-    ] as const)("fits a %s image of %i x %i to %i x %i, and can delete it", async (right, width, height, w, h) => {
+      [2000, 1000, 1920, 960], [1000, 2000, 960, 1920], [200, 100, 200, 100],
+    ] as const)("fits an image of %i x %i to %i x %i, and can delete it", async (width, height, w, h) => {
       const file = await sharp({ create: { width, height, channels: 3, background: "#456" } }).png().toBuffer();
-      const saved = await saveProfileImage(file, right);
+      const saved = await saveProfileImage(file);
       expect(saved).toMatchObject({ width: w, height: h, url: expect.stringMatching(/^\/uploads\/profiles\/[\w-]+\.webp$/) });
       const stored = path.join(folder, saved.url.replace("/uploads/", ""));
       expect(await sharp(await fs.readFile(stored)).metadata()).toMatchObject({ width: w, height: h, format: "webp" });

@@ -4,9 +4,12 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { Header } from "@/components/layout/Header";
+import { Crumbs } from "@/components/browse/Crumbs";
 import { Footer } from "@/components/layout/Footer";
 import { EditHistoryButton } from "@/components/EditHistoryButton";
-import { PaintingLightbox } from "@/components/gallery/PaintingLightbox";
+import { PaintingViews } from "@/components/browse/PaintingViews";
+import { allPictures } from "@/lib/paintings";
+import { paintingSet } from "@/lib/browse";
 import {
   generateVisualArtworkSchema,
   generateBreadcrumbSchema,
@@ -78,6 +81,10 @@ export default async function PaintingPage({ params }: Props) {
   const displayTitle = tr.title || painting.title;
   const displayDescription = tr.description || painting.description;
 
+  // The viewer moves on through the other paintings of this artist.
+  const set = paintingSet(await allPictures(locale, painting.artistId), painting.id, painting.images);
+  const main = set.find((picture) => picture.id === painting.id);
+
   // Related paintings by same artist
   const relatedByArtist = await db.painting.findMany({
     where: {
@@ -134,21 +141,7 @@ export default async function PaintingPage({ params }: Props) {
       />
       <Header />
       <main className="flex-1 max-w-5xl mx-auto w-full px-3 sm:px-4 py-6 sm:py-8">
-        {/* Breadcrumb */}
-        <nav className="text-xs text-muted mb-4 sm:mb-6 flex items-center gap-1.5 min-w-0">
-          <Link href="/" className="shrink-0 hover:text-primary transition-colors">
-            Home
-          </Link>
-          <span className="shrink-0">›</span>
-          <Link
-            href="/paintings"
-            className="shrink-0 hover:text-primary transition-colors"
-          >
-            Paintings
-          </Link>
-          <span className="shrink-0">›</span>
-          <span className="text-foreground truncate">{displayTitle}</span>
-        </nav>
+        <Crumbs path={[["Paintings", "/paintings"]]} here={displayTitle} />
 
         {/* Edit Actions */}
         <div className="flex items-center gap-3 mb-6">
@@ -172,10 +165,7 @@ export default async function PaintingPage({ params }: Props) {
           )}
         </div>
 
-        {/* Main image + lightbox */}
-        {painting.images.length > 0 && (
-          <PaintingLightbox images={painting.images} title={painting.title} />
-        )}
+        {main ? <PaintingViews picture={main} pictures={set} views={painting.images.length} /> : null}
 
         {/* Title + Artist */}
         <div className="mb-6">
@@ -265,6 +255,7 @@ export default async function PaintingPage({ params }: Props) {
             <h2 className="text-xl font-semibold text-foreground mb-4">
               More by {painting.artist.name}
             </h2>
+            <Link href={`/artists/${painting.artist.slug}/paintings`} className="inline-flex items-center min-h-11 -mt-3 mb-2 text-sm font-medium text-primary hover:underline">All paintings by {painting.artist.name}</Link>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
               {relatedByArtist.map((rp) => {
                 const thumb = rp.images.length > 0 ? rp.images[0] : null;

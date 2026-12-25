@@ -3,9 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
+import { usePathname } from "@/i18n/routing";
+import { isIn, SECTIONS } from "./sections";
 
 export function MobileNav() {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname();
 
   return (
     <div className="md:hidden">
@@ -31,41 +34,17 @@ export function MobileNav() {
           />
           <nav className="fixed top-14 left-0 right-0 bg-card border-b border-border shadow-lg z-50 animate-fade-in-up">
             <div className="px-4 py-3 space-y-1">
-              <Link
-                href="/artists"
-                onClick={() => setOpen(false)}
-                className="block px-3 py-2.5 rounded-lg text-sm text-foreground hover:bg-accent transition-colors"
-              >
-                Artists
-              </Link>
-              <Link
-                href="/paintings"
-                onClick={() => setOpen(false)}
-                className="block px-3 py-2.5 rounded-lg text-sm text-foreground hover:bg-accent transition-colors"
-              >
-                Paintings
-              </Link>
-              <Link
-                href="/articles"
-                onClick={() => setOpen(false)}
-                className="block px-3 py-2.5 rounded-lg text-sm text-foreground hover:bg-accent transition-colors"
-              >
-                Articles
-              </Link>
-              <Link
-                href="/painting-references"
-                onClick={() => setOpen(false)}
-                className="block px-3 py-2.5 rounded-lg text-sm text-foreground hover:bg-accent transition-colors"
-              >
-                Painting Reference
-              </Link>
-              <Link
-                href="/community"
-                onClick={() => setOpen(false)}
-                className="block px-3 py-2.5 rounded-lg text-sm text-foreground hover:bg-accent transition-colors"
-              >
-                Community
-              </Link>
+              {SECTIONS.map(([href, name]) => (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={() => setOpen(false)}
+                  aria-current={isIn(pathname, href) ? (pathname === href ? "page" : "true") : undefined}
+                  className={`block px-3 py-2.5 rounded-lg text-sm hover:bg-accent transition-colors ${isIn(pathname, href) ? "bg-primary-light text-primary font-medium" : "text-foreground"}`}
+                >
+                  {name}
+                </Link>
+              ))}
               <div className="px-3 py-2.5 border-t border-border/60 mt-1 pt-2">
                 <LanguageSwitcher />
               </div>

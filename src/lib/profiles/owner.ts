@@ -135,7 +135,7 @@ export async function addPainting(owner: Owner, form: FormData | null) {
   countChange(owner);
   await checkRoom(db, owner.profileId, owner.userId); // before the slow work on the image, and again below
 
-  const saved = await storeImageFile(file, "ARTIST_PROVIDED");
+  const saved = await storeImageFile(file);
   try {
     const result = await changePart(owner.profileId, owner.userId, owner.userId, async (tx) => {
       await checkRoom(tx, owner.profileId, owner.userId);

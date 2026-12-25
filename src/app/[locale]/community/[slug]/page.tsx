@@ -4,6 +4,8 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { findOwnedOrPublicArtwork, serializeCommunityArtwork } from "@/lib/community";
+import { jsonLdHtml } from "@/lib/safe-text";
+import { generateBreadcrumbSchema, generateCommunityArtworkSchema } from "@/lib/schema";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { CommunityActions } from "@/components/community/CommunityActions";
@@ -80,6 +82,12 @@ export default async function CommunityArtworkPage({ params }: Props) {
 
   return (
     <>
+      {[
+        generateCommunityArtworkSchema(artwork, baseUrl),
+        generateBreadcrumbSchema(baseUrl, [
+          { name: "Home", url: "/" }, { name: "Community", url: "/community" }, { name: artwork.title, url: `/community/${artwork.slug}` },
+        ]),
+      ].map((schema, index) => <script key={index} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(schema) }} />)}
       <Header />
       <main className="flex-1 max-w-3xl mx-auto w-full px-3 sm:px-4 py-6 sm:py-8">
         <nav className="text-xs text-muted mb-4 flex items-center gap-1.5">

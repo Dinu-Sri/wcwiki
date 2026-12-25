@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SearchBox } from "@/components/search/SearchBox";
 import { UserMenu } from "@/components/auth/UserMenu";
+import { HeaderNav } from "@/components/layout/HeaderNav";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { SuggestButton } from "@/components/SuggestButton";
@@ -23,24 +24,7 @@ export function Header() {
           <SearchBox size="default" />
         </div>
 
-        {/* Nav links — desktop only */}
-        <nav className="hidden md:flex items-center gap-1 text-sm">
-          <Link href="/artists" className="px-3 py-1.5 rounded-lg text-muted hover:text-foreground hover:bg-accent transition-all">
-            Artists
-          </Link>
-          <Link href="/paintings" className="px-3 py-1.5 rounded-lg text-muted hover:text-foreground hover:bg-accent transition-all">
-            Paintings
-          </Link>
-          <Link href="/articles" className="px-3 py-1.5 rounded-lg text-muted hover:text-foreground hover:bg-accent transition-all">
-            Articles
-          </Link>
-          <Link href="/painting-references" className="px-3 py-1.5 rounded-lg text-muted hover:text-foreground hover:bg-accent transition-all">
-            Painting Reference
-          </Link>
-          <Link href="/community" className="px-3 py-1.5 rounded-lg text-muted hover:text-foreground hover:bg-accent transition-all">
-            Community
-          </Link>
-        </nav>
+        <HeaderNav />
 
         {/* Language switcher — compact globe icon near profile */}
         <LanguageSwitcher compact />

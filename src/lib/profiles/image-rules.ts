@@ -2,7 +2,6 @@ import type { ImageRight, ProfileImageRole } from "@prisma/client";
 import { isHttpUrl } from "@/lib/editable-fields";
 
 export const MAX_COMMENTARY_IMAGES = 8;
-export const COMMENTARY_MAX_SIDE = 600;
 export const MIN_COMMENTARY_NOTE = 80;
 export const SMALL_WIDTH = 960;
 export const COVER_MIN_WIDTH = 1200;
@@ -12,14 +11,14 @@ export const IMAGE_RIGHTS: ImageRight[] = ["PUBLIC_DOMAIN", "OPEN_LICENCE", "ART
 export const isFromArtist = (right: ImageRight) => right === "ARTIST_PROVIDED" || right === "PERMITTED";
 export const IMAGE_ROLES: ProfileImageRole[] = ["PAINTING", "PORTRAIT"];
 
-type Shown = { url: string; width: number; right: ImageRight };
+type Shown = { url: string; width: number };
 
-/** The copy for phones. Commentary images are already small and have none. */
+/** The copy for phones and lists. Images no wider than that have none. */
 export const smallImageUrl = (image: Shown) =>
-  image.width > SMALL_WIDTH && image.right !== "COMMENTARY" ? image.url.replace(/\.webp$/, `-${SMALL_WIDTH}.webp`) : null;
+  image.width > SMALL_WIDTH ? image.url.replace(/\.webp$/, `-${SMALL_WIDTH}.webp`) : null;
 
 /** A permission may cover less than the page header, so only freely usable paintings qualify. */
-export const canBeCover = (image: Shown & { role: ProfileImageRole }) =>
+export const canBeCover = (image: Shown & { role: ProfileImageRole; right: ImageRight }) =>
   image.role === "PAINTING" && image.width >= COVER_MIN_WIDTH &&
   ["PUBLIC_DOMAIN", "OPEN_LICENCE", "ARTIST_PROVIDED"].includes(image.right);
 

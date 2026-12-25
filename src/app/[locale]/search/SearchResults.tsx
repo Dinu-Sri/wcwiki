@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 import { SearchBox, SearchCategory } from "@/components/search/SearchBox";
 import { ArtistCard } from "@/components/cards/ArtistCard";
 import type { FlagInfo } from "@/lib/flags";
-import { PaintingCard } from "@/components/cards/PaintingCard";
+import { PictureCard, pictureGrid } from "@/components/browse/PictureCard";
+import { PictureSet } from "@/components/browse/PictureSet";
+import { useTrail } from "@/components/browse/trail";
+import { type Picture, pictureOfHit } from "@/lib/browse";
 import { ArticleCard } from "@/components/cards/ArticleCard";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 
@@ -120,8 +123,11 @@ export default function SearchPage() {
   const paintings = results?.paintings || (category === "paintings" ? categoryResults?.hits : []) || [];
   const articles = results?.articles || (category === "articles" ? categoryResults?.hits : []) || [];
 
+  const pictures = useMemo(() => paintings.map((hit: Record<string, unknown>): Picture => pictureOfHit(hit)), [paintings]);
+  const trail = useTrail(q ? `results for “${q}”` : "Search", !isLoading && !!(results || categoryResults));
+
   return (
-    <main className="flex-1 flex flex-col min-h-screen">
+    <main className="flex-1 flex flex-col min-h-screen" {...trail}>
       {/* Header with search — compact on mobile */}
       <div className="glass border-b border-border/60 sticky top-0 z-40">
         <div className="max-w-5xl mx-auto px-3 sm:px-4 py-2 sm:py-3">
@@ -245,23 +251,9 @@ export default function SearchPage() {
                     </button>
                   </div>
                 )}
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
-                  {paintings.map((painting: Record<string, unknown>) => (
-                    <PaintingCard
-                      key={painting.id as string}
-                      slug={painting.slug as string}
-                      title={painting.title as string}
-                      artistName={painting.artistName as string}
-                      medium={painting.medium as string}
-                      year={painting.year as number}
-                      images={painting.images as string[]}
-                      image={painting.image as string}
-                      href={painting.href as string}
-                      credit={painting.credit as string}
-                      _formatted={painting._formatted as Record<string, string>}
-                    />
-                  ))}
-                </div>
+                <PictureSet pictures={pictures} label={`Paintings for “${q}”`}>
+                  <div className={pictureGrid}>{pictures.map((picture) => <PictureCard key={picture.id} picture={picture} />)}</div>
+                </PictureSet>
               </section>
             )}
 

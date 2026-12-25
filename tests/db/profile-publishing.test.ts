@@ -132,9 +132,9 @@ describe("image covers and sizes", () => {
     expect((await get(["general", "a.webp"])).headers.get("cache-control")).toContain("immutable");
   });
 
-  it("makes no small copy of a commentary image", async () => {
+  it("keeps a large file and a small copy of a commentary image too", async () => {
     await upload(1300, "COMMENTARY");
-    expect(await files()).toHaveLength(1);
+    expect(await files()).toHaveLength(2);
   });
 });
 

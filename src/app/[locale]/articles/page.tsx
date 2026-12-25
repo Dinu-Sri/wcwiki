@@ -3,6 +3,8 @@ import { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { Header } from "@/components/layout/Header";
+import { Crumbs } from "@/components/browse/Crumbs";
+import { TrailPlace } from "@/components/browse/TrailPlace";
 import { Footer } from "@/components/layout/Footer";
 import {
   generateItemListSchema,
@@ -88,14 +90,7 @@ export default async function ArticlesPage({ params }: { params: Promise<{ local
       />
       <Header />
       <main className="flex-1 max-w-3xl mx-auto w-full px-3 sm:px-4 py-6 sm:py-8">
-        {/* Breadcrumb */}
-        <nav className="text-xs text-muted mb-4 sm:mb-6 flex items-center gap-1.5">
-          <Link href="/" className="hover:text-primary transition-colors">
-            Home
-          </Link>
-          <span>›</span>
-          <span className="text-foreground">Articles</span>
-        </nav>
+        <Crumbs path={[]} here="Articles" />
 
         <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">
           Articles
@@ -104,6 +99,7 @@ export default async function ArticlesPage({ params }: { params: Promise<{ local
           {articles.length} articles on watercolor art
         </p>
 
+        <TrailPlace label="Articles">
         <div className="space-y-2">
           {articles.map((article) => (
             <Link
@@ -154,6 +150,7 @@ export default async function ArticlesPage({ params }: { params: Promise<{ local
             </Link>
           ))}
         </div>
+        </TrailPlace>
       </main>
       <Footer />
     </>

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { Header } from "@/components/layout/Header";
+import { Crumbs } from "@/components/browse/Crumbs";
 import { Footer } from "@/components/layout/Footer";
 import { EditHistoryButton } from "@/components/EditHistoryButton";
 import { ReferencesSection } from "@/components/ReferencesSection";
@@ -128,21 +129,7 @@ export default async function ArticlePage({ params }: Props) {
       />
       <Header />
       <main className="flex-1 max-w-3xl mx-auto w-full px-3 sm:px-4 py-6 sm:py-8">
-        {/* Breadcrumb */}
-        <nav className="text-xs text-muted mb-4 sm:mb-6 flex items-center gap-1.5 min-w-0">
-          <Link href="/" className="shrink-0 hover:text-primary transition-colors">
-            Home
-          </Link>
-          <span className="shrink-0">›</span>
-          <Link
-            href="/articles"
-            className="shrink-0 hover:text-primary transition-colors"
-          >
-            Articles
-          </Link>
-          <span>›</span>
-          <span className="text-foreground line-clamp-1">{displayTitle}</span>
-        </nav>
+        <Crumbs path={[["Articles", "/articles"]]} here={displayTitle} />
 
         {/* Edit Actions */}
         <div className="flex items-center gap-3 mb-6">

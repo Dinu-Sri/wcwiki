@@ -1,9 +1,10 @@
 import { jsonLdHtml } from "@/lib/safe-text";
 import { Metadata } from "next";
-import Link from "next/link";
 import { db } from "@/lib/db";
 import { withPictures } from "@/lib/profiles/listed";
-import { Flag } from "@/components/Flag";
+import type { ListedArtist } from "@/lib/browse";
+import { ArtistBrowser } from "@/components/browse/ArtistBrowser";
+import { Crumbs } from "@/components/browse/Crumbs";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import {
@@ -92,71 +93,18 @@ export default async function ArtistsPage({ params }: { params: Promise<{ locale
       />
       <Header />
       <main className="flex-1 max-w-5xl mx-auto w-full px-3 sm:px-4 py-6 sm:py-8">
-        {/* Breadcrumb */}
-        <nav className="text-xs text-muted mb-4 sm:mb-6 flex items-center gap-1.5">
-          <Link href="/" className="hover:text-primary transition-colors">
-            Home
-          </Link>
-          <span>›</span>
-          <span className="text-foreground">Artists</span>
-        </nav>
+        <Crumbs path={[]} here="Artists" />
 
-        <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">
+        <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-5">
           Watercolor Artists
         </h1>
-        <p className="text-sm sm:text-base text-muted mb-6 sm:mb-8">
-          {artists.length} artists in the collection
-        </p>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {artists.map((artist) => {
-            const lifespan =
-              artist.birthYear && artist.deathYear
-                ? `${artist.birthYear}–${artist.deathYear}`
-                : artist.birthYear
-                  ? `b. ${artist.birthYear}`
-                  : null;
-
-            return (
-              <Link
-                key={artist.id}
-                href={`/artists/${artist.slug}`}
-                className="group flex gap-4 p-4 rounded-xl bg-card border border-border hover:border-primary/30 hover:shadow-md transition-all duration-200"
-              >
-                {artist.photo ? (
-                  <img
-                    src={artist.photo}
-                    alt={artist.name}
-                    className="w-16 h-16 rounded-xl object-cover shrink-0"
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="w-16 h-16 rounded-xl bg-accent shrink-0 flex items-center justify-center text-muted text-xl font-medium">
-                    {artist.name.charAt(0)}
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <h2 className="font-medium text-foreground group-hover:text-primary transition-colors truncate">
-                    {artist.name}
-                  </h2>
-                  <p className="text-xs text-muted mt-0.5 flex items-center gap-1.5">
-                    <Flag flag={artist.flag} />
-                    <span>{[artist.nationality, lifespan].filter(Boolean).join(" · ")}</span>
-                  </p>
-                  {artist.styles.length > 0 && (
-                    <p className="text-xs text-muted mt-1 truncate">
-                      {artist.styles.join(", ")}
-                    </p>
-                  )}
-                  <p className="text-xs text-muted mt-1">
-                    {artist._count.paintings + artist.pagePaintings} painting
-                    {artist._count.paintings + artist.pagePaintings !== 1 ? "s" : ""}
-                  </p>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+        <ArtistBrowser artists={artists.map((artist): ListedArtist => ({
+          id: artist.id, name: artist.name, slug: artist.slug, photo: artist.photo, flag: artist.flag, nationality: artist.nationality,
+          birthYear: artist.birthYear, deathYear: artist.deathYear, styles: artist.styles,
+          paintings: artist._count.paintings + artist.pagePaintings,
+          // Staff say so on the artist's page. For the older records, a year of death does.
+          living: artist.kind ? artist.kind === "LIVING" : !artist.deathYear,
+        }))} />
       </main>
       <Footer />
     </>
