@@ -655,6 +655,7 @@ These routes use the website session. The routes that read, create and change pr
 | DELETE | `/{id}/facts/{factId}/evidence/{evidenceId}` | |
 | POST | `/{id}/images` | Form data: `file` (10 MB at most) and `details` as JSON. 409 after 8 commentary paintings or 1 commentary portrait. A commentary portrait needs a credit and `sourceUrl`, not a note |
 | PATCH / DELETE | `/{id}/images/{imageId}` | The right cannot change. Remove the image and add it again. `{ cover }` alone chooses the page header: a free painting at least 1200 px wide |
+| PUT | `/{id}/images/{imageId}` | Form data: `file`, a larger copy of the same picture. The image keeps its ID and details. Visitors see the old file until the next publish. 400 when it is not larger or has another shape |
 
 Visitors report problems, and staff answer them:
 
