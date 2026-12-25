@@ -9,6 +9,7 @@ interface ArtistCardProps {
   deathYear?: number | null;
   bio?: string | null;
   styles?: string[];
+  image?: string | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   _formatted?: Record<string, any>;
 }
@@ -20,6 +21,7 @@ export function ArtistCard({
   birthYear,
   deathYear,
   bio,
+  image,
   _formatted,
 }: ArtistCardProps) {
   const lifespan =
@@ -34,8 +36,10 @@ export function ArtistCard({
   return (
     <Link
       href={`/artists/${slug}`}
-      className="group block px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl hover:bg-card hover:shadow-sm transition-all duration-200"
+      className="group flex gap-3 sm:gap-4 px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl hover:bg-card hover:shadow-sm transition-all duration-200"
     >
+      {image ? <img src={image} alt="" className="w-16 h-16 rounded-xl object-cover shrink-0" loading="lazy" /> : null}
+      <div className="min-w-0">
       {/* URL-style breadcrumb */}
       <div className="text-[11px] sm:text-xs text-primary mb-0.5 truncate">
         wcwiki.org › artists › {slug}
@@ -53,6 +57,7 @@ export function ArtistCard({
       {(bio || _formatted?.bio) && (
         <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-muted line-clamp-2 leading-relaxed" dangerouslySetInnerHTML={{ __html: highlightHtml(_formatted?.bio || bio || '') }} />
       )}
+      </div>
     </Link>
   );
 }

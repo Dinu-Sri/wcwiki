@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { meili, INDEXES } from "@/lib/search/client";
 import { db } from "@/lib/db";
+import { onlyLivePaintings, withLiveArtistPhotos } from "@/lib/profiles/listed";
 
 // Log search query asynchronously (fire-and-forget)
 function logSearch(query: string, category: string, results: number, req: NextRequest) {
@@ -109,8 +110,8 @@ export async function GET(request: NextRequest) {
 
     // Overlay translations if non-English locale
     const [translatedArtists, translatedPaintings, translatedArticles] = await Promise.all([
-      overlayTranslations(artists.hits, "ARTIST", locale, ["name", "bio"]),
-      overlayTranslations(paintings.hits, "PAINTING", locale, ["title", "description"]),
+      overlayTranslations(await withLiveArtistPhotos(artists.hits), "ARTIST", locale, ["name", "bio"]),
+      overlayTranslations(await onlyLivePaintings(paintings.hits), "PAINTING", locale, ["title", "description"]),
       overlayTranslations(articles.hits, "ARTICLE", locale, ["title", "excerpt"]),
     ]);
 
@@ -142,7 +143,9 @@ export async function GET(request: NextRequest) {
       category === "paintings" ? ["title", "description"] :
       ["title", "excerpt"];
     const entityType = category === "artists" ? "ARTIST" : category === "paintings" ? "PAINTING" : "ARTICLE";
-    const translatedHits = await overlayTranslations(results.hits, entityType, locale, translationFields);
+    const hits = category === "artists" ? await withLiveArtistPhotos(results.hits)
+      : category === "paintings" ? await onlyLivePaintings(results.hits) : results.hits;
+    const translatedHits = await overlayTranslations(hits, entityType, locale, translationFields);
 
     return NextResponse.json({
       hits: translatedHits,

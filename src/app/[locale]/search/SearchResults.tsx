@@ -255,6 +255,8 @@ export default function SearchPage() {
                       year={painting.year as number}
                       images={painting.images as string[]}
                       image={painting.image as string}
+                      href={painting.href as string}
+                      credit={painting.credit as string}
                       _formatted={painting._formatted as Record<string, string>}
                     />
                   ))}
@@ -297,6 +299,7 @@ export default function SearchPage() {
                       deathYear={artist.deathYear as number}
                       bio={artist.bio as string}
                       styles={artist.styles as string[]}
+                      image={artist.image as string}
                     />
                   ))}
                 </div>

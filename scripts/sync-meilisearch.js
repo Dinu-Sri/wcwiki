@@ -25,6 +25,32 @@ function stripHtml(html) {
     .trim();
 }
 
+/**
+ * Paintings that stand on artist pages, as src/lib/search/sync.ts writes them.
+ * Search checks each one against the database again before it shows it.
+ */
+async function profilePaintings(client) {
+  const profiles = await client.artistProfile.findMany({
+    where: { publishedAt: { not: null }, artistId: { not: null } },
+    select: {
+      artistId: true, published: true, artist: { select: { slug: true } },
+      images: {
+        where: { hiddenAt: null, removedAt: null, role: "PAINTING", right: { in: ["PUBLIC_DOMAIN", "OPEN_LICENCE", "COMMENTARY"] } },
+        select: { id: true },
+      },
+    },
+  });
+  return profiles.flatMap(({ artistId, published, artist, images }) => {
+    const shown = new Set(images.map((image) => image.id));
+    return ((published && published.images) || []).filter((image) => shown.has(image.id)).map((image) => ({
+      id: image.id, title: image.title, slug: "", artistName: published.name, artistId,
+      description: (image.note || "").replace(/\[source:[^\]\s]+\]/g, "").trim(),
+      medium: "", surface: "", year: image.year, tags: [], image: image.smallUrl || image.url,
+      href: `/artists/${artist.slug}#painting-${image.id}`,
+    }));
+  });
+}
+
 // Wait for Meilisearch to be ready (it may still be starting up)
 async function waitForMeilisearch(retries = 10, wait = 2000) {
   for (let i = 0; i < retries; i++) {
@@ -113,7 +139,9 @@ async function sync() {
       }))
     );
   }
-  console.log(`Indexed ${paintings.length} paintings`);
+  const onArtistPages = await profilePaintings(prisma);
+  if (onArtistPages.length > 0) await meili.index("paintings").addDocuments(onArtistPages);
+  console.log(`Indexed ${paintings.length + onArtistPages.length} paintings`);
 
   // Sync articles
   const articles = await prisma.article.findMany({
@@ -187,9 +215,13 @@ async function sync() {
   console.log("Meilisearch sync complete!");
 }
 
-sync()
-  .catch((err) => {
-    console.error("Meilisearch sync error:", err.message);
-    process.exit(1);
-  })
-  .finally(() => prisma.$disconnect());
+module.exports = { profilePaintings };
+
+if (require.main === module) {
+  sync()
+    .catch((err) => {
+      console.error("Meilisearch sync error:", err.message);
+      process.exit(1);
+    })
+    .finally(() => prisma.$disconnect());
+}

@@ -51,7 +51,8 @@ export async function GET(req: NextRequest) {
         .catch(() => ({ hits: [] as Array<{ id: string }> })),
       meili
         .index(INDEXES.PAINTINGS)
-        .search(query, searchOptions)
+        // The index also holds paintings of artist pages, which the app cannot open yet.
+        .search(query, { ...searchOptions, limit: 50 })
         .catch(() => ({ hits: [] as Array<{ id: string }> })),
       meili
         .index(INDEXES.ARTICLES)
@@ -85,6 +86,7 @@ export async function GET(req: NextRequest) {
       paintingIdList.length
         ? db.painting.findMany({
             where: { id: { in: paintingIdList } },
+            take: searchOptions.limit,
             include: { artist: { select: { id: true, name: true, slug: true, image: true } } },
           })
         : Promise.resolve([]),

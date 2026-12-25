@@ -9,6 +9,9 @@ interface PaintingCardProps {
   year?: number | null;
   images?: string[];
   image?: string;
+  /** Where the painting is, when it stands on an artist's page. */
+  href?: string;
+  credit?: string | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   _formatted?: Record<string, any>;
 }
@@ -20,6 +23,8 @@ export function PaintingCard({
   year,
   images,
   image,
+  href,
+  credit,
   _formatted,
 }: PaintingCardProps) {
   const thumbnail = images && images.length > 0 ? images[0] : image || null;
@@ -27,7 +32,7 @@ export function PaintingCard({
 
   return (
     <Link
-      href={`/paintings/${slug}`}
+      href={href || `/paintings/${slug}`}
       className="group block rounded-xl overflow-hidden bg-card hover:shadow-lg transition-all duration-200"
     >
       {/* Image — Google Images style square thumbnail */}
@@ -54,6 +59,7 @@ export function PaintingCard({
         <div className="text-[11px] text-muted truncate">
           {artistName}{year ? ` · ${year}` : ""}
         </div>
+        {credit ? <div className="text-[11px] leading-snug text-muted line-clamp-2">{credit}</div> : null}
       </div>
     </Link>
   );

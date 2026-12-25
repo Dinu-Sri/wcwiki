@@ -1,9 +1,10 @@
 import { db } from "@/lib/db";
+import { listedPaintings } from "@/lib/profiles/listed";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboard() {
-  const [userCount, artistCount, paintingCount, articleCount, pendingEdits, pendingReferences] =
+  const [userCount, artistCount, paintingCount, articleCount, pendingEdits, pendingReferences, onArtistPages] =
     await Promise.all([
       db.user.count(),
       db.artist.count(),
@@ -11,6 +12,7 @@ export default async function AdminDashboard() {
       db.article.count(),
       db.editHistory.count({ where: { status: "PENDING" } }),
       db.paintingReference.count({ where: { status: "PENDING" } }),
+      listedPaintings(),
     ]);
 
   const recentUsers = await db.user.findMany({
@@ -22,7 +24,7 @@ export default async function AdminDashboard() {
   const stats = [
     { label: "Users", value: userCount, href: "/admin/users" },
     { label: "Artists", value: artistCount },
-    { label: "Paintings", value: paintingCount },
+    { label: "Paintings", value: paintingCount + onArtistPages.length },
     { label: "Articles", value: articleCount },
     { label: "Pending Edits", value: pendingEdits, href: "/admin/edits" },
     { label: "Pending Painting References", value: pendingReferences, href: "/admin/references" },

@@ -129,7 +129,17 @@ const TRENDING_MIN_COUNT = 1;     // Minimum count for trending
 
 ---
 
-## 7. File Map
+## 7. Photos and paintings of artist pages
+
+- The paintings index also holds the paintings of published artist pages. They carry an `href` to the painting on the artist's page, and no `slug`.
+- They are indexed when a page is published and when the container starts.
+- `/api/search` checks every such painting and every artist photo against the database before it answers, so a hidden image disappears at once.
+- Paintings that an artist gave or permitted for their page only are never indexed.
+- The mobile app search skips them, because the app cannot open them yet.
+
+---
+
+## 8. File Map
 
 | File | Purpose |
 |------|---------|
