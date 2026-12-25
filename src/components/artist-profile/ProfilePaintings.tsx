@@ -54,7 +54,7 @@ export function ProfilePaintings({ page, preview }: { page: LivePage; preview?: 
             <p className={styles.lead}>Paintings that show how {page.profile.name} works, with notes by our writers.</p>
             <div className={styles.discussed}>
               {discussed.map((image) => (
-                <figure key={image.id}>
+                <figure key={image.id} id={paintingAnchor(image.id)}>
                   <Picture image={image} />
                   <figcaption>
                     <h3 className={styles.subheading}>{captionOf(image)}</h3>

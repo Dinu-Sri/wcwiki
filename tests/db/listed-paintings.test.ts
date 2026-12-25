@@ -34,12 +34,34 @@ const publish = (images: object[], more: object = {}) => db.artistProfile.update
 const mine = async () => (await listedPaintings()).filter((item) => item.href.includes(slug)).map((item) => item.title);
 
 describe("paintings of artist pages in the painting list", () => {
-  it("lists only free paintings, because the others may be shown on the artist's page alone", async () => {
+  it("lists free and credited paintings, but not those the artist gave or permitted for their page", async () => {
     await publish([
       await add("Open lake"), await add("Licensed lake", { right: "OPEN_LICENCE", rightNote: "CC BY 4.0" }), await add("Discussed lake", { right: "COMMENTARY" }),
       await add("Permitted lake", { right: "PERMITTED" }), await add("Given lake", { right: "ARTIST_PROVIDED" }), await add("Face", { role: "PORTRAIT" }),
     ]);
-    expect((await mine()).sort()).toEqual(["Licensed lake", "Open lake"]);
+    expect((await mine()).sort()).toEqual(["Discussed lake", "Licensed lake", "Open lake"]);
+  });
+
+  it("shows a credited painting with its copyright line, and gives search engines its name but not its image", async () => {
+    const lake = await add("Discussed lake", { right: "COMMENTARY", credit: "© Living Painter" });
+    await publish([lake]);
+    const html = renderToStaticMarkup(await PaintingsPage({ params: Promise.resolve({ locale: "en" }) }));
+    const data = [...html.matchAll(/<script[^>]*>([^]*?)<\/script>/g)].map((match) => match[1]).join();
+    expect(html.replace(/<script[^]*?<\/script>/g, "")).toContain(lake.url);
+    expect(html).toContain("© Living Painter");
+    expect(data).toContain("Discussed lake");
+    expect(data).not.toContain(lake.url);
+    const artistPage = renderToStaticMarkup(createElement(ProfilePaintings, { page: (await loadPublished(slug))! }));
+    expect(artistPage).toContain(`id="painting-${lake.id}"`);
+  });
+
+  it("drops credited paintings once the artist shows their own, as their page does", async () => {
+    await publish([await add("Open lake"), await add("Discussed lake", { right: "COMMENTARY" })]);
+    const user = await db.user.create({ data: { email: `${slug}@example.org`, name: "P" } });
+    await add("Own lake", { right: "ARTIST_PROVIDED", artistUserId: user.id });
+    expect(await mine()).toEqual(["Open lake", "Discussed lake"]);
+    await db.artist.update({ where: { slug }, data: { connectedUserId: user.id } });
+    expect(await mine()).toEqual(["Open lake"]);
   });
 
   it("drops a painting at once when it is hidden or the page is taken down", async () => {
