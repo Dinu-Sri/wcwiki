@@ -155,3 +155,16 @@ body {
 .stagger-children > *:nth-child(6) { animation-delay: 250ms; }
 .stagger-children > *:nth-child(7) { animation-delay: 300ms; }
 .stagger-children > *:nth-child(8) { animation-delay: 350ms; }
+
+/* Paintings that drift across the home page */
+.painting-strip { overflow: hidden; }
+.painting-strip-track { display: flex; width: max-content; animation: paintingStrip 140s linear infinite; }
+.painting-strip-half { display: flex; gap: 0.75rem; padding: 0.375rem 0.375rem 0.375rem 0.375rem; }
+.painting-strip-half + .painting-strip-half { padding-left: 0.375rem; }
+.painting-strip:is(:hover, :focus-within, [data-paused]) .painting-strip-track { animation-play-state: paused; }
+@keyframes paintingStrip { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .painting-strip { overflow-x: auto; }
+  .painting-strip-track { animation: none; }
+  .painting-strip-half + .painting-strip-half, .painting-strip-button { display: none; }
+}

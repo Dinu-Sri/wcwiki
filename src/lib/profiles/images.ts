@@ -1,9 +1,8 @@
 import { randomUUID } from "crypto";
 import fs from "fs/promises";
 import path from "path";
-import type { ImageRight } from "@prisma/client";
 import sharp from "sharp";
-import { COMMENTARY_MAX_SIDE, SMALL_WIDTH, smallImageUrl } from "./image-rules";
+import { SMALL_WIDTH, smallImageUrl } from "./image-rules";
 
 export * from "./image-rules";
 
@@ -13,11 +12,10 @@ const folder = () => path.join(process.env.UPLOAD_DIR || "./uploads", "profiles"
 export const profileImageFile = (url: string) => path.join(folder(), path.basename(url));
 
 /** Save a smaller WebP copy. The original is not kept. */
-export async function saveProfileImage(buffer: Buffer, right: ImageRight) {
-  const side = right === "COMMENTARY" ? COMMENTARY_MAX_SIDE : MAX_SIDE;
+export async function saveProfileImage(buffer: Buffer) {
   const { data, info } = await sharp(buffer)
     .rotate()
-    .resize({ width: side, height: side, fit: "inside", withoutEnlargement: true })
+    .resize({ width: MAX_SIDE, height: MAX_SIDE, fit: "inside", withoutEnlargement: true })
     .webp({ quality: 80, effort: 6, smartSubsample: true })
     .toBuffer({ resolveWithObject: true });
 
@@ -26,7 +24,7 @@ export async function saveProfileImage(buffer: Buffer, right: ImageRight) {
   await fs.writeFile(path.join(folder(), name), data);
   const image = { url: `/uploads/profiles/${name}`, width: info.width, height: info.height };
 
-  const small = smallImageUrl({ ...image, right });
+  const small = smallImageUrl(image);
   if (small) await writeSmallCopy(data, small);
   return image;
 }
@@ -35,7 +33,7 @@ const writeSmallCopy = (data: Buffer, small: string) =>
   sharp(data).resize({ width: SMALL_WIDTH }).webp({ quality: 75, effort: 6 }).toFile(path.join(folder(), path.basename(small)));
 
 /** Images saved before small copies existed have none. Make them before a page asks for them. */
-export async function addMissingSmallCopies(images: { url: string; width: number; right: ImageRight }[]) {
+export async function addMissingSmallCopies(images: { url: string; width: number }[]) {
   for (const image of images) {
     const small = smallImageUrl(image);
     if (!small) continue;

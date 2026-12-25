@@ -1,6 +1,8 @@
 // Centralized JSON-LD structured data generation for SEO
 // All schema.org markup is generated from here for consistency
 
+import type { Picture } from "@/lib/browse";
+
 interface SiteSettingsForSchema {
   siteName: string;
   siteDescription?: string | null;
@@ -174,6 +176,8 @@ interface PaintingForSchema {
   height?: number | null;
   year?: number | null;
   images: string[];
+  tags?: string[];
+  attribution?: string | null;
   artist: {
     name: string;
     slug: string;
@@ -195,13 +199,18 @@ export function generateVisualArtworkSchema(
       name: painting.artist.name,
       url: `${baseUrl}/artists/${painting.artist.slug}`,
     },
+    mainEntityOfPage: `${baseUrl}/paintings/${painting.slug}`,
     ...(painting.description && { description: painting.description }),
+    ...(painting.tags?.length && { keywords: painting.tags.join(", ") }),
     ...(painting.medium && { artMedium: painting.medium }),
     ...(painting.surface && { artworkSurface: painting.surface }),
     artform: "Painting",
     ...(painting.year && { dateCreated: String(painting.year) }),
     ...(painting.images.length > 0 && {
-      image: toAbsoluteUrl(painting.images[0], baseUrl),
+      image: painting.images.map((image) => ({
+        "@type": "ImageObject", contentUrl: toAbsoluteUrl(image, baseUrl), caption: `${painting.title} by ${painting.artist.name}`,
+        ...(painting.attribution && { creditText: painting.attribution }),
+      })),
       thumbnailUrl: toAbsoluteUrl(painting.images[0], baseUrl),
     }),
     ...(painting.width &&
@@ -227,6 +236,10 @@ interface ArticleForSchema {
   coverImage?: string | null;
   publishedAt?: Date | null;
   updatedAt: Date;
+  language?: string;
+  tags?: string[];
+  /** Books and pages the article names, as the editor saved them. */
+  references?: unknown;
   author: {
     name?: string | null;
   };
@@ -237,6 +250,12 @@ export function generateArticleSchema(
   baseUrl: string,
   publisher: { name: string; logoUrl?: string | null }
 ) {
+  const citations = (Array.isArray(article.references) ? article.references : []).flatMap((item: Record<string, unknown> | null) =>
+    typeof item?.title === "string" && item.title ? [{
+      "@type": "CreativeWork", name: item.title,
+      ...(typeof item.url === "string" && /^https?:/.test(item.url) && { url: item.url }),
+      ...(typeof item.author === "string" && item.author && { author: item.author }),
+    }] : []);
   // Estimate word count from body (strip HTML tags)
   const plainText = article.body.replace(/<[^>]*>/g, "");
   const wordCount = plainText
@@ -273,7 +292,10 @@ export function generateArticleSchema(
     },
     ...(article.coverImage && { image: toAbsoluteUrl(article.coverImage, baseUrl) }),
     wordCount,
-    inLanguage: "en",
+    inLanguage: article.language || "en",
+    isAccessibleForFree: true,
+    ...(article.tags?.length && { keywords: article.tags.join(", ") }),
+    ...(citations.length > 0 && { citation: citations }),
   };
 }
 
@@ -391,6 +413,46 @@ export function generateCollectionPageSchema({
     description,
     url,
     mainEntity: generateItemListSchema(items, baseUrl, name),
+  };
+}
+
+/** The paintings of one artist, each as an artwork. */
+export function generateArtistPaintingsSchema(artist: { name: string; slug: string }, pictures: Picture[], baseUrl: string) {
+  const url = `${baseUrl}/artists/${artist.slug}/paintings`;
+  const creator = { "@type": "Person", name: artist.name, url: `${baseUrl}/artists/${artist.slug}` };
+  return {
+    "@context": "https://schema.org", "@type": "CollectionPage", name: `Paintings by ${artist.name}`, url, about: creator,
+    mainEntity: {
+      "@type": "ItemList", numberOfItems: pictures.length,
+      itemListElement: pictures.map((picture, index) => ({
+        "@type": "ListItem", position: index + 1,
+        item: {
+          "@type": "VisualArtwork", name: picture.title, artform: "Painting", creator, url: `${baseUrl}${picture.href}`,
+          ...(picture.year && { dateCreated: String(picture.year) }),
+          // We may show a credited painting, not offer its image to search engines.
+          ...(!picture.credit && picture.full && { image: toAbsoluteUrl(picture.full, baseUrl) }),
+        },
+      })),
+    },
+  };
+}
+
+/** A painting that a member published. */
+export function generateCommunityArtworkSchema(
+  artwork: { title: string; slug: string; note: string | null; imageUrl: string; techniques: string[]; publishedAt: Date; updatedAt: Date; author: { name: string | null; username: string | null } },
+  baseUrl: string
+) {
+  const url = `${baseUrl}/community/${artwork.slug}`;
+  const creator = {
+    "@type": "Person", name: artwork.author.name || "wcWIKI member",
+    ...(artwork.author.username && { url: `${baseUrl}/members/${artwork.author.username}` }),
+  };
+  return {
+    "@context": "https://schema.org", "@type": "VisualArtwork", name: artwork.title, url, mainEntityOfPage: url, artform: "Painting", creator,
+    image: { "@type": "ImageObject", contentUrl: toAbsoluteUrl(artwork.imageUrl, baseUrl), caption: artwork.title, creditText: creator.name },
+    ...(artwork.note && { description: artwork.note }),
+    ...(artwork.techniques.length > 0 && { keywords: artwork.techniques.join(", ") }),
+    datePublished: artwork.publishedAt.toISOString(), dateModified: artwork.updatedAt.toISOString(),
   };
 }
 

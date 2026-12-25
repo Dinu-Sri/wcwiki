@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Fragment } from "react";
+import { Crumbs } from "@/components/browse/Crumbs";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import { careerParts, careerTitle, pressTitle } from "@/lib/profiles/career";
@@ -51,6 +52,11 @@ export function ArtistProfilePage({ page, preview, isOwner }: { page: LivePage; 
           </div>
         ) : null}
 
+        {preview ? null : (
+          <div className="max-w-[75rem] mx-auto px-[clamp(1.25rem,4vw,2.5rem)] pt-4 [&_a]:no-underline">
+            <Crumbs path={[["Artists", "/artists"]]} here={copy.name} />
+          </div>
+        )}
         <ProfileHero page={page} preview={preview} />
 
         <ShareBar url={pageAddress(slug)} title={shareTitle(page)} qr={qrCode(pageAddress(slug))} pdf={`/api/artists/${slug}/pdf`} preview={preview}>

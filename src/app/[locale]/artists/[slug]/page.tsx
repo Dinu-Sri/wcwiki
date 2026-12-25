@@ -8,8 +8,11 @@ import { withPictures } from "@/lib/profiles/listed";
 import { Flag } from "@/components/Flag";
 import { flagOf } from "@/lib/flags";
 import { Header } from "@/components/layout/Header";
+import { Crumbs } from "@/components/browse/Crumbs";
 import { Footer } from "@/components/layout/Footer";
-import { LightboxGallery } from "@/components/gallery/LightboxGallery";
+import { PictureCard, pictureGrid } from "@/components/browse/PictureCard";
+import { PictureSet } from "@/components/browse/PictureSet";
+import { allPictures } from "@/lib/paintings";
 import { EditHistoryButton } from "@/components/EditHistoryButton";
 import { ReferencesSection } from "@/components/ReferencesSection";
 import {
@@ -145,6 +148,8 @@ export default async function ArtistPage({ params }: Props) {
 
   const subtitle = [artist.nationality, lifespan].filter(Boolean).join(" · ");
 
+  const pictures = await allPictures(locale, artist.id);
+
   // Related artists: same nationality or overlapping styles
   const relatedArtists = await withPictures(await db.artist.findMany({
     where: {
@@ -181,21 +186,7 @@ export default async function ArtistPage({ params }: Props) {
       />
       <Header />
       <main className="flex-1 max-w-5xl mx-auto w-full px-3 sm:px-4 py-6 sm:py-8">
-        {/* Breadcrumb */}
-        <nav className="text-xs text-muted mb-4 sm:mb-6 flex items-center gap-1.5 overflow-x-auto">
-          <Link href="/" className="hover:text-primary transition-colors">
-            Home
-          </Link>
-          <span>›</span>
-          <Link
-            href="/artists"
-            className="hover:text-primary transition-colors"
-          >
-            Artists
-          </Link>
-          <span>›</span>
-          <span className="text-foreground">{displayName}</span>
-        </nav>
+        <Crumbs path={[["Artists", "/artists"]]} here={displayName} />
 
         {/* Edit Actions */}
         <div className="flex items-center gap-3 mb-6">
@@ -330,16 +321,9 @@ export default async function ArtistPage({ params }: Props) {
                 ({artist.paintings.length})
               </span>
             </h2>
-            <LightboxGallery
-              items={artist.paintings
-                .filter((p) => p.images.length > 0)
-                .map((p) => ({
-                  src: p.images[0],
-                  title: p.title,
-                  subtitle: p.year ? String(p.year) : undefined,
-                  href: `/paintings/${p.slug}`,
-                }))}
-            />
+            <PictureSet pictures={pictures} label={`Paintings by ${displayName}`}>
+              <div className={pictureGrid}>{pictures.map((picture) => <PictureCard key={picture.id} picture={picture} showArtist={false} />)}</div>
+            </PictureSet>
           </section>
         )}
 

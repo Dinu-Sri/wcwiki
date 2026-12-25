@@ -1,4 +1,3 @@
-import type { ImageRight } from "@prisma/client";
 import { saveProfileImage } from "./images";
 import { Refusal } from "./staff";
 
@@ -13,7 +12,7 @@ export function readImageFile(form: FormData | null): File {
   return file;
 }
 
-export const storeImageFile = async (file: File, right: ImageRight) =>
-  saveProfileImage(Buffer.from(await file.arrayBuffer()), right).catch(() => {
+export const storeImageFile = async (file: File) =>
+  saveProfileImage(Buffer.from(await file.arrayBuffer())).catch(() => {
     throw new Refusal(400, "This file could not be read as an image");
   });
