@@ -95,7 +95,7 @@ Every image records one of these:
 | Public domain or open licence | Everywhere, with credit, including the painting list at `/paintings`, which links to the painting on the artist's page |
 | Provided by the artist | Page, preview card and PDF, as the artist allows |
 | Licensed or permitted | Only as the permission says |
-| **Shown for commentary** | The page only, under the limits below |
+| **Shown for commentary** | The page, and small with its copyright line in the painting list at `/paintings`, which links to the page. The limits below apply. The owner added the list on 25 December 2026 |
 
 An educational purpose helps a fair use argument but does not settle it, and the law differs by country. In Australia, criticism or review needs real critique, and using a work only as illustration does not qualify. So commentary images follow these limits:
 

@@ -64,13 +64,14 @@ export default async function PaintingsPage({ params }: { params: Promise<{ loca
 
   const items = [
     ...paintings.map((p) => ({
-      id: p.id, href: `/paintings/${p.slug}`, title: p.title, artist: p.artist.name, year: p.year, image: p.images[0] ?? null,
+      id: p.id, href: `/paintings/${p.slug}`, title: p.title, artist: p.artist.name, year: p.year, image: p.images[0] ?? null, credit: null,
     })),
     ...(await listedPaintings()),
   ].sort((a, b) => a.title.localeCompare(b.title));
 
   const itemListLd = generateItemListSchema(
-    items.map((item) => ({ url: item.href, name: item.title, image: item.image })),
+    // We may show a credited painting small, not offer its image to search engines.
+    items.map((item) => ({ url: item.href, name: item.title, image: item.credit ? null : item.image })),
     baseUrl,
     "Watercolor Paintings"
   );
@@ -150,6 +151,7 @@ export default async function PaintingsPage({ params }: { params: Promise<{ loca
                     {painting.artist}
                     {painting.year ? ` · ${painting.year}` : ""}
                   </p>
+                  {painting.credit ? <p className="text-[11px] leading-snug text-muted line-clamp-2">{painting.credit}</p> : null}
                 </div>
               </Link>
             );
