@@ -2,15 +2,11 @@ import Link from "next/link";
 import type { LivePage } from "@/lib/profiles/load";
 import type { PublishedImage } from "@/lib/profiles/published";
 import { ownerLine } from "@/lib/profiles/share";
-import { artistLinks, captionOf, creditOf, formatDate, keeperName, lifeLine } from "@/lib/profiles/wording";
+import { captionOf, creditOf, formatDate, keeperName, lifeLine } from "@/lib/profiles/wording";
 import styles from "./artist-profile.module.css";
 import { SourcedText } from "./SourcedText";
 
-const LINK_NAMES: Record<string, string> = {
-  website: "Website", instagram: "Instagram", facebook: "Facebook", youtube: "YouTube", x: "X", pinterest: "Pinterest", behance: "Behance",
-};
-
-function Portrait({ image, className }: { image: PublishedImage; className: string }) {
+export function Portrait({ image, className }: { image: PublishedImage; className: string }) {
   return (
     <figure className={className}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -33,19 +29,36 @@ function Badge({ owner }: { owner: "artist" | "representative" }) {
   );
 }
 
-export function ProfileHero({ page, isOwner }: { page: LivePage; isOwner?: boolean }) {
-  const { profile, publishedAt, owner, contact } = page;
+/** The name of the artist under the cover, or on its own when there is none. */
+export function ProfileHero({ page }: { page: LivePage }) {
+  const { profile, owner } = page;
   const cover = profile.images.find((image) => image.cover);
   const portrait = profile.images.find((image) => image.role === "PORTRAIT");
-  const links = artistLinks(profile);
-  const added = links.filter((fact) => fact.byArtist);
-  const count = profile.sources.length;
+  const name = <>{owner ? <Badge owner={owner} /> : null}<h1 className={styles.name}>{profile.name}</h1><p className={styles.lifeLine}>{lifeLine(profile)}</p></>;
 
-  const summary = <p className={styles.summary}><SourcedText text={profile.summary} /></p>;
-  const name = <>{owner ? <Badge owner={owner} /> : null}<h1 className={styles.name}>{profile.name}</h1></>;
-  const line = <p className={styles.lifeLine}>{lifeLine(profile)}</p>;
-  const actions = (
-    <div className={styles.actions}>
+  if (!cover) return <div className={`${styles.wrap} ${styles.plainHero}`}>{name}</div>;
+  return (
+    <>
+      <picture>
+        {cover.smallUrl ? <source media="(max-width: 767px)" srcSet={cover.smallUrl} /> : null}
+        { }
+        <img src={cover.url} alt={cover.title} width={cover.width} height={cover.height} fetchPriority="high" className={styles.cover} />
+      </picture>
+      <div className={`${styles.wrap} ${styles.underCover}`}>
+        {portrait ? <Portrait image={portrait} className={styles.overlapPortrait} /> : null}
+        <div className={styles.names}>{name}</div>
+        <p className={`${styles.small} ${styles.coverCredit}`}>Above: {captionOf(cover)}. {creditOf(cover)}</p>
+      </div>
+    </>
+  );
+}
+
+export function ProfileIntro({ page, isOwner }: { page: LivePage; isOwner?: boolean }) {
+  const { profile, publishedAt, owner, contact } = page;
+  const count = profile.sources.length;
+  return (
+    <div className={styles.intro}>
+      <p className={styles.summary}><SourcedText text={profile.summary} /></p>
       <div className={styles.buttons}>
         {profile.images.some((image) => image.role === "PAINTING") ? <a href="#paintings" className={styles.primary}>See the paintings</a> : null}
         {contact ? <a href={contactLink(contact)} rel="noopener ugc nofollow" className={styles.secondary}>Contact {keeperName(owner)}</a> : null}
@@ -55,41 +68,6 @@ export function ProfileHero({ page, isOwner }: { page: LivePage; isOwner?: boole
         Checked against {count} {count === 1 ? "source" : "sources"} by a wcWIKI staff writer.{" "}
         Last reviewed <time dateTime={publishedAt.toISOString()}>{formatDate(publishedAt.toISOString().slice(0, 10))}</time>.
       </p>
-      {links.length ? (
-        <nav aria-label="Artist online" className={styles.online}>
-          <span>Find the artist on</span>
-          {links.map((fact) => (
-            <a key={fact.id} href={String(fact.value.url)} rel="noopener">{LINK_NAMES[String(fact.value.platform)]}</a>
-          ))}
-          {added.length ? <span className={styles.small}>{added.length === links.length ? "Added" : "Some added"} by {keeperName(owner)}</span> : null}
-        </nav>
-      ) : null}
     </div>
-  );
-
-  if (!cover) {
-    return (
-      <div className={`${styles.wrap} ${styles.plainHero}`}>
-        <div className={styles.plainText}>{name}{line}{summary}{actions}</div>
-        {portrait ? <Portrait image={portrait} className={styles.sidePortrait} /> : null}
-      </div>
-    );
-  }
-  return (
-    <>
-      <picture>
-        {cover.smallUrl ? <source media="(max-width: 767px)" srcSet={cover.smallUrl} /> : null}
-        { }
-        <img src={cover.url} alt={cover.title} width={cover.width} height={cover.height} fetchPriority="high" className={styles.cover} />
-      </picture>
-      <div className={styles.wrap}>
-        <div className={styles.underCover}>
-          {portrait ? <Portrait image={portrait} className={styles.overlapPortrait} /> : null}
-          <div className={styles.names}>{name}{line}</div>
-          <p className={`${styles.small} ${styles.coverCredit}`}>Above: {captionOf(cover)}. {creditOf(cover)}</p>
-        </div>
-        <div className={styles.intro}>{summary}{actions}</div>
-      </div>
-    </>
   );
 }

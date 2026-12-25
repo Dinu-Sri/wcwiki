@@ -2,6 +2,7 @@ import { jsonLdHtml } from "@/lib/safe-text";
 import { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { listedPaintings } from "@/lib/profiles/listed";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import {
@@ -61,12 +62,15 @@ export default async function PaintingsPage({ params }: { params: Promise<{ loca
     }
   }
 
-  const itemListLd = generateItemListSchema(
-    paintings.map((p) => ({
-      url: `/paintings/${p.slug}`,
-      name: p.title,
-      image: p.images.length > 0 ? p.images[0] : null,
+  const items = [
+    ...paintings.map((p) => ({
+      id: p.id, href: `/paintings/${p.slug}`, title: p.title, artist: p.artist.name, year: p.year, image: p.images[0] ?? null,
     })),
+    ...(await listedPaintings()),
+  ].sort((a, b) => a.title.localeCompare(b.title));
+
+  const itemListLd = generateItemListSchema(
+    items.map((item) => ({ url: item.href, name: item.title, image: item.image })),
     baseUrl,
     "Watercolor Paintings"
   );
@@ -100,17 +104,16 @@ export default async function PaintingsPage({ params }: { params: Promise<{ loca
           Watercolor Paintings
         </h1>
         <p className="text-sm sm:text-base text-muted mb-6 sm:mb-8">
-          {paintings.length} paintings in the collection
+          {items.length} paintings in the collection
         </p>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-          {paintings.map((painting) => {
-            const thumb =
-              painting.images.length > 0 ? painting.images[0] : null;
+          {items.map((painting) => {
+            const thumb = painting.image;
             return (
               <Link
                 key={painting.id}
-                href={`/paintings/${painting.slug}`}
+                href={painting.href}
                 className="group block rounded-xl overflow-hidden bg-card border border-border hover:border-primary/30 hover:shadow-lg transition-all duration-200"
               >
                 <div className="aspect-square bg-accent overflow-hidden">
@@ -144,7 +147,7 @@ export default async function PaintingsPage({ params }: { params: Promise<{ loca
                     {painting.title}
                   </h3>
                   <p className="text-xs text-muted truncate">
-                    {painting.artist.name}
+                    {painting.artist}
                     {painting.year ? ` · ${painting.year}` : ""}
                   </p>
                 </div>

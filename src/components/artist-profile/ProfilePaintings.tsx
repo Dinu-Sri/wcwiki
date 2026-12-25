@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { paintingAnchor } from "@/lib/profiles/listed";
 import type { LivePage } from "@/lib/profiles/load";
 import type { PublishedImage } from "@/lib/profiles/published";
 import { captionOf, creditOf, keeperName } from "@/lib/profiles/wording";
@@ -37,7 +38,7 @@ export function ProfilePaintings({ page, preview }: { page: LivePage; preview?: 
         {free.length ? (
           <div className={styles.rows}>
             {free.map((image) => (
-              <figure key={image.id} style={{ "--ratio": image.width / image.height } as CSSProperties}>
+              <figure key={image.id} id={paintingAnchor(image.id)} style={{ "--ratio": image.width / image.height } as CSSProperties}>
                 <EnlargeImage url={image.url} title={captionOf(image)} width={image.width} height={image.height} credit={creditOf(image)}>
                   <Picture image={image} />
                 </EnlargeImage>

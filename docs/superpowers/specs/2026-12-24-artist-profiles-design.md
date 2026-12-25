@@ -40,6 +40,8 @@ wcWIKI artist pages should be the most trustworthy and best-looking biographies 
 
 Awards, exhibitions, the timeline, key facts, questions, schemas and the PDF are all produced from facts. Nothing is typed twice.
 
+A panel on the right of the summary, like the box on Wikipedia, gathers the key facts, newest awards, books, website and social links. On phones it comes after the summary. The panel shows approved facts only, so the publishing screen warns staff when facts are ready but not approved.
+
 ### How much each kind of source counts
 
 | Level | Sources | Use |
@@ -90,7 +92,7 @@ Every image records one of these:
 
 | Right | Where it can appear |
 |---|---|
-| Public domain or open licence | Everywhere, with credit |
+| Public domain or open licence | Everywhere, with credit, including the painting list at `/paintings`, which links to the painting on the artist's page |
 | Provided by the artist | Page, preview card and PDF, as the artist allows |
 | Licensed or permitted | Only as the permission says |
 | **Shown for commentary** | The page only, under the limits below |

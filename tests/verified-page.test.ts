@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ArtistProfilePage } from "@/components/artist-profile/ArtistProfilePage";
+import { PublishPanel } from "@/components/admin/profiles/PublishPanel";
 import type { LivePage } from "@/lib/profiles/load";
 import { profileSchemas } from "@/lib/profiles/schema";
 
@@ -70,4 +71,58 @@ it("the schema has the artist's workshops and links, but no contact address or s
   expect(text).not.toContain("studio@");
   expect(text).not.toContain("I paint water");
   expect(schemas[0]).toMatchObject({ dateModified: "2026-04-05T00:00:00.000Z" });
+});
+
+describe("the panel beside the summary", () => {
+  const fact = (id: string, kind: string, value: object) => ({ id, kind, value, result: "CONFIRMED", sources: [], others: [] });
+  const withFacts = (...facts: object[]) => show({ ...empty, profile: { ...empty.profile, facts: facts as never } });
+  const panelOf = (html: string) => html.match(/<aside[^]*?<\/aside>/)?.[0] ?? "";
+
+  it("holds the key facts, awards, books and every link, before the biography", () => {
+    const html = withFacts(
+      fact("b", "BIRTH", { date: "1952", place: "Zagreb" }),
+      fact("w", "AWARD", { title: "Gold Medal", organisation: "Society", year: 2019 }),
+      fact("k", "BOOK", { title: "On Water", year: 2002 }),
+      fact("l", "LINK", { platform: "website", url: "https://painter.example.org/" }),
+      fact("i", "LINK", { platform: "instagram", url: "https://www.instagram.com/painter" }),
+    );
+    const panel = panelOf(html);
+    for (const text of ["Test Painter", "1952, Zagreb", "Gold Medal", "On Water", "painter.example.org", "Instagram"]) expect(panel).toContain(text);
+    expect(html.indexOf("<aside")).toBeLessThan(html.indexOf('id="biography"'));
+    expect(html.match(/instagram\.com\/painter/g)).toHaveLength(1);
+  });
+
+  it("names only the three newest awards and leads to the rest", () => {
+    const awards = [2001, 2004, 2003, 2019].map((year) => fact(`a${year}`, "AWARD", { title: `Prize ${year}`, organisation: "Society", year }));
+    const panel = panelOf(withFacts(...awards));
+    expect(panel).toContain("Prize 2019");
+    expect(panel).not.toContain("Prize 2001");
+    expect(panel).toMatch(/href="#career"[^>]*>All 4 awards/);
+  });
+
+  it("is left out when there is nothing to put in it", () => {
+    expect(show(empty)).not.toContain("<aside");
+  });
+});
+
+describe("the publishing screen", () => {
+  const waiting = (state: string, results: string[]) => renderToStaticMarkup(createElement(PublishPanel, {
+    unsaved: false, send: async () => null,
+    profile: {
+      id: "p", slug: "painter", state, live: state === "PUBLISHED", publishedAt: when.toISOString(), firstPublishedAt: null, updatedAt: when.toISOString(), problems: [],
+      facts: results.map((result, index) => ({ id: String(index), status: "PROPOSED", verdict: { result, reasons: [] } })),
+    } as never,
+  }));
+
+  it("says what the page lacks while checked facts wait, also after publishing", () => {
+    for (const state of ["IN_REVIEW", "PUBLISHED"]) {
+      const html = waiting(state, ["CONFIRMED", "DISPUTED", "BLOCKED"]);
+      expect(html).toContain("2 facts are ready but not approved");
+    }
+    expect(waiting("IN_REVIEW", ["CONFIRMED"])).toContain("1 fact is ready but not approved");
+  });
+
+  it("does not warn about facts that still need sources", () => {
+    expect(waiting("PUBLISHED", ["BLOCKED"])).not.toContain("not approved");
+  });
 });
