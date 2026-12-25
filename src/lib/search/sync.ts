@@ -1,5 +1,6 @@
 import { meili, INDEXES } from "./client";
 import { db } from "@/lib/db";
+import { type ListedPainting, listedPaintings } from "@/lib/profiles/listed";
 import { stripHtml } from "./utils";
 
 // ─── Configure Index Settings ──────────────────────────────────────────────
@@ -109,6 +110,24 @@ export async function syncArtist(artistId: string) {
       createdAt: artist.createdAt.toISOString(),
     },
   ]);
+  await syncPagePaintings(artistId);
+}
+
+/** Paintings that stand on artist pages. "href" tells them apart from painting records. */
+const pagePainting = ({ id, title, year, artistId, artist, about, image, href }: ListedPainting) => ({
+  id, title, slug: "", artistName: artist, artistId, description: about, medium: "", surface: "", year, tags: [], image, href,
+});
+
+async function syncPagePaintings(artistId: string) {
+  const [shown, images] = await Promise.all([
+    listedPaintings([artistId]),
+    db.profileImage.findMany({ where: { role: "PAINTING", profile: { artistId } }, select: { id: true } }),
+  ]);
+  const ids = new Set(shown.map((painting) => painting.id));
+  const gone = images.map((image) => image.id).filter((id) => !ids.has(id));
+  const index = meili.index(INDEXES.PAINTINGS);
+  if (gone.length) await index.deleteDocuments(gone);
+  if (shown.length) await index.addDocuments(shown.map(pagePainting));
 }
 
 export async function removeArtist(artistId: string) {
@@ -136,7 +155,7 @@ export async function syncAllPaintings() {
     createdAt: painting.createdAt.toISOString(),
   }));
 
-  await meili.index(INDEXES.PAINTINGS).addDocuments(documents);
+  await meili.index(INDEXES.PAINTINGS).addDocuments([...documents, ...(await listedPaintings()).map(pagePainting)]);
 }
 
 export async function syncPainting(paintingId: string) {

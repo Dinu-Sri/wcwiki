@@ -4,6 +4,7 @@ import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { withPictures } from "@/lib/profiles/listed";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { LightboxGallery } from "@/components/gallery/LightboxGallery";
@@ -143,7 +144,7 @@ export default async function ArtistPage({ params }: Props) {
   const subtitle = [artist.nationality, lifespan].filter(Boolean).join(" · ");
 
   // Related artists: same nationality or overlapping styles
-  const relatedArtists = await db.artist.findMany({
+  const relatedArtists = await withPictures(await db.artist.findMany({
     where: {
       id: { not: artist.id },
       OR: [
@@ -152,7 +153,7 @@ export default async function ArtistPage({ params }: Props) {
       ].filter((c) => Object.keys(c).length > 0),
     },
     take: 4,
-  });
+  }));
 
   // JSON-LD structured data
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://wcwiki.org";
@@ -364,9 +365,9 @@ export default async function ArtistPage({ params }: Props) {
                     href={`/artists/${ra.slug}`}
                     className="group flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-card hover:shadow-sm transition-all"
                   >
-                    {ra.image ? (
+                    {ra.photo ? (
                       <img
-                        src={ra.image}
+                        src={ra.photo}
                         alt={ra.name}
                         className="w-10 h-10 rounded-full object-cover shrink-0"
                       />

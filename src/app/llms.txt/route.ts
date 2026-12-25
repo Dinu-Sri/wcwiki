@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { listedPaintings } from "@/lib/profiles/listed";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -6,7 +7,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://wcwiki.org";
 
-  const [artists, paintings, articles, references] = await Promise.all([
+  const [artists, records, articles, references, onArtistPages] = await Promise.all([
     db.artist.findMany({
       select: { slug: true, name: true, nationality: true, birthYear: true, deathYear: true },
       orderBy: { name: "asc" },
@@ -25,7 +26,12 @@ export async function GET() {
       select: { slug: true, title: true, category: { select: { name: true } }, tags: true },
       orderBy: { title: "asc" },
     }),
+    listedPaintings(),
   ]);
+  const paintings = [
+    ...records.map((p) => ({ title: p.title, year: p.year, artist: p.artist?.name, path: `/paintings/${p.slug}` })),
+    ...onArtistPages.map((p) => ({ title: p.title, year: p.year, artist: p.artist, path: p.href })),
+  ].sort((a, b) => a.title.localeCompare(b.title));
 
   const lines: string[] = [
     `# wcWIKI — Watercolor Art Encyclopedia`,
@@ -62,7 +68,7 @@ export async function GET() {
     ``,
     ...paintings.map(
       (p) =>
-        `- [${p.title}${p.year ? ` (${p.year})` : ""}${p.artist ? ` by ${p.artist.name}` : ""}](${baseUrl}/paintings/${p.slug})`
+        `- [${p.title}${p.year ? ` (${p.year})` : ""}${p.artist ? ` by ${p.artist}` : ""}](${baseUrl}${p.path})`
     ),
     ``,
     `## Articles (${articles.length} total)`,

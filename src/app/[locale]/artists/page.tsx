@@ -2,6 +2,7 @@ import { jsonLdHtml } from "@/lib/safe-text";
 import { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { withPictures } from "@/lib/profiles/listed";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import {
@@ -31,12 +32,12 @@ export const metadata: Metadata = {
 export default async function ArtistsPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
 
-  const artists = await db.artist.findMany({
+  const artists = await withPictures(await db.artist.findMany({
     orderBy: { name: "asc" },
     include: {
       _count: { select: { paintings: true } },
     },
-  });
+  }));
 
   // Overlay translations for non-English locales
   if (locale && locale !== "en" && artists.length > 0) {
@@ -63,6 +64,7 @@ export default async function ArtistsPage({ params }: { params: Promise<{ locale
     }
   }
 
+  // Search engines get only the photos that are free to reuse.
   const itemListLd = generateItemListSchema(
     artists.map((a) => ({
       url: `/artists/${a.slug}`,
@@ -120,9 +122,9 @@ export default async function ArtistsPage({ params }: { params: Promise<{ locale
                 href={`/artists/${artist.slug}`}
                 className="group flex gap-4 p-4 rounded-xl bg-card border border-border hover:border-primary/30 hover:shadow-md transition-all duration-200"
               >
-                {artist.image ? (
+                {artist.photo ? (
                   <img
-                    src={artist.image}
+                    src={artist.photo}
                     alt={artist.name}
                     className="w-16 h-16 rounded-xl object-cover shrink-0"
                     loading="lazy"
@@ -145,8 +147,8 @@ export default async function ArtistsPage({ params }: { params: Promise<{ locale
                     </p>
                   )}
                   <p className="text-xs text-muted mt-1">
-                    {artist._count.paintings} painting
-                    {artist._count.paintings !== 1 ? "s" : ""}
+                    {artist._count.paintings + artist.pagePaintings} painting
+                    {artist._count.paintings + artist.pagePaintings !== 1 ? "s" : ""}
                   </p>
                 </div>
               </Link>
