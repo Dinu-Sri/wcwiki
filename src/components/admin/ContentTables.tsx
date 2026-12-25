@@ -2,6 +2,9 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ActionButton } from "./profiles/ActionButton";
+import { sendTo } from "./profiles/send";
 
 interface Artist {
   id: string;
@@ -32,6 +35,7 @@ interface ContentTablesProps {
   artists: Artist[];
   paintings: Painting[];
   articles: Article[];
+  canDelete: boolean;
 }
 
 const PAGE_SIZE = 20;
@@ -40,6 +44,7 @@ export function ContentTables({
   artists,
   paintings,
   articles,
+  canDelete,
 }: ContentTablesProps) {
   const [tab, setTab] = useState<"artists" | "paintings" | "articles">(
     "artists"
@@ -47,6 +52,19 @@ export function ContentTables({
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+
+  const router = useRouter();
+  const [notice, setNotice] = useState("");
+
+  async function deletePainting(painting: Painting) {
+    setNotice("");
+    const { data, error } = await sendTo("DELETE", `/api/admin/paintings/${painting.id}`);
+    if (error) return error;
+    const { searchUpdated } = data as { searchUpdated: boolean };
+    setNotice(`Deleted "${painting.title}".${searchUpdated ? "" : " Search may show it until the next search update."}`);
+    router.refresh();
+    return null;
+  }
 
   // Reset page when switching tabs or searching
   const resetPage = () => setPage(1);
@@ -161,6 +179,8 @@ export function ContentTables({
         )}
       </div>
 
+      <p role="status" className={notice ? "mb-4 text-sm text-foreground" : "sr-only"}>{notice}</p>
+
       {/* Table */}
       <div className="bg-surface border border-border rounded-xl overflow-hidden">
         {tab === "artists" && (
@@ -247,10 +267,15 @@ export function ContentTables({
                     </Link>
                     <Link
                       href={`/edit/painting/${p.slug}`}
-                      className="text-primary text-xs hover:underline"
+                      className="text-primary text-xs hover:underline mr-3"
                     >
                       Edit
                     </Link>
+                    {canDelete ? (
+                      <ActionButton confirm="Delete this painting for good?" action={() => deletePainting(p)}>
+                        Delete
+                      </ActionButton>
+                    ) : null}
                   </td>
                 </tr>
               ))}

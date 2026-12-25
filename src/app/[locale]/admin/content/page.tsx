@@ -1,3 +1,4 @@
+import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ContentTables } from "@/components/admin/ContentTables";
 import Link from "next/link";
@@ -5,6 +6,7 @@ import Link from "next/link";
 export const dynamic = "force-dynamic";
 
 export default async function AdminContentPage() {
+  const canDelete = (await auth())?.user?.role === "SUPER_ADMIN";
   const [artists, paintings, articles] = await Promise.all([
     db.artist.findMany({
       orderBy: { updatedAt: "desc" },
@@ -54,6 +56,7 @@ export default async function AdminContentPage() {
         artists={JSON.parse(JSON.stringify(artists))}
         paintings={JSON.parse(JSON.stringify(paintings))}
         articles={JSON.parse(JSON.stringify(articles))}
+        canDelete={canDelete}
       />
     </div>
   );

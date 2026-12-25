@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { slugify } from "@/lib/utils";
 
 /**
  * Generate a URL-safe slug from a string.
@@ -8,14 +9,7 @@ export async function generateSlug(
   text: string,
   model: "artist" | "artistProfile" | "painting" | "article" | "paintingReference" | "referenceCategory"
 ): Promise<string> {
-  const base = text
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, "")
-    .replace(/[\s_]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 80);
+  const base = slugify(text).slice(0, 80);
 
   const slug = base || "untitled";
   let counter = 0;

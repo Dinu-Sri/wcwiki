@@ -1,5 +1,7 @@
 import { highlightHtml } from "@/lib/safe-text";
 import Link from "next/link";
+import { Flag } from "@/components/Flag";
+import type { FlagInfo } from "@/lib/flags";
 
 interface ArtistCardProps {
   slug: string;
@@ -10,6 +12,7 @@ interface ArtistCardProps {
   bio?: string | null;
   styles?: string[];
   image?: string | null;
+  flag?: FlagInfo | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   _formatted?: Record<string, any>;
 }
@@ -22,6 +25,7 @@ export function ArtistCard({
   deathYear,
   bio,
   image,
+  flag,
   _formatted,
 }: ArtistCardProps) {
   const lifespan =
@@ -48,6 +52,7 @@ export function ArtistCard({
       {/* Title */}
       <h3 className="text-base sm:text-lg font-medium text-primary group-hover:underline leading-snug">
         <span dangerouslySetInnerHTML={{ __html: highlightHtml(_formatted?.name || name) }} />
+        <Flag flag={flag} className="ml-2 text-sm align-[-0.1em]" />
         {subtitle && (
           <span className="text-muted font-normal text-xs sm:text-sm ml-1.5 sm:ml-2">— {subtitle}</span>
         )}

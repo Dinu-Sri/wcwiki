@@ -1,11 +1,12 @@
 import { db } from "@/lib/db";
+import { type FlagInfo, flagOf } from "@/lib/flags";
 import type { PublishedProfile } from "./published";
 import { plainText } from "./wording";
 
 export type ListedPainting = {
   id: string; title: string; year: number | null; artistId: string; artist: string; image: string; href: string; credit: string | null; about: string;
 };
-type Pictures = { portrait: string | null; paintings: ListedPainting[] };
+type Pictures = { portrait: string | null; paintings: ListedPainting[]; facts: PublishedProfile["facts"] };
 
 /** Where a painting is on its artist's page. */
 export const paintingAnchor = (id: string) => `painting-${id}`;
@@ -37,19 +38,19 @@ async function livePictures(artistIds?: string[]): Promise<Map<string, Pictures>
       href: `/artists/${artist.slug}#${paintingAnchor(image.id)}`, credit: image.right === "COMMENTARY" ? image.credit : null,
       about: plainText(image.note ?? ""),
     }));
-    return [[artistId, { portrait: portrait?.smallUrl ?? portrait?.url ?? null, paintings }] as const];
+    return [[artistId, { portrait: portrait?.smallUrl ?? portrait?.url ?? null, paintings, facts: copy.facts ?? [] }] as const];
   }));
 }
 
 export const listedPaintings = async (artistIds?: string[]) =>
   [...(await livePictures(artistIds)).values()].flatMap(({ paintings }) => paintings);
 
-/** Add the photo and the number of paintings on their page to artists from the database. */
-export async function withPictures<T extends { id: string; image: string | null }>(artists: T[]) {
+/** Add the photo, the flag and the number of paintings on their page to artists from the database. */
+export async function withPictures<T extends { id: string; image: string | null; nationality?: string | null }>(artists: T[]) {
   const pictures = artists.length ? await livePictures(artists.map((artist) => artist.id)) : new Map<string, Pictures>();
   return artists.map((artist) => {
-    const { portrait = null, paintings = [] } = pictures.get(artist.id) ?? {};
-    return { ...artist, photo: portrait ?? artist.image, pagePaintings: paintings.length };
+    const { portrait = null, paintings = [], facts = [] } = pictures.get(artist.id) ?? {};
+    return { ...artist, photo: portrait ?? artist.image, pagePaintings: paintings.length, flag: flagOf(facts, artist.nationality) as FlagInfo | null };
   });
 }
 
@@ -57,8 +58,8 @@ type Hit = Record<string, unknown>;
 
 /** The index is a copy, so what it says about an image is checked before anyone sees it. */
 export async function withLiveArtistPhotos(hits: Hit[]) {
-  const artists = await withPictures(hits.map((hit) => ({ id: String(hit.id), image: (hit.image as string) || null })));
-  return hits.map((hit, index) => ({ ...hit, image: artists[index].photo }));
+  const artists = await withPictures(hits.map((hit) => ({ id: String(hit.id), image: (hit.image as string) || null, nationality: hit.nationality as string | null })));
+  return hits.map((hit, index) => ({ ...hit, image: artists[index].photo, flag: artists[index].flag }));
 }
 
 /** Paintings from artist pages carry an "href". Those no longer shown there are left out. */

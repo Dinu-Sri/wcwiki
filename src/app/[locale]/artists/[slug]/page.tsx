@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { withPictures } from "@/lib/profiles/listed";
+import { Flag } from "@/components/Flag";
+import { flagOf } from "@/lib/flags";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { LightboxGallery } from "@/components/gallery/LightboxGallery";
@@ -243,7 +245,7 @@ export default async function ArtistPage({ params }: Props) {
               )}
             </div>
             {subtitle && (
-              <p className="text-muted text-lg mb-3">{subtitle}</p>
+              <p className="text-muted text-lg mb-3"><Flag flag={flagOf([], artist.nationality)} className="mr-2 align-[-0.1em]" />{subtitle}</p>
             )}
 
             {/* Styles */}
@@ -380,8 +382,8 @@ export default async function ArtistPage({ params }: Props) {
                       <h3 className="text-sm font-medium text-primary group-hover:underline">
                         {ra.name}
                       </h3>
-                      {sub && (
-                        <p className="text-xs text-muted">{sub}</p>
+                      {(sub || ra.flag) && (
+                        <p className="text-xs text-muted"><Flag flag={ra.flag} className="mr-1.5 align-[-0.1em]" />{sub}</p>
                       )}
                     </div>
                   </Link>

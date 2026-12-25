@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { admin, approver, artist, editor, member, password } from "./accounts";
+import { admin, approver, artist, editor, member, painting, password } from "./accounts";
 
 async function signIn(page: Page, email: string) {
   await page.goto("/auth/login");
@@ -92,6 +92,32 @@ test("an admin can make and download a backup", async ({ page }) => {
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download" }).click();
   expect((await download).suggestedFilename()).toMatch(/^wcwiki-.*\.sql\.gz$/);
+});
+
+test("only a main admin can delete a painting", async ({ page, browser }) => {
+  const openPaintings = async (who: Page) => {
+    await who.goto("/admin/content");
+    await who.getByRole("button", { name: /^Paintings/ }).click();
+    return who.getByRole("row").filter({ hasText: painting.title });
+  };
+  const reviewer = await (await browser.newContext()).newPage();
+  await signIn(reviewer, approver.email);
+  const seen = await openPaintings(reviewer);
+  await expect(seen.getByRole("link", { name: "Edit" })).toBeVisible();
+  await expect(seen.getByRole("button", { name: "Delete" })).toHaveCount(0);
+
+  await signIn(page, admin.email);
+  const row = await openPaintings(page);
+  await row.getByRole("button", { name: "Delete" }).click();
+  await page.screenshot({ path: "test-results/delete-painting.png" });
+  await row.getByRole("button", { name: "Keep" }).click();
+  expect((await page.request.get(`/paintings/${painting.slug}`)).status()).toBe(200);
+
+  await row.getByRole("button", { name: "Delete" }).click();
+  await row.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(page.getByText(`Deleted "${painting.title}".`)).toBeVisible();
+  await expect(row).toHaveCount(0);
+  expect((await page.request.get(`/paintings/${painting.slug}`)).status()).toBe(404);
 });
 
 test("search finds an artist", async ({ page }) => {

@@ -6,6 +6,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 import { SearchBox, SearchCategory } from "@/components/search/SearchBox";
 import { ArtistCard } from "@/components/cards/ArtistCard";
+import type { FlagInfo } from "@/lib/flags";
 import { PaintingCard } from "@/components/cards/PaintingCard";
 import { ArticleCard } from "@/components/cards/ArticleCard";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
@@ -299,6 +300,7 @@ export default function SearchPage() {
                       deathYear={artist.deathYear as number}
                       bio={artist.bio as string}
                       styles={artist.styles as string[]}
+                      flag={artist.flag as FlagInfo | null}
                       image={artist.image as string}
                     />
                   ))}
