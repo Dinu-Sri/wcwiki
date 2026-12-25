@@ -60,7 +60,7 @@ describe("profiles", () => {
   it("are closed to everyone but staff", async () => {
     const { id } = await addProfile();
     const attempts = () => Promise.all([
-      list(), create(request("POST", { name: "B", kind: "LIVING" })),
+      list(request("GET")), create(request("POST", { name: "B", kind: "LIVING" })),
       read(request("GET"), params({ id })), change(request("PATCH", { summary: "x" }), params({ id })),
       remove(request("DELETE"), params({ id })),
     ]);
@@ -152,7 +152,7 @@ describe("profiles", () => {
     it("lists how many facts still need sources", async () => {
       const { id } = await addProfile();
       await db.profileFact.create({ data: { profileId: id, kind: "AWARD", value: { title: "a", organisation: "b" } } });
-      expect((await (await list()).json()).data).toMatchObject([{ id, name: "Test Painter", facts: 1, blocked: 1 }]);
+      expect((await (await list(request("GET"))).json()).data).toMatchObject([{ id, name: "Test Painter", facts: 1, blocked: 1 }]);
     });
   });
 });

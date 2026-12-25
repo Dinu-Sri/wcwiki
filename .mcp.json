@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "wcwiki-artists": {
+      "command": "node",
+      "args": ["tools/artist-mcp/server.mjs"]
+    }
+  }
+}

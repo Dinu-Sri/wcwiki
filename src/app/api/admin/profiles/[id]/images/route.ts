@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
-import { deleteProfileImage, MAX_COMMENTARY_IMAGES, parseImageDetails } from "@/lib/profiles/images";
-import { changeProfile, recordChange, Refusal, staffRoute } from "@/lib/profiles/staff";
+import { deleteProfileImage, isFromArtist, MAX_COMMENTARY_IMAGES, parseImageDetails } from "@/lib/profiles/images";
+import { changeProfile, recordChange, Refusal, writerRoute } from "@/lib/profiles/staff";
 import { readImageFile, storeImageFile } from "@/lib/profiles/upload";
 
 function readDetails(value: FormDataEntryValue | null) {
@@ -15,13 +15,16 @@ function readDetails(value: FormDataEntryValue | null) {
 
 // POST /api/admin/profiles/[id]/images — form data with "file" and "details" (JSON)
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  return staffRoute(async (user) => {
+  return writerRoute(req, async (user) => {
     const { id } = await params;
     const form = await req.formData().catch(() => null);
     const file = readImageFile(form);
     const parsed = parseImageDetails(readDetails(form!.get("details")));
     if (!parsed.ok) throw new Refusal(400, parsed.error);
     const details = parsed.value;
+    if (user.via && isFromArtist(details.right)) {
+      throw new Refusal(403, "Only a person can record that somebody gave permission");
+    }
 
     const saved = await storeImageFile(file, details.right);
     try {
@@ -33,7 +36,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           }
         }
         const image = await tx.profileImage.create({ data: { ...details, ...saved, profileId: id } });
-        await recordChange(tx, { profileId: id, userId: user.id, action: "create", target: `image:${image.id}`, after: details });
+        await recordChange(tx, { profileId: id, userId: user.id, via: user.via, action: "create", target: `image:${image.id}`, after: details });
         return image;
       });
     } catch (error) {

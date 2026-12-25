@@ -1,7 +1,7 @@
 import { type ArtistProfile, ProfileKind } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { changeProfile, readBody, recordChange, Refusal, returnToProposed, staffRoute, verdictOf } from "@/lib/profiles/staff";
+import { changeProfile, readBody, recordChange, Refusal, returnToProposed, staffRoute, writerRoute, verdictOf } from "@/lib/profiles/staff";
 import { deleteProfileImage } from "@/lib/profiles/images";
 import { loadFull } from "@/lib/profiles/publish";
 import { publishProblems } from "@/lib/profiles/published";
@@ -14,8 +14,8 @@ type Changes = Partial<Pick<ArtistProfile, "name" | "kind" | "summary" | "state"
 };
 
 // GET /api/admin/profiles/[id]
-export async function GET(_req: NextRequest, { params }: Context) {
-  return staffRoute(async () => {
+export async function GET(req: NextRequest, { params }: Context) {
+  return writerRoute(req, async () => {
     const { id } = await params;
     const { published, artistBefore: _artistBefore, ...profile } = await db.$transaction((tx) => loadFull(tx, id));
     return {
@@ -86,7 +86,7 @@ function checkNotReplaced(before: unknown, changes: Changes, profile: ArtistProf
 
 // PATCH /api/admin/profiles/[id]
 export async function PATCH(req: NextRequest, { params }: Context) {
-  return staffRoute(async (user) => {
+  return writerRoute(req, async (user) => {
     const { id } = await params;
     const { before: started, ...body } = await readBody(req);
     const changes = parseChanges(body);
@@ -101,7 +101,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
         await returnToProposed(tx, id, { kind: { in: ["BIRTH", "DEATH"] } });
       }
       const saved = await tx.artistProfile.update({ where: { id }, data: changes });
-      await recordChange(tx, { profileId: id, userId: user.id, action: "update", target: "profile", before, after: changes });
+      await recordChange(tx, { profileId: id, userId: user.id, via: user.via, action: "update", target: "profile", before, after: changes });
       return saved;
     });
   });

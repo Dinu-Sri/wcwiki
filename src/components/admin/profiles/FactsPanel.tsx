@@ -111,8 +111,16 @@ function Fact({ fact, sources, seen, send }: { fact: FactItem; sources: SourceIt
 export function FactsPanel({ profile, send }: { profile: ProfileItem; send: Send }) {
   const id = useId();
   const [kind, setKind] = useState<FactKind>("BIRTH");
+  const ready = profile.facts.filter((fact) => fact.status === "PROPOSED" && fact.verdict.result !== "BLOCKED").length;
   return (
     <div className="space-y-6">
+      {ready > 1 ? (
+        <section className="p-4 bg-card border border-border rounded-lg space-y-3">
+          <h2 className="font-semibold text-foreground">Facts to check</h2>
+          <p className="text-sm text-muted">{ready} proposed facts have enough sources. Read them below, reject any that are wrong, then approve the rest together.</p>
+          <ActionButton primary action={() => send("POST", "/facts/approve", { seen: profile.updatedAt })}>Approve {ready} facts</ActionButton>
+        </section>
+      ) : null}
       <section className="p-4 bg-card border border-border rounded-lg space-y-3">
         <h2 className="font-semibold text-foreground">New fact</h2>
         <div>

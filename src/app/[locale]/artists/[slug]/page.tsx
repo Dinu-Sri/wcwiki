@@ -18,7 +18,7 @@ import { auth } from "@/lib/auth";
 import { ArtistProfilePage } from "@/components/artist-profile/ArtistProfilePage";
 import { type LivePage, loadPublished } from "@/lib/profiles/load";
 import { profileDescription, profileSchemas, profileTitle } from "@/lib/profiles/schema";
-import { lifeLine } from "@/lib/profiles/wording";
+import { pageVersion, shareTitle } from "@/lib/profiles/share";
 
 export const dynamic = "force-dynamic";
 
@@ -80,16 +80,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-function profileMetadata({ slug, profile }: LivePage, baseUrl: string): Metadata {
+function profileMetadata(page: LivePage, baseUrl: string): Metadata {
+  const { slug, profile } = page;
   const url = `${baseUrl}/artists/${slug}`;
   const description = profileDescription(profile);
-  const card = `${baseUrl}/api/og?type=artist&title=${encodeURIComponent(profile.name)}&subtitle=${encodeURIComponent(lifeLine(profile))}`;
+  const card = `${baseUrl}/api/artists/${slug}/card?v=${pageVersion(page)}`;
+  const title = shareTitle(page);
   return {
     title: profileTitle(profile),
     description,
     alternates: { canonical: url },
-    openGraph: { type: "profile", title: profile.name, description, url, images: [{ url: card, width: 1200, height: 630, alt: profile.name }] },
-    twitter: { card: "summary_large_image", title: profile.name, description, images: [card] },
+    openGraph: { type: "profile", title, description, url, siteName: "wcWIKI", images: [{ url: card, width: 1200, height: 630, type: "image/jpeg", alt: title }] },
+    twitter: { card: "summary_large_image", title, description, images: [card] },
   };
 }
 

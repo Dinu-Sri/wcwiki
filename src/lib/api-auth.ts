@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 export interface ApiKeyUser {
   id: string;
   keyId: string;
+  name: string;
   permissions: string[];
 }
 
@@ -46,6 +47,7 @@ export async function validateApiKey(
       return {
         id: key.userId,
         keyId: key.id,
+        name: key.name,
         permissions: key.permissions,
       };
     }

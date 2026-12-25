@@ -124,7 +124,7 @@ This lowers risk and is not legal advice. The owner should have a copyright lawy
 
 - **Share panel:** copy link, WhatsApp, Facebook, Pinterest, X, LinkedIn, email, QR code. Phones also get their own share menu. No third-party scripts, so no tracking.
 - **Preview card:** 1200 x 630, built from the artist's saved record. Historical cards use a public domain painting, verified cards use the artist's choice, and unclaimed cards use words only. The address changes when the page changes, so networks refresh it.
-- **PDF:** A4, from the same facts, with sources, save date, page address and QR code. Built on the server with a PDF library rather than a browser, to save memory. The file is kept until the page changes. Commentary images are left out.
+- **PDF:** A4, from the same facts, with sources, date of the last update, page address and QR code. Built on the server with a PDF library rather than a browser, to save memory. The file is kept until the page changes. Commentary and permitted images are left out, and so are the paintings of a living artist who has not claimed the page.
 
 ## Part 5: Search and AI answers
 
@@ -148,7 +148,7 @@ Steps 1 and 2 only add to the database. Existing pages keep working until their 
 
 ## Owner decisions
 
-Still open: which AI service and monthly budget the research tool should use. This is needed at step 5.
+Decided on 2026-12-24: Claude does the research through a small MCP server, so the site needs no AI service. Staff check and publish every page.
 
 Decided on 2026-12-24: up to 8 commentary images per artist, and "wcWIKI staff writer" as the byline for writing and review. A second reviewer can be required later.
 
