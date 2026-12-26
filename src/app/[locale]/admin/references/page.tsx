@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { DeleteReferenceButton } from "@/components/references/DeleteReferenceButton";
 import { ReferenceApprovalActions } from "@/components/references/ReferenceApprovalActions";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +13,7 @@ function statusClass(status: string) {
 }
 
 export default async function ReferenceApprovalsPage() {
+  const canDelete = (await auth())?.user?.role === "SUPER_ADMIN";
   const [pending, recent] = await Promise.all([
     db.paintingReference.findMany({
       where: { status: "PENDING" },
@@ -28,7 +31,7 @@ export default async function ReferenceApprovalsPage() {
         category: { select: { name: true } },
         submittedBy: { select: { name: true, email: true } },
       },
-      take: 20,
+      take: 200,
     }),
   ]);
 
@@ -123,6 +126,7 @@ export default async function ReferenceApprovalsPage() {
                   <th className="px-4 py-3">Contributor</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Reviewed</th>
+                  {canDelete && <th className="px-4 py-3">Delete</th>}
                 </tr>
               </thead>
               <tbody>
@@ -136,9 +140,13 @@ export default async function ReferenceApprovalsPage() {
                           className="h-10 w-12 rounded-lg object-cover"
                         />
                         <div>
-                          <div className="font-medium text-foreground">
-                            {reference.title}
-                          </div>
+                          {reference.status === "APPROVED" ? (
+                            <Link href={`/painting-references/${reference.slug}`} className="font-medium text-foreground hover:text-primary">
+                              {reference.title}
+                            </Link>
+                          ) : (
+                            <div className="font-medium text-foreground">{reference.title}</div>
+                          )}
                           <div className="text-xs text-muted">
                             {reference.category?.name || "No category"}
                           </div>
@@ -146,7 +154,7 @@ export default async function ReferenceApprovalsPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3 text-muted">
-                      {reference.submittedBy.name || reference.submittedBy.email || "Unknown"}
+                      {reference.attributionName || reference.submittedBy.name || reference.submittedBy.email || "Unknown"}
                     </td>
                     <td className="px-4 py-3">
                       <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${statusClass(reference.status)}`}>
@@ -158,6 +166,11 @@ export default async function ReferenceApprovalsPage() {
                         ? reference.reviewedAt.toLocaleDateString()
                         : "-"}
                     </td>
+                    {canDelete && (
+                      <td className="px-4 py-3">
+                        <DeleteReferenceButton id={reference.id} />
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

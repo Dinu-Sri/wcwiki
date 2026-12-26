@@ -3,6 +3,7 @@ import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { referenceCredit } from "@/lib/references";
 import { auth } from "@/lib/auth";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
@@ -141,7 +142,8 @@ export default async function PaintingReferencePage({ params }: Props) {
   const shortCode = reference.shortCode || reference.id.slice(0, 7);
   const shortUrl = `${baseUrl}/r/${shortCode}`;
   const downloadUrl = reference.fullImageUrl || reference.previewUrl;
-  const attributionText = `Reference by Watercolor Wikipedia via ${shortUrl} - CC BY 4.0`;
+  const photographer = reference.attributionName || reference.submittedBy.name || "a wcWIKI contributor";
+  const attributionText = referenceCredit(photographer, shortUrl);
 
   const imageLd = generatePaintingReferenceImageSchema(reference, baseUrl);
   const breadcrumbLd = generateBreadcrumbSchema(baseUrl, [

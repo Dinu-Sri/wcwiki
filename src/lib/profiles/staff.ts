@@ -51,15 +51,19 @@ export async function staffRoute(work: (user: { id: string }) => Promise<unknown
 export type Writer = { id: string; via?: string };
 
 /**
- * For preparing a draft: staff, or a tool with a "profiles" key that belongs to staff.
- * Everything that decides or deletes stays with staffRoute.
+ * Staff, or a tool whose key has the permission and belongs to staff. "profiles" prepares drafts,
+ * "references" publishes reference photos. Everything that decides or deletes stays with staffRoute.
  */
-export async function writerRoute(req: NextRequest, work: (writer: Writer) => Promise<unknown>, status = 200) {
+export async function writerRoute(
+  req: NextRequest, work: (writer: Writer) => Promise<unknown>, status = 200, permission: "profiles" | "references" = "profiles"
+) {
   if (!req.headers.has("Authorization")) return staffRoute(work, status);
   return answerWith(async () => {
     const key = await validateApiKey(req);
     if (!key) throw new Refusal(401, "Invalid or missing API key");
-    if (!key.permissions.includes("profiles")) throw new Refusal(403, "This key cannot prepare artist profiles");
+    if (!key.permissions.includes(permission)) {
+      throw new Refusal(403, permission === "profiles" ? "This key cannot prepare artist profiles" : "This key cannot publish reference photos");
+    }
     const owner = await db.user.findUnique({ where: { id: key.id }, select: { role: true, suspendedAt: true } });
     if (!owner || owner.suspendedAt || !isReviewer(owner)) throw new Refusal(403, "The owner of this key is not wcWIKI staff");
     return work({ id: key.id, via: key.name });

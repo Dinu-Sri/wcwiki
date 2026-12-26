@@ -133,6 +133,23 @@ describe("the artist MCP server", () => {
     expect(seen).toHaveLength(1);
   });
 
+  it("adds a reference photo with its credit and the day it was taken, without the camera data", async () => {
+    const place = "/api/admin/painting-references";
+    answers[`POST ${place}`] = { status: 201, data: { id: "r1", slug: "lamp" } };
+    answers[`PUT ${place}/r1`] = { data: { id: "r1" } };
+    const file = path.join(folder, "photo.jpg");
+    await sharp({ create: { width: 600, height: 400, channels: 3, background: "#789" } })
+      .withExif({ IFD0: { Model: "Secret camera" }, IFD2: { DateTimeOriginal: "2024:04:22 18:52:08" } }).jpeg().toFile(file);
+    const details = { title: "Lamp", credit: "Piyumi Buddhini", category: "Architecture" };
+    const call = connect();
+    expect((await call("add_reference", { file, details })).text).toContain(`${base}/painting-references/lamp`);
+    const form = await new Response(new Uint8Array(seen[0].body), { headers: { "Content-Type": seen[0].type! } }).formData();
+    expect(JSON.parse(String(form.get("details")))).toEqual({ takenAt: "2024-04-22", ...details });
+    expect((await sharp(Buffer.from(await (form.get("file") as File).arrayBuffer())).metadata()).exif).toBeUndefined();
+    await call("update_reference", { id: "r1", changes: { city: "Budapest" } });
+    expect(sent(1)).toEqual({ city: "Budapest" });
+  });
+
   it("only works with a safe site address, and says how to add a key", async () => {
     expect(checkBase(undefined)).toBe("https://wcwiki.org");
     expect(checkBase("http://localhost:3000/")).toBe("http://localhost:3000");

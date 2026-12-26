@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { memberRoute, readBody, Refusal, writerRoute } from "@/lib/profiles/staff";
+import { readDetails, resolveCategory } from "@/lib/references";
+import { deleteUpload } from "@/lib/storage";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -59,4 +62,34 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   }
 
   return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+}
+
+// PUT /api/admin/painting-references/[id] — correct the words, place, date or credit of a photo
+export async function PUT(req: NextRequest, { params }: RouteParams) {
+  return writerRoute(req, async () => {
+    const { id } = await params;
+    const { category, ...details } = readDetails(await readBody(req), false);
+    if (!category && !Object.keys(details).length) throw new Refusal(400, "Nothing to change");
+    const { count } = await db.paintingReference.updateMany({
+      where: { id },
+      data: { ...details, ...(category && { categoryId: (await resolveCategory(category))?.id }) },
+    });
+    if (!count) throw new Refusal(404, "Reference not found");
+    return { id };
+  }, 200, "references");
+}
+
+// DELETE /api/admin/painting-references/[id] — main admins only, with the picture files
+export async function DELETE(_req: NextRequest, { params }: RouteParams) {
+  return memberRoute(async (user) => {
+    const { role } = await db.user.findUniqueOrThrow({ where: { id: user.id }, select: { role: true } });
+    if (role !== "SUPER_ADMIN") throw new Refusal(403, "Only a main admin can delete a reference photo");
+    const { id } = await params;
+    const photo = await db.paintingReference.findUnique({ where: { id } });
+    if (!photo || !(await db.paintingReference.deleteMany({ where: { id } })).count) {
+      throw new Refusal(404, "This photo is already gone. Reload the page.");
+    }
+    await Promise.all([photo.previewUrl, photo.thumbnailUrl].map(deleteUpload));
+    return { id, title: photo.title };
+  });
 }

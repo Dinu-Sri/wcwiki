@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { randomInt } from "crypto";
 import { auth } from "@/lib/auth";
 import { logAppEvent } from "@/lib/app-logger";
 import { db } from "@/lib/db";
 import { generateSlug } from "@/lib/slug";
+import { generateReferenceShortCode, resolveCategory } from "@/lib/references";
 import { uploadReferenceImage } from "@/lib/storage";
 import { REFERENCE_CATEGORIES, REFERENCE_COUNTRIES } from "@/lib/reference-taxonomy";
 
@@ -67,42 +67,6 @@ function cleanIndexedText(formData: FormData, name: string, index: number, maxLe
     cleanText(formData.get(`${name}_${index}`), maxLength) ||
     cleanText(formData.get(name), maxLength)
   );
-}
-
-async function generateReferenceShortCode() {
-  const chars = "23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-
-  for (let attempt = 0; attempt < 12; attempt++) {
-    let code = "";
-    for (let index = 0; index < 5; index++) {
-      code += chars[randomInt(chars.length)];
-    }
-    const existing = await db.paintingReference.findFirst({
-      where: { shortCode: code },
-      select: { id: true },
-    });
-    if (!existing) return code;
-  }
-
-  throw new Error("Could not create a unique reference short code");
-}
-
-async function resolveCategory(name: string) {
-  const cleaned = name.trim().slice(0, 80);
-  if (!cleaned) return null;
-
-  const existing = await db.referenceCategory.findFirst({
-    where: { name: { equals: cleaned, mode: "insensitive" } },
-  });
-  if (existing) return existing;
-
-  const slug = await generateSlug(cleaned, "referenceCategory");
-  return db.referenceCategory.create({
-    data: {
-      name: cleaned,
-      slug,
-    },
-  });
 }
 
 export async function GET(req: NextRequest) {

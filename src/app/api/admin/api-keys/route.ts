@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Name is required" }, { status: 400 });
   }
 
-  const validPerms = ["read", "write", "delete", "profiles"];
+  const validPerms = ["read", "write", "delete", "profiles", "references"];
   const perms = Array.isArray(permissions)
     ? permissions.filter((p: string) => validPerms.includes(p))
     : ["read"];
