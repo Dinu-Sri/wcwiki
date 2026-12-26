@@ -8,6 +8,7 @@ import {
   generateOrganizationSchema,
   generateWebSiteSchema,
 } from "@/lib/schema";
+import { ABOUT_SITE } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -20,8 +21,7 @@ export const metadata: Metadata = {
     default: "wcWIKI — Watercolor Art Search Engine",
     template: "%s | wcWIKI",
   },
-  description:
-    "The world's first peer-reviewed watercolor encyclopedia, created exclusively by human artists. Artists building for artists — safeguarding authentic art philosophy through a human-verified knowledge base, accessible to all, forever.",
+  description: ABOUT_SITE,
   keywords: [
     "watercolor",
     "watercolour",

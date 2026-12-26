@@ -2,7 +2,7 @@ import type { ProfileReportKind } from "@prisma/client";
 import { db } from "@/lib/db";
 import { rateLimit } from "@/lib/community";
 import { EMAIL } from "./artist-part";
-import { deleteProfileImage, MAX_COMMENTARY_IMAGES } from "./images";
+import { deleteProfileImages, MAX_COMMENTARY_IMAGES, replacedFiles } from "./images";
 import { changeProfile, recordChange, Refusal } from "./staff";
 
 const MAX_OPEN_MISTAKES = 20;
@@ -76,7 +76,7 @@ export async function answerReport(id: string, userId: string, action: unknown) 
   }
 
   if (action !== "keep" && action !== "remove") throw new Refusal(400, "Decide to keep or remove the image");
-  const url = await changeProfile(report.profileId, async (tx) => {
+  const files = await changeProfile(report.profileId, async (tx, profile) => {
     const image = report.imageId ? await tx.profileImage.findUnique({ where: { id: report.imageId } }) : null;
     if (image && action === "keep") {
       await tx.profileImage.update({ where: { id: image.id }, data: { hiddenAt: null, keptAt: new Date() } });
@@ -87,8 +87,8 @@ export async function answerReport(id: string, userId: string, action: unknown) 
     await recordChange(tx, {
       profileId: report.profileId, userId, action: `${action} after request`, target: `image:${report.imageId}`, before: image ?? undefined,
     });
-    return action === "remove" ? image?.url : undefined;
+    return action === "remove" && image ? [image.url, ...replacedFiles(profile.published, [image], [image.id])] : [];
   });
-  if (url) await deleteProfileImage(url);
+  await deleteProfileImages(files);
   return { id };
 }

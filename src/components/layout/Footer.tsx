@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ABOUT_SITE, TAGLINE } from "@/lib/site";
 
 export function Footer() {
   return (
@@ -11,10 +12,10 @@ export function Footer() {
               <img src="/logo.webp" alt="wcWIKI" className="h-6 w-auto" />
             </div>
             <p className="text-[11px] font-medium tracking-wide text-muted/80 mb-1">
-              Artists Building for Artists
+              {TAGLINE}
             </p>
             <p className="text-muted text-xs leading-relaxed max-w-xs">
-              The world&apos;s first peer-reviewed watercolor encyclopedia, created exclusively by human artists. Safeguarding authentic art philosophy through a human-verified knowledge base, accessible to all, forever.
+              {ABOUT_SITE}
             </p>
           </div>
 

@@ -2,7 +2,7 @@ import { type Artist, Prisma } from "@prisma/client";
 import { removeArtist, syncArtist } from "@/lib/search/sync";
 import { db } from "@/lib/db";
 import { partOf, withArtistLinks } from "./artist-part";
-import { addMissingSmallCopies } from "./images";
+import { addMissingSmallCopies, deleteProfileImages, replacedFiles } from "./images";
 import { buildPublished, type FullProfile, fullProfile, type PublishedProfile, publishProblems } from "./published";
 import { recordChange, Refusal, changeProfile } from "./staff";
 import { ofKind, plainText } from "./wording";
@@ -66,7 +66,7 @@ export async function updateSearch(work: () => Promise<unknown>) {
 
 export async function publishProfile(id: string, userId: string, seen: unknown) {
   await addMissingSmallCopies(await db.profileImage.findMany({ where: { profileId: id } }));
-  const result = await changeProfile(id, async (tx, profile) => {
+  const { unused, ...result } = await changeProfile(id, async (tx, profile) => {
     if (profile.state !== "IN_REVIEW") throw new Refusal(409, "Send this profile to review first");
     if (seen !== profile.updatedAt.toISOString()) {
       throw new Refusal(409, "This profile changed after you opened it. Check it again, then publish it.");
@@ -106,14 +106,15 @@ export async function publishProfile(id: string, userId: string, seen: unknown) 
       },
     });
     await recordChange(tx, { profileId: id, userId, action: "publish", target: "profile", after: copy });
-    return { id, artistId, slug: profile.slug };
+    return { id, artistId, slug: profile.slug, unused: replacedFiles(profile.published, full.images) };
   });
+  await deleteProfileImages(unused);
   await updateSearch(() => syncArtist(result.artistId));
   return result;
 }
 
 export async function takeDownProfile(id: string, userId: string, reason: string) {
-  const { artistId, removed } = await changeProfile(id, async (tx, profile) => {
+  const { artistId, removed, unused } = await changeProfile(id, async (tx, profile) => {
     if (!profile.published) throw new Refusal(409, "This profile is not published");
     const before = profile.artistBefore as Before | null;
     const earlier = before && !("created" in before) ? before : null;
@@ -133,8 +134,10 @@ export async function takeDownProfile(id: string, userId: string, reason: string
       where: { id }, data: { state: "DRAFT", published: Prisma.DbNull, publishedAt: null, artistBefore: Prisma.DbNull },
     });
     await recordChange(tx, { profileId: id, userId, action: "take down", target: "profile", before: profile.published, after: { reason } });
-    return { artistId: artist?.id, removed };
+    const images = await tx.profileImage.findMany({ where: { profileId: id }, select: { id: true, url: true } });
+    return { artistId: artist?.id, removed, unused: replacedFiles(profile.published, images) };
   });
+  await deleteProfileImages(unused);
   if (artistId) await updateSearch(() => (removed ? removeArtist(artistId) : syncArtist(artistId)));
   return { id };
 }

@@ -35,6 +35,12 @@ export default function AboutPage() {
               a review process to maintain quality and accuracy.
             </p>
 
+            <h2 className="text-xl font-semibold text-foreground mt-8 mb-3">How we use AI</h2>
+            <p>
+              AI helps with research and writing on wcWIKI. People decide what is published, and artist
+              pages list the sources behind their facts. If you find a mistake, please tell us.
+            </p>
+
             <h2 className="text-xl font-semibold text-foreground mt-8 mb-3">Who runs wcWIKI</h2>
             <p>
               wcWIKI is developed by Dr. Dinu Sri Madusanka and funded through Clossyan Technologies

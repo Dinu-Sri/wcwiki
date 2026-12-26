@@ -10,7 +10,7 @@ import { POST as create } from "@/app/api/admin/profiles/route";
 import { DELETE as removeProfile, GET as read, PATCH as change } from "@/app/api/admin/profiles/[id]/route";
 import { DELETE as takeDown, POST as publish } from "@/app/api/admin/profiles/[id]/publish/route";
 import { POST as addImage } from "@/app/api/admin/profiles/[id]/images/route";
-import { DELETE as removeImage, PATCH as changeImage } from "@/app/api/admin/profiles/[id]/images/[imageId]/route";
+import { PUT as replaceImage, DELETE as removeImage, PATCH as changeImage } from "@/app/api/admin/profiles/[id]/images/[imageId]/route";
 import { PATCH as reviewEdit } from "@/app/api/admin/edits/route";
 import { PATCH as answerReport } from "@/app/api/admin/profile-reports/[id]/route";
 import { GET as listReports } from "@/app/api/admin/profile-reports/route";
@@ -39,7 +39,7 @@ afterAll(async () => {
 });
 beforeEach(async () => void (await signInAs("APPROVER")));
 
-const files = () => fs.readdir(path.join(folder, "profiles")).catch(() => []);
+const files = (): Promise<string[]> => fs.readdir(path.join(folder, "profiles")).catch(() => []);
 
 describe("starting from an artist", () => {
   const start = async (data: object) => {
@@ -130,6 +130,35 @@ describe("image covers and sizes", () => {
     await fs.mkdir(path.join(folder, "general"), { recursive: true });
     await fs.writeFile(path.join(folder, "general", "a.webp"), "x");
     expect((await get(["general", "a.webp"])).headers.get("cache-control")).toContain("immutable");
+  });
+
+  const replace = async (imageId: string, width: number, height: number) => {
+    const png = await sharp({ create: { width, height, channels: 3, background: "#654" } }).png().toBuffer();
+    const body = new FormData();
+    body.set("file", new File([new Uint8Array(png)], "b.png", { type: "image/png" }));
+    return replaceImage(new NextRequest("http://test.local/", { method: "PUT", body }), params({ id, imageId }));
+  };
+  const has = async (image: { url: string }) => (await files()).includes(path.basename(image.url));
+
+  it("replaces a file with a larger copy, and visitors keep the old one until the next publish", async () => {
+    const old = await upload(600, "COMMENTARY");
+    await db.artistProfile.update({ where: { id }, data: { published: { images: [{ id: old.id, url: old.url }] }, publishedAt: new Date() } });
+    const first = (await (await replace(old.id, 1200, 200)).json()).data;
+    expect(first).toMatchObject({ id: old.id, title: "Harbour", right: "COMMENTARY", width: 1200, height: 200 });
+    expect([await has(old), await has(first)]).toEqual([true, true]);
+    const second = (await (await replace(old.id, 1800, 300)).json()).data;
+    expect([await has(old), await has(first), await has(second)]).toEqual([true, false, true]);
+    // Taking the picture away takes every file of it away, also the one visitors still saw.
+    expect((await removeImage(request("DELETE"), params({ id, imageId: old.id }))).status).toBe(200);
+    expect(await files()).toEqual([]);
+  });
+
+  it("refuses a file that is not larger or has another shape, and keeps nothing of it", async () => {
+    const old = await upload(600, "COMMENTARY");
+    for (const [width, height] of [[600, 100], [500, 83], [1200, 400]]) expect((await replace(old.id, width, height)).status).toBe(400);
+    expect((await replace("missing", 1200, 200)).status).toBe(404);
+    expect(await files()).toEqual([path.basename(old.url)]);
+    expect(await db.profileImage.findUnique({ where: { id: old.id } })).toMatchObject({ url: old.url, width: 600 });
   });
 
   it("keeps a large file and a small copy of a commentary image too", async () => {
@@ -230,6 +259,32 @@ describe("publishing", () => {
     await send(id);
     await edit(id, { state: "IN_REVIEW" });
     expect((await db.artistProfile.findUnique({ where: { id } }))?.state).toBe("IN_REVIEW");
+  });
+
+  it("deletes a replaced file once the page is published or taken down", async () => {
+    const store = async (name: string) => {
+      await fs.mkdir(path.join(folder, "profiles"), { recursive: true });
+      await fs.writeFile(path.join(folder, "profiles", name), "x");
+    };
+    const id = await ready();
+    const image = await db.profileImage.create({
+      data: { profileId: id, role: "PAINTING", right: "PUBLIC_DOMAIN", url: "/uploads/profiles/one.webp", width: 600, height: 400, title: "Harbour", credit: "Museum" },
+    });
+    const change = async (name: string) => {
+      await store(name);
+      await db.profileImage.update({ where: { id: image.id }, data: { url: `/uploads/profiles/${name}` } });
+    };
+    const left = async () => (await files()).filter((name) => /^(one|two|three)/.test(name)).sort();
+    await store("one.webp");
+    expect((await send(id)).status).toBe(200);
+    await change("two.webp");
+    expect(await left()).toEqual(["one.webp", "two.webp"]);
+    await db.artistProfile.update({ where: { id }, data: { state: "IN_REVIEW" } });
+    expect((await send(id)).status).toBe(200);
+    expect(await left()).toEqual(["two.webp"]);
+    await change("three.webp");
+    expect((await undo(id)).status).toBe(200);
+    expect(await left()).toEqual(["three.webp"]);
   });
 
   it.each([["COMMENTARY", null], ["PUBLIC_DOMAIN", "/uploads/profiles/face.webp"]] as const)("a %s portrait gives the lists the picture %s", async (right, listed) => {

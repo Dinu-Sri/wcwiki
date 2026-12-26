@@ -17,7 +17,7 @@ import { DELETE as removeFact, PATCH as changeFact } from "@/app/api/admin/profi
 import { POST as addEvidence } from "@/app/api/admin/profiles/[id]/facts/[factId]/evidence/route";
 import { DELETE as removeEvidence } from "@/app/api/admin/profiles/[id]/facts/[factId]/evidence/[evidenceId]/route";
 import { POST as addImage } from "@/app/api/admin/profiles/[id]/images/route";
-import { DELETE as removeImage, PATCH as changeImage } from "@/app/api/admin/profiles/[id]/images/[imageId]/route";
+import { PUT as replaceImage, DELETE as removeImage, PATCH as changeImage } from "@/app/api/admin/profiles/[id]/images/[imageId]/route";
 import { GET as readOwner } from "@/app/api/admin/profiles/[id]/owner/route";
 import { POST as undo } from "@/app/api/admin/profiles/[id]/undo/route";
 import { GET as claims } from "@/app/api/artist-claims/route";
@@ -120,6 +120,7 @@ describe("a key that prepares artist profiles", () => {
     for (const body of [{ rightNote: "The artist agreed to everything" }, { title: "Other" }, { cover: true }]) {
       expect((await changeImage(send("PATCH", body), at({ imageId: image.id }))).status).toBe(403);
     }
+    expect((await replaceImage(await picture({}), at({ imageId: image.id }))).status).toBe(403);
     expect(await db.profileImage.findUnique({ where: { id: image.id } })).toEqual(image);
   });
 

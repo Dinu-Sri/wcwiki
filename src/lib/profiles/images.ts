@@ -53,3 +53,15 @@ export async function deleteProfileImage(url: string) {
     await fs.rm(path.join(folder(), file), { force: true });
   }
 }
+
+type Copy = { images?: { id: string; url: string }[] } | null;
+
+/** A replaced file stays until the next publish, because the public copy still shows it. These are the files it alone uses. */
+export function replacedFiles(published: unknown, now: { id: string; url: string }[], ids?: string[]) {
+  const urls = new Map(now.map((image) => [image.id, image.url]));
+  return ((published as Copy)?.images ?? [])
+    .filter(({ id, url }) => (ids ? ids.includes(id) : urls.has(id)) && urls.get(id) !== url)
+    .map(({ url }) => url);
+}
+
+export const deleteProfileImages = (urls: string[]) => Promise.all(urls.map(deleteProfileImage));
