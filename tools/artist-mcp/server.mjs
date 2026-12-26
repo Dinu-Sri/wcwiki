@@ -1,4 +1,4 @@
-// MCP server that lets an assistant prepare artist profiles on wcWIKI. See README.md.
+// MCP server that lets an assistant prepare artist profiles and add reference photos on wcWIKI. See README.md.
 // It speaks JSON-RPC over standard input and output, one message on each line.
 import fs from "node:fs";
 import os from "node:os";
@@ -53,6 +53,12 @@ const FACT = object({
   evidence: list(EVIDENCE),
 }, ["kind", "value"]);
 
+const PHOTO = free(
+  "title (100 characters), credit (the photographer), category (Landscape, Seascape, Rivers and Lakes, Mountains, Forest and Trees, Skies and Clouds, Sunrise and Sunset, " +
+  "Flowers and Florals, Still Life, Architecture, Street Scene, People and Portraits, Animals and Birds, Boats and Harbors, Countryside, Urban Sketching, Textures and Details, Seasonal), " +
+  "description (1200), tags (20 at most), country, city (the place, only when known), takenAt (2024-04-22; a new photo's own date is used if left out), creditUrl"
+);
+
 function needed(args, name) {
   if (typeof args[name] !== "string" || !args[name]) throw new Error(`Give ${name}`);
   return encodeURIComponent(args[name]);
@@ -76,6 +82,13 @@ async function download(address) {
   return Buffer.concat(parts);
 }
 
+/** The day a camera wrote into the photo, or null. */
+async function dayTaken(data) {
+  const { exif } = await sharp(data).metadata().catch(() => ({}));
+  const days = [...(exif?.toString("latin1") ?? "").matchAll(/((?:19|20)\d\d):([01]\d):([0-3]\d) \d\d:\d\d:\d\d/g)].map(([, year, month, day]) => `${year}-${month}-${day}`);
+  return days.sort()[0] ?? null;
+}
+
 /** Only pixels leave this computer: the file is read as an image and written again. */
 const asJpeg = (data) =>
   sharp(data, { limitInputPixels: 400_000_000 }).rotate().resize({ width: LONGEST_SIDE, height: LONGEST_SIDE, fit: "inside", withoutEnlargement: true })
@@ -87,9 +100,12 @@ export function createServer({ base, key }) {
   const read = new Map();
   const remember = (profile) => read.set(profile.id, Object.fromEntries(TEXTS.map((name) => [name, profile[name]])));
 
-  async function call(method, place, body) {
+  const call = (method, place, body) => ask(method, `/api/admin/profiles${place}`, body);
+  const photos = (method, place, body) => ask(method, `/api/admin/painting-references${place}`, body);
+
+  async function ask(method, address, body) {
     const form = body instanceof FormData;
-    const answer = await fetch(`${base}/api/admin/profiles${place}`, {
+    const answer = await fetch(`${base}${address}`, {
       method,
       redirect: "error",
       headers: { Authorization: `Bearer ${key}`, ...(body && !form && { "Content-Type": "application/json" }) },
@@ -188,6 +204,21 @@ export function createServer({ base, key }) {
       const { state } = await call("PATCH", `/${needed(args, "id")}`, { state: "IN_REVIEW" });
       return { state, check: `${base}/admin/profiles/${needed(args, "id")}` };
     }],
+    list_references: ["List every reference photo with its title, credit and place. Look here first, so no photo is added twice.", object({}), () => photos("GET", "")],
+    add_reference: [
+      "Add one reference photo for painters. VISITORS SEE IT AT ONCE. Only add photos whose photographer agreed to CC BY 4.0. credit names that person, who need not be the owner of the key.",
+      object({ file: { type: "string", description: "A file on this computer" }, details: PHOTO }),
+      async (args) => {
+        const original = fs.readFileSync(args.file);
+        const form = new FormData();
+        form.set("file", new File([await asJpeg(original)], "photo.jpg", { type: "image/jpeg" }));
+        form.set("details", JSON.stringify({ takenAt: await dayTaken(original), ...args.details }));
+        const photo = await photos("POST", "", form);
+        return { ...photo, page: `${base}/painting-references/${photo.slug}` };
+      },
+    ],
+    update_reference: ["Correct the details of a reference photo. Fields you leave out stay as they are.", object({ id: text, changes: PHOTO }),
+      (args) => photos("PUT", `/${needed(args, "id")}`, args.changes)],
   };
 
   async function run(name, args) {

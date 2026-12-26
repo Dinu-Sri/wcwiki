@@ -371,7 +371,7 @@ export function generatePaintingReferenceImageSchema(
     thumbnailUrl: toAbsoluteUrl(reference.thumbnailUrl, baseUrl),
     license: "https://creativecommons.org/licenses/by/4.0/",
     acquireLicensePage: pageUrl,
-    creditText: `Reference by Watercolor Wikipedia via ${attributionUrl} - CC BY 4.0`,
+    creditText: `Photo by ${creatorName}, from wcWIKI (${attributionUrl}), CC BY 4.0`,
     creator: {
       "@type": "Person",
       name: creatorName,

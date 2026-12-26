@@ -18,6 +18,7 @@ API keys are created by the Super Admin in **Admin → API Keys**. Each key has 
 | `write` | Create and update resources |
 | `delete` | Delete resources |
 | `profiles` | Prepare artist profiles as drafts and send them to review. Works only while the owner of the key is active staff |
+| `references` | List, publish and correct painting reference photos, credited to any photographer. Works only while the owner of the key is active staff |
 
 The full API key is only shown once at creation time.
 
@@ -632,6 +633,18 @@ console.log('Created:', article.data.slug);
 ```
 
 ---
+
+# Painting references (staff only)
+
+The first three accept the website session of staff, or an API key with the `references` permission.
+
+| Method | Path under `/api/admin/painting-references` | Notes |
+|---|---|---|
+| GET | `/` | Every photo with status, credit and place |
+| POST | `/` | Form data: `file` (10 MB at most) and `details`, JSON with `title`, `credit`, `category`, and optional `description`, `tags`, `country`, `city`, `takenAt`, `creditUrl`. Visible at once. The same title and credit again gives 409 |
+| PUT | `/{id}` | Any of the same details as JSON |
+| PATCH | `/{id}` | Session only: `{ action: "approve" }` or `{ action: "reject", reason }` |
+| DELETE | `/{id}` | Session of a main admin only. Also deletes the picture files |
 
 # Artist profiles (staff only)
 
