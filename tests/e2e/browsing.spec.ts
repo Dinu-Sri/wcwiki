@@ -80,3 +80,14 @@ test("search engines get the paintings of an artist as artworks", async ({ reque
   expect(sitemap).toContain("/artists/gallery-painter/paintings</loc>");
   expect(sitemap).toMatch(/<image:loc>[^<]*\/logo\.webp<\/image:loc>/);
 });
+
+for (const [name, width, height] of [["laptop", 1366, 650], ["desktop", 1920, 1080], ["phone", 390, 664]] as const) {
+  test(`the home page fits a ${name} screen without scrolling`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("The Watercolor Art Encyclopedia");
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBe(0);
+    await page.getByRole("navigation", { name: "In numbers" }).getByRole("link", { name: /Artists/ }).click();
+    await expect(page).toHaveURL(/\/artists$/);
+  });
+}

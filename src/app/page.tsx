@@ -6,6 +6,7 @@ import { UserMenu } from "@/components/auth/UserMenu";
 import { SuggestButton } from "@/components/SuggestButton";
 import { NotificationBell } from "@/components/NotificationBell";
 import Link from "next/link";
+import { ABOUT_SITE, TAGLINE } from "@/lib/site";
 
 export default function Home() {
   const [category, setCategory] = useState<SearchCategory>("all");
@@ -96,10 +97,10 @@ export default function Home() {
       {/* Vision statement + footer */}
       <div className="text-center px-6 sm:px-8 pb-1 pt-1">
         <p className="text-[10px] sm:text-xs font-medium tracking-widest uppercase text-muted/80 mb-0.5">
-          Artists Building for Artists
+          {TAGLINE}
         </p>
         <p className="text-[9px] sm:text-[10px] text-muted/50 leading-snug max-w-md mx-auto">
-          The world&apos;s first peer-reviewed watercolor encyclopedia, created exclusively by human artists. We safeguard authentic art philosophy through a unique, human-verified knowledge base that remains accessible to all, forever.
+          {ABOUT_SITE}
         </p>
       </div>
       <footer className="border-t border-border bg-surface/50">

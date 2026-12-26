@@ -219,7 +219,7 @@ export function SearchBox({
           }}
           onMouseDown={() => { userInteractedRef.current = true; }}
           placeholder='Search artists, paintings, articles… Use "quotes" for exact phrases'
-          className={`w-full ${sizeClasses} rounded-2xl border border-border bg-card text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 focus:shadow-md transition-all duration-200 placeholder:text-muted/50 ${
+          className={`w-full ${sizeClasses} rounded-2xl border border-border bg-card text-foreground text-ellipsis shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 focus:shadow-md transition-all duration-200 placeholder:text-muted/50 ${
             showDropdown && (dropdownItems.length > 0 || (mode === "suggestions" && query.trim())) ? "rounded-b-none border-b-transparent shadow-md" : ""
           }`}
           autoFocus={autoFocus}
@@ -257,7 +257,7 @@ export function SearchBox({
 
       {/* Keyword suggestions dropdown */}
       {showDropdown && (dropdownItems.length > 0 || (mode === "suggestions" && query.trim())) && (
-        <div className="absolute z-50 w-full bg-card border border-border border-t-0 rounded-b-2xl shadow-lg overflow-hidden">
+        <div className={`absolute z-50 w-full bg-card border border-border border-t-0 rounded-b-2xl shadow-lg ${size === "large" ? "max-h-[28dvh] overflow-y-auto" : "overflow-hidden"}`}>
           {dropdownItems.length > 0 && (
             <>
               <div className="px-4 py-2 text-[11px] font-semibold text-muted uppercase tracking-wider flex items-center gap-2">

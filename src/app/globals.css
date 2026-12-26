@@ -156,11 +156,28 @@ body {
 .stagger-children > *:nth-child(7) { animation-delay: 300ms; }
 .stagger-children > *:nth-child(8) { animation-delay: 350ms; }
 
-/* Paintings that drift across the home page */
-.painting-strip { overflow: hidden; }
-.painting-strip-track { display: flex; width: max-content; animation: paintingStrip 140s linear infinite; }
-.painting-strip-half { display: flex; gap: 0.75rem; padding: 0.375rem 0.375rem 0.375rem 0.375rem; }
-.painting-strip-half + .painting-strip-half { padding-left: 0.375rem; }
+/* Paintings that drift across the home page. They dissolve into a pale blue wash, and the wash into the page. */
+.home {
+  /* The height that the rest of the home page leaves free, so that the page never scrolls. */
+  --band: clamp(4.5rem, calc(100dvh - 28.5rem), 46dvh);
+}
+@media (min-width: 40rem) {
+  .home { --band: clamp(4.5rem, calc(100dvh - 32.5rem), 46dvh); }
+}
+.painting-band {
+  /* Eased at both ends, so that no line shows where the fade starts or stops. */
+  --fade: linear-gradient(to bottom, transparent 1%, rgb(0 0 0 / 0.12) 7%, rgb(0 0 0 / 0.5) 16%, rgb(0 0 0 / 0.88) 25%, #000 32%,
+    #000 52%, rgb(0 0 0 / 0.88) 62%, rgb(0 0 0 / 0.5) 77%, rgb(0 0 0 / 0.12) 91%, transparent 99%);
+  background: linear-gradient(to bottom, transparent, var(--primary-light) 30%, var(--primary-light) 60%, transparent);
+}
+.painting-strip {
+  overflow: hidden;
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
+}
+.painting-strip-track { display: flex; width: max-content; animation: paintingStrip 960s linear infinite; }
+.painting-strip-half { display: flex; gap: 0.5rem; padding-right: 0.5rem; }
+.painting-strip-picture { height: var(--band); aspect-ratio: 4 / 3; max-width: none; object-fit: cover; }
 .painting-strip:is(:hover, :focus-within, [data-paused]) .painting-strip-track { animation-play-state: paused; }
 @keyframes paintingStrip { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) {
