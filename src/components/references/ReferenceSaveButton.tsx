@@ -8,11 +8,14 @@ export function ReferenceSaveButton({
   initialSaved,
   initialCount,
   signedIn,
+  waiting = false,
 }: {
   referenceId: string;
   initialSaved: boolean;
   initialCount: number;
   signedIn: boolean;
+  /** Set while it is not known yet whether the visitor saved this photo. */
+  waiting?: boolean;
 }) {
   const router = useRouter();
   const [saved, setSaved] = useState(initialSaved);
@@ -43,7 +46,7 @@ export function ReferenceSaveButton({
     <button
       type="button"
       onClick={toggle}
-      disabled={busy}
+      disabled={busy || waiting}
       className={`w-full rounded-xl px-4 py-2 text-center text-sm font-medium leading-snug transition-colors disabled:opacity-50 ${
         saved
           ? "bg-primary text-white hover:bg-primary/90"

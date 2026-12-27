@@ -11,3 +11,12 @@ export const galleryPaintings = [["Amber field", 1850], ["Blue river", 1901], ["
   title: String(title), slug: String(title).toLowerCase().replace(" ", "-"), year: year as number | null, images: ["/logo.webp"],
 }));
 export const painting = { title: "Painting Listed Twice", slug: "painting-listed-twice" };
+/** Reference photos by one photographer. A member has painted the first. */
+export const photos = [
+  { title: "Boats at Galle", country: "Sri Lanka", city: "Galle", tags: ["boat"] },
+  { title: "Kandy Lake", country: "Sri Lanka", city: "Kandy", tags: ["lake"] },
+  { title: "Castle Gate", country: "Italy", city: "Brescia", tags: ["stone"] },
+].map((photo, index) => ({
+  ...photo, slug: photo.title.toLowerCase().replaceAll(" ", "-"), status: "APPROVED" as const, attributionName: "Photo Taker",
+  previewUrl: "/logo.webp", thumbnailUrl: "/logo.webp", createdAt: new Date(Date.UTC(2026, 0, 9 - index)),
+}));

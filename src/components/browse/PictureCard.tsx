@@ -3,8 +3,8 @@ import { PictureLink } from "./PictureSet";
 
 export const pictureGrid = "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3";
 
-export function PictureCard({ picture, showArtist = true }: { picture: Picture; showArtist?: boolean }) {
-  const line = [showArtist && picture.artist, picture.year].filter(Boolean).join(" · ");
+export function PictureCard({ picture, showArtist = true, line: given }: { picture: Picture; showArtist?: boolean; line?: string }) {
+  const line = given ?? [showArtist && picture.artist, picture.year].filter(Boolean).join(" · ");
   return (
     <PictureLink picture={picture}
       className="group block rounded-xl overflow-hidden bg-card border border-border hover:border-primary/30 hover:shadow-lg transition-all duration-200 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary">

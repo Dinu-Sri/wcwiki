@@ -27,7 +27,7 @@ export type ListedArtist = {
 };
 
 export type Choice = { value: string; label: string };
-export type Filter<T> = { name: string; label: string; any: string; read: (item: T) => Choice; order?: string[] };
+export type Filter<T> = { name: string; label: string; any: string; read: (item: T) => Choice; order?: string[]; /** Filters that lose their meaning when this one changes. */ resets?: string[] };
 export type Sort<T> = { value: string; label: string; compare: (a: T, b: T) => number };
 /** What the address asks for: filter names and "sort". */
 export type Asked = Record<string, string>;

@@ -5,10 +5,14 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { referenceCredit } from "@/lib/references";
 import { auth } from "@/lib/auth";
+import { listedReferenceInclude, toListedReference } from "@/lib/reference-browse";
+import { Crumbs } from "@/components/browse/Crumbs";
+import { PictureCard } from "@/components/browse/PictureCard";
+import { OpenPicture } from "@/components/browse/PictureSet";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { ReferenceAttributionCopy } from "@/components/references/ReferenceAttributionCopy";
-import { ReferenceImageLightbox } from "@/components/references/ReferenceImageLightbox";
+import { ReferenceSet } from "@/components/references/ReferenceSet";
 import { ReferenceSaveButton } from "@/components/references/ReferenceSaveButton";
 import { ReferencePaintings } from "@/components/community/ReferencePaintings";
 import {
@@ -105,10 +109,12 @@ export default async function PaintingReferencePage({ params }: Props) {
       status: "APPROVED",
       ...(relatedConditions.length > 0 ? { OR: relatedConditions } : {}),
     },
-    include: { category: { select: { name: true, slug: true } } },
+    include: listedReferenceInclude,
     orderBy: { createdAt: "desc" },
-    take: 6,
+    take: 24,
   });
+  const others = related.map(toListedReference);
+  const photos = [{ ...toListedReference(reference), href: null }, ...others];
 
   const submissions = await db.communityArtwork.findMany({
     where: { ...PUBLIC_ARTWORK_WHERE, referenceId: reference.id },
@@ -164,24 +170,15 @@ export default async function PaintingReferencePage({ params }: Props) {
       />
       <Header />
       <main className="flex-1 max-w-6xl mx-auto w-full px-3 sm:px-4 py-6 sm:py-8">
-        <nav className="text-xs text-muted mb-4 sm:mb-6 flex items-center gap-1.5 min-w-0">
-          <Link href="/" className="shrink-0 hover:text-primary transition-colors">
-            Home
-          </Link>
-          <span className="shrink-0">&gt;</span>
-          <Link
-            href="/painting-references"
-            className="shrink-0 hover:text-primary transition-colors"
-          >
-            Painting References
-          </Link>
-          <span className="shrink-0">&gt;</span>
-          <span className="truncate text-foreground">{reference.title}</span>
-        </nav>
+        <Crumbs path={[["Painting References", "/painting-references"]]} here={reference.title} />
 
+        <ReferenceSet photos={photos} label={`${reference.title} and related photos`}>
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div>
-            <ReferenceImageLightbox src={reference.previewUrl} alt={reference.title} />
+            <OpenPicture id={reference.id} title={reference.title} className="block w-full overflow-hidden rounded-xl border border-border bg-accent cursor-zoom-in">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={reference.previewUrl} alt={reference.title} className="max-h-[76vh] w-full object-contain" />
+            </OpenPicture>
 
             <section className="mt-6">
               <h1 className="text-2xl sm:text-4xl font-bold text-foreground mb-3">
@@ -341,39 +338,17 @@ export default async function PaintingReferencePage({ params }: Props) {
           signedIn={Boolean(session?.user?.id)}
         />
 
-        {related.length > 0 && (
+        {others.length > 0 && (
           <section className="mt-12">
             <h2 className="text-xl font-semibold text-foreground mb-4">
               Related Painting References
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-              {related.map((item) => (
-                <Link
-                  key={item.id}
-                  href={`/painting-references/${item.slug}`}
-                  className="group overflow-hidden rounded-xl border border-border bg-card hover:border-primary/30 hover:shadow-lg"
-                >
-                  <div className="aspect-[4/3] overflow-hidden bg-accent">
-                    <img
-                      src={item.thumbnailUrl}
-                      alt={item.title}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                  </div>
-                  <div className="px-2 py-2">
-                    <h3 className="truncate text-xs font-medium text-foreground">
-                      {item.title}
-                    </h3>
-                    <p className="truncate text-[11px] text-muted">
-                      {item.category?.name || "Reference"}
-                    </p>
-                  </div>
-                </Link>
-              ))}
+              {others.slice(0, 12).map((photo) => <PictureCard key={photo.id} picture={photo} line={photo.city ?? photo.country ?? photo.category?.label} />)}
             </div>
           </section>
         )}
+        </ReferenceSet>
       </main>
       <Footer />
     </>

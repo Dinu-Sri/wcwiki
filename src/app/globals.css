@@ -112,19 +112,6 @@ body {
   pointer-events: none;
 }
 
-/* Glass effect for dropdowns */
-.glass {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
-@media (prefers-color-scheme: dark) {
-  .glass {
-    background: rgba(36, 33, 32, 0.9);
-  }
-}
-
 /* Fade-in animation */
 @keyframes fadeInUp {
   from {

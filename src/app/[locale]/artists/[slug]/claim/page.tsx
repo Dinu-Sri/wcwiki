@@ -55,7 +55,6 @@ export default async function ClaimPage({ params }: { params: Promise<{ slug: st
       <main lang="en" className={`${styles.page} ${display.variable}`}>
         <div className={`${styles.wrap} ${styles.block} ${styles.claimPage}`}>
           <div className={styles.claimIntro}>
-            <Link href={back}>Back to {artist.name}</Link>
             <h1 className={styles.claimTitle}>Claim your page</h1>
             <p className={styles.lead}>Show us you are {artist.name}. Once we confirm it, you can keep the page up to date and the public cannot edit it.</p>
             <ol className={styles.steps}>

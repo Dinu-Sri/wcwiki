@@ -14,7 +14,9 @@ const addressOf = (id: string | null) => location.pathname + withQuery(location.
  * The open picture is part of the address. Opening adds one step to the history and moving adds none,
  * so Back always closes the viewer.
  */
-export function PictureSet({ pictures, label, children }: { pictures: Picture[]; label: string; children: ReactNode }) {
+export function PictureSet({ pictures, label, noun, details, children }: {
+  pictures: Picture[]; label: string; noun?: string; details?: (picture: Picture) => ReactNode; children: ReactNode;
+}) {
   const asked = useSearchParams()?.get("view") ?? null;
   const view = asked && pictures.some((picture) => picture.id === asked) ? asked : null;
   const last = useRef<string | null>(null);
@@ -53,7 +55,7 @@ export function PictureSet({ pictures, label, children }: { pictures: Picture[];
   return (
     <Open.Provider value={open}>
       {children}
-      {view ? <PictureViewer pictures={pictures} id={view} label={label} onMove={move} onClose={close} /> : null}
+      {view ? <PictureViewer pictures={pictures} id={view} label={label} noun={noun} details={details} onMove={move} onClose={close} /> : null}
     </Open.Provider>
   );
 }

@@ -19,6 +19,7 @@ const PUBLIC = new Set<string>([
   "GET /api/health",
   "GET /api/notifications/unread-count",
   "GET /api/painting-references",
+  "GET /api/painting-references/[id]",
   "GET /api/search",
   "GET /api/search/suggest",
   "GET /api/stats",

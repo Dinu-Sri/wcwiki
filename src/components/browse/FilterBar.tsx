@@ -8,7 +8,7 @@ import { type Asked, choicesOf, choose, type Filter, labelOf, readAsked, type So
 export function useChosen<T>(items: T[], filters: Filter<T>[], sorts: Sort<T>[]) {
   const search = useSearchParams()?.toString() ?? "";
   // Opening a picture changes the address too, but not the list.
-  const wanted = withQuery(search, { view: null });
+  const wanted = withQuery(search, { view: null, show: null });
   return useMemo(() => {
     const asked = readAsked(new URLSearchParams(wanted), filters, sorts);
     const chips = filters.flatMap((filter) => (asked[filter.name] ? [{ name: filter.name, label: labelOf(items, filter, asked[filter.name]) }] : []));
@@ -17,7 +17,7 @@ export function useChosen<T>(items: T[], filters: Filter<T>[], sorts: Sort<T>[])
 }
 
 const change = (changes: Record<string, string | null>) =>
-  window.history.pushState(null, "", location.pathname + withQuery(location.search, { ...changes, view: null }));
+  window.history.pushState(null, "", location.pathname + withQuery(location.search, { ...changes, view: null, show: null }));
 
 const field = "w-full min-h-11 rounded-lg border border-border bg-card text-foreground text-base sm:text-sm px-3 focus-visible:outline-3 focus-visible:outline-primary";
 
@@ -30,11 +30,11 @@ export function FilterBar<T>({ items, filters, sorts, asked, chips, count }: {
   const clear = Object.fromEntries(filters.map(({ name }) => [name, null]));
   return (
     <div className="mb-5">
-      <form role="search" aria-label="Filter and sort" className="grid grid-cols-2 md:grid-cols-4 gap-x-3 gap-y-2.5" onSubmit={(event) => event.preventDefault()}>
+      <form role="search" aria-label="Filter and sort" className={`grid grid-cols-2 gap-x-3 gap-y-2.5 ${useful.length > 3 ? "md:grid-cols-5" : "md:grid-cols-4"}`} onSubmit={(event) => event.preventDefault()}>
         {useful.map(({ filter, choices }) => (
           <label key={filter.name} className="text-xs text-muted space-y-1 min-w-0">
             <span className="block">{filter.label}</span>
-            <select value={asked[filter.name] ?? ""} onChange={(event) => change({ [filter.name]: event.target.value })}
+            <select value={asked[filter.name] ?? ""} onChange={(event) => change({ ...Object.fromEntries((filter.resets ?? []).map((name) => [name, null])), [filter.name]: event.target.value })}
               className={`${field} ${asked[filter.name] ? "border-primary font-medium" : ""}`}>
               <option value="">{filter.any}</option>
               {choices.map(({ value, label, count: found }) => <option key={value} value={value}>{label} ({found})</option>)}
