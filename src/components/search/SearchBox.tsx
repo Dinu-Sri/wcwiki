@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 
 export type SearchCategory = "all" | "artists" | "paintings" | "articles";
 
+const MIN_LIST_HEIGHT = 120;
+
 interface SearchBoxProps {
   initialQuery?: string;
   initialCategory?: SearchCategory;
@@ -21,6 +23,7 @@ export function SearchBox({
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
 
   const [query, setQuery] = useState(initialQuery);
@@ -28,6 +31,7 @@ export function SearchBox({
   const [suggestions, setSuggestions] = useState<{ text: string; highlighted: string; count?: number }[]>([]);
   const [trending, setTrending] = useState<{ text: string; highlighted: string; count?: number }[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [room, setRoom] = useState<number>();
   const [mode, setMode] = useState<"trending" | "suggestions">("trending");
   const trendingFetchedRef = useRef(false);
   const userInteractedRef = useRef(false);
@@ -80,6 +84,28 @@ export function SearchBox({
 
   // Current items shown in dropdown
   const dropdownItems = mode === "trending" ? trending : suggestions;
+  const dropdownOpen = showDropdown && (dropdownItems.length > 0 || (mode === "suggestions" && Boolean(query.trim())));
+
+  // The home page does not scroll, so the list may only be as tall as the room left under the box.
+  // The visual viewport also leaves out the keyboard of a phone.
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const viewport = window.visualViewport;
+    const measure = () => {
+      if (!containerRef.current) return;
+      const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+      setRoom(Math.max(MIN_LIST_HEIGHT, Math.floor(bottom - containerRef.current.getBoundingClientRect().bottom - 8)));
+    };
+    measure();
+    const targets = [window, ...(viewport ? [viewport] : [])];
+    for (const target of targets) for (const event of ["resize", "scroll"]) target.addEventListener(event, measure);
+    return () => { for (const target of targets) for (const event of ["resize", "scroll"]) target.removeEventListener(event, measure); };
+  }, [dropdownOpen]);
+
+  // Arrow keys can reach a row that is scrolled out of the list.
+  useEffect(() => {
+    if (activeIndex >= 0) listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex]);
 
   const handleInputChange = (value: string) => {
     userInteractedRef.current = true;
@@ -220,12 +246,12 @@ export function SearchBox({
           onMouseDown={() => { userInteractedRef.current = true; }}
           placeholder='Search artists, paintings, articles… Use "quotes" for exact phrases'
           className={`w-full ${sizeClasses} rounded-2xl border border-border bg-card text-foreground text-ellipsis shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 focus:shadow-md transition-all duration-200 placeholder:text-muted/50 ${
-            showDropdown && (dropdownItems.length > 0 || (mode === "suggestions" && query.trim())) ? "rounded-b-none border-b-transparent shadow-md" : ""
+            dropdownOpen ? "rounded-b-none border-b-transparent shadow-md" : ""
           }`}
           autoFocus={autoFocus}
           autoComplete="off"
           role="combobox"
-          aria-expanded={showDropdown}
+          aria-expanded={dropdownOpen}
           aria-haspopup="listbox"
           aria-autocomplete="list"
         />
@@ -256,8 +282,8 @@ export function SearchBox({
       </div>
 
       {/* Keyword suggestions dropdown */}
-      {showDropdown && (dropdownItems.length > 0 || (mode === "suggestions" && query.trim())) && (
-        <div className={`absolute z-50 w-full bg-card border border-border border-t-0 rounded-b-2xl shadow-lg ${size === "large" ? "max-h-[28dvh] overflow-y-auto" : "overflow-hidden"}`}>
+      {dropdownOpen && (
+        <div ref={listRef} style={{ maxHeight: room }} className="absolute z-50 w-full overflow-y-auto overscroll-contain bg-card border border-border border-t-0 rounded-b-2xl shadow-lg">
           {dropdownItems.length > 0 && (
             <>
               <div className="px-4 py-2 text-[11px] font-semibold text-muted uppercase tracking-wider flex items-center gap-2">
@@ -270,11 +296,12 @@ export function SearchBox({
                 </svg>
                 {mode === "trending" ? "Trending Searches" : "Suggestions"}
               </div>
+              <div className={size === "large" ? "sm:columns-2 sm:gap-0" : undefined}>
               {dropdownItems.slice(0, 8).map((item, idx) => (
                 <button
                   key={`${item.text}-${idx}`}
                   onClick={() => handleSuggestionClick(item)}
-                  className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-all duration-150 ${
+                  className={`w-full flex break-inside-avoid items-center gap-3 px-4 py-2.5 text-left transition-all duration-150 ${
                     idx === activeIndex
                       ? "bg-primary/8 border-l-2 border-l-primary"
                       : "hover:bg-accent/60 border-l-2 border-l-transparent"
@@ -295,12 +322,13 @@ export function SearchBox({
                   )}
                 </button>
               ))}
+              </div>
             </>
           )}
           {mode === "suggestions" && query.trim() && (
             <button
               onClick={() => navigateToSearch()}
-              className="w-full px-4 py-3 text-sm text-primary font-medium text-center border-t border-border/60 hover:bg-primary-light transition-all flex items-center justify-center gap-2"
+              className="sticky bottom-0 w-full bg-card px-4 py-3 text-sm text-primary font-medium text-center border-t border-border/60 hover:bg-primary-light transition-all flex items-center justify-center gap-2"
             >
               Search for &ldquo;{query.trim()}&rdquo;
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

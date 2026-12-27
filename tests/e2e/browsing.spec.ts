@@ -140,3 +140,21 @@ for (const [name, width, height] of [["laptop", 1366, 650], ["desktop", 1920, 10
     await expect(page).toHaveURL(/\/artists$/);
   });
 }
+
+for (const [name, width, height] of [["desktop", 1907, 918], ["laptop", 1366, 657], ["phone", 390, 844]] as const) {
+  test(`the search list on the home page stays inside a ${name} screen`, async ({ page }) => {
+    const words = Array.from({ length: 8 }, (_, index) => ({ text: `turner ${index + 1}`, highlighted: `turner ${index + 1}`, count: 9 - index }));
+    await page.route("**/api/search/suggest*", (route) => route.fulfill({ json: { suggestions: words } }));
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await page.getByRole("combobox").click();
+    const last = page.getByRole("option", { name: "turner 8" });
+    await expect(last).toBeAttached();
+    const list = page.getByRole("combobox").locator("xpath=../following-sibling::div");
+    await expect.poll(async () => { const box = (await list.boundingBox())!; return box.y + box.height; }).toBeLessThanOrEqual(height);
+    // The arrow keys bring the last row into view.
+    await page.keyboard.press("ArrowUp");
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: test.info().outputPath("list.png") });
+  });
+}

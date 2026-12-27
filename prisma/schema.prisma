@@ -716,7 +716,7 @@ model SiteSettings {
   siteUrl         String  @default("https://wcwiki.com")
   logoUrl         String?
   faviconUrl      String?
-  foundedYear     Int?    @default(2025)
+  foundedYear     Int?    @default(2026)
   founderName     String?
 
   // Social profiles (for Organization schema + footer)

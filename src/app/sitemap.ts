@@ -3,90 +3,62 @@ import { lastChange } from "@/lib/profiles/wording";
 import { db } from "@/lib/db";
 import { listedPaintings } from "@/lib/profiles/listed";
 
-const locales = ["en", "zh", "ja", "ko", "es", "fr", "ru", "tr", "ta", "si"] as const;
-
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://wcwiki.org";
 
-  // Helper to build alternates for i18n
-  function buildAlternates(path: string) {
-    const languages: Record<string, string> = {};
-    for (const locale of locales) {
-      languages[locale] =
-        locale === "en" ? `${baseUrl}${path}` : `${baseUrl}/${locale}${path}`;
-    }
-    languages["x-default"] = `${baseUrl}${path}`;
-    return { languages };
-  }
-
+  // The other languages show the English page and name it as the original, so only that one is listed.
   // Static pages
   const staticPages: MetadataRoute.Sitemap = [
     {
       url: baseUrl,
-      lastModified: new Date(),
       changeFrequency: "daily",
       priority: 1,
-      alternates: buildAlternates("/"),
     },
     {
       url: `${baseUrl}/artists`,
-      lastModified: new Date(),
       changeFrequency: "weekly",
       priority: 0.9,
-      alternates: buildAlternates("/artists"),
     },
     {
       url: `${baseUrl}/paintings`,
-      lastModified: new Date(),
       changeFrequency: "weekly",
       priority: 0.9,
-      alternates: buildAlternates("/paintings"),
     },
     {
       url: `${baseUrl}/articles`,
-      lastModified: new Date(),
       changeFrequency: "weekly",
       priority: 0.9,
-      alternates: buildAlternates("/articles"),
     },
     {
       url: `${baseUrl}/painting-references`,
-      lastModified: new Date(),
       changeFrequency: "weekly",
       priority: 0.9,
-      alternates: buildAlternates("/painting-references"),
     },
     {
       url: `${baseUrl}/community`,
-      lastModified: new Date(),
       changeFrequency: "daily",
       priority: 0.8,
-      alternates: buildAlternates("/community"),
     },
     {
       url: `${baseUrl}/about`,
-      lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.5,
     },
     {
       url: `${baseUrl}/contact`,
-      lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.4,
     },
     {
       url: `${baseUrl}/privacy`,
-      lastModified: new Date(),
       changeFrequency: "yearly",
       priority: 0.3,
     },
     {
       url: `${baseUrl}/terms`,
-      lastModified: new Date(),
       changeFrequency: "yearly",
       priority: 0.3,
     },
@@ -114,8 +86,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: "weekly" as const,
     priority: 0.8,
     ...images((picturesOf.get(artist.slug) ?? []).map((painting) => painting.full)),
-    // Published profiles are written in English only for now, so every language points to one page.
-    ...(!artist.profile?.publishedAt && { alternates: buildAlternates(`/artists/${artist.slug}`) }),
   }));
 
   // The paintings of each artist
@@ -136,7 +106,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: "weekly" as const,
     priority: 0.8,
     ...images(painting.images),
-    alternates: buildAlternates(`/paintings/${painting.slug}`),
   }));
 
   // Approved article pages
@@ -150,7 +119,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: "weekly" as const,
     priority: 0.7,
     ...images([article.coverImage]),
-    alternates: buildAlternates(`/articles/${article.slug}`),
   }));
 
   // Approved painting reference pages
@@ -164,7 +132,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: "weekly" as const,
     priority: 0.7,
     ...images([reference.previewUrl]),
-    alternates: buildAlternates(`/painting-references/${reference.slug}`),
   }));
 
   const community = await db.communityArtwork.findMany({
@@ -177,7 +144,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: "weekly" as const,
     priority: 0.6,
     ...images([artwork.imageUrl]),
-    alternates: buildAlternates(`/community/${artwork.slug}`),
   }));
 
   return [...staticPages, ...artistPages, ...collectionPages, ...paintingPages, ...articlePages, ...referencePages, ...communityPages];
