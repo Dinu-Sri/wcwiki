@@ -19,6 +19,8 @@ export default function AboutPage() {
           <div className="prose prose-sm max-w-none text-muted space-y-4">
             <p>
               wcWIKI is a community-driven encyclopedia devoted only to watercolor painting, founded in {FOUNDED}.
+              To our knowledge, it is the first open encyclopedia to bring watercolor painters, paintings, articles
+              and free reference photos together in one place.
               Our mission is to document, celebrate, and preserve the knowledge of watercolor art —
               from classic masters to contemporary creators around the world.
             </p>
