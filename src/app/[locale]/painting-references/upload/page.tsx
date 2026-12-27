@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
+import { Crumbs } from "@/components/browse/Crumbs";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { PaintingReferenceUploadForm } from "@/components/references/PaintingReferenceUploadForm";
@@ -26,20 +27,7 @@ export default async function PaintingReferenceUploadPage() {
     <>
       <Header />
       <main className="flex-1 max-w-3xl mx-auto w-full px-3 sm:px-4 py-6 sm:py-8">
-        <nav className="text-xs text-muted mb-4 sm:mb-6 flex items-center gap-1.5">
-          <Link href="/" className="hover:text-primary transition-colors">
-            Home
-          </Link>
-          <span>&gt;</span>
-          <Link
-            href="/painting-references"
-            className="hover:text-primary transition-colors"
-          >
-            Painting References
-          </Link>
-          <span>&gt;</span>
-          <span className="text-foreground">Donate</span>
-        </nav>
+        <Crumbs path={[["Painting References", "/painting-references"]]} here="Donate" />
 
         <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">
           Donate Painting References

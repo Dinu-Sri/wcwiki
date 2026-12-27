@@ -29,10 +29,10 @@ export function MobileNav() {
       {open && (
         <>
           <div
-            className="fixed inset-0 bg-black/30 z-40"
+            className="fixed inset-x-0 bottom-0 top-14 sm:top-16 bg-black/30 z-40"
             onClick={() => setOpen(false)}
           />
-          <nav className="fixed top-14 left-0 right-0 bg-card border-b border-border shadow-lg z-50 animate-fade-in-up">
+          <nav className="absolute top-full left-0 right-0 bg-card border-b border-border shadow-lg z-50 animate-fade-in-up">
             <div className="px-4 py-3 space-y-1">
               {SECTIONS.map(([href, name]) => (
                 <Link

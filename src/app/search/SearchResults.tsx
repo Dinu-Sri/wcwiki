@@ -104,7 +104,7 @@ export default function SearchPage() {
   return (
     <main className="flex-1 flex flex-col min-h-screen">
       {/* Header with search — compact on mobile */}
-      <div className="glass border-b border-border/60 sticky top-0 z-40">
+      <div className="bg-card border-b border-border/60 sticky top-0 z-40">
         <div className="max-w-5xl mx-auto px-3 sm:px-4 py-2 sm:py-3">
           <div className="flex items-center gap-2 sm:gap-4">
             <Link href="/" className="shrink-0 group">

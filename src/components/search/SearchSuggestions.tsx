@@ -75,7 +75,7 @@ export function SearchSuggestions({
 
   if (!hasResults) {
     return (
-      <div className="absolute z-50 w-full glass border border-border border-t-0 rounded-b-2xl shadow-lg overflow-hidden">
+      <div className="absolute z-50 w-full bg-card border border-border border-t-0 rounded-b-2xl shadow-lg overflow-hidden">
         <div className="px-5 py-8 text-center">
           <svg className="w-10 h-10 mx-auto text-muted/40 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -90,7 +90,7 @@ export function SearchSuggestions({
 
   return (
     <div
-      className="absolute z-50 w-full glass border border-border border-t-0 rounded-b-2xl shadow-lg overflow-hidden"
+      className="absolute z-50 w-full bg-card border border-border border-t-0 rounded-b-2xl shadow-lg overflow-hidden"
       role="listbox"
     >
       {/* Artists */}

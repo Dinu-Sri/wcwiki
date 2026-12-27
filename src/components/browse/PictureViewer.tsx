@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useZoom } from "@/hooks/useZoom";
 import { type Picture, stepFrom } from "@/lib/browse";
 
@@ -14,9 +14,9 @@ const Icon = ({ d }: { d: string }) => (
 );
 const round = "w-11 h-11 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/25 text-white transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default";
 
-/** The whole screen for one painting of a set. Arrow keys, buttons and swipes move through the set. */
-export function PictureViewer({ pictures, id, label, onMove, onClose }: {
-  pictures: Picture[]; id: string; label: string; onMove: (id: string) => void; onClose: () => void;
+/** The whole screen for one picture of a set. Arrow keys, buttons and swipes move through the set. `details` takes the place of the painting links. */
+export function PictureViewer({ pictures, id, label, noun = "painting", details, onMove, onClose }: {
+  pictures: Picture[]; id: string; label: string; noun?: string; details?: (picture: Picture) => ReactNode; onMove: (id: string) => void; onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -103,8 +103,8 @@ export function PictureViewer({ pictures, id, label, onMove, onClose }: {
           </div>
           {many ? (
             <>
-              <button type="button" className={`${round} absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 bg-black/45`} onClick={() => move(-1)} aria-label="Previous painting"><Icon d="M15 19l-7-7 7-7" /></button>
-              <button type="button" className={`${round} absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 bg-black/45`} onClick={() => move(1)} aria-label="Next painting"><Icon d="M9 5l7 7-7 7" /></button>
+              <button type="button" className={`${round} absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 bg-black/45`} onClick={() => move(-1)} aria-label={`Previous ${noun}`}><Icon d="M15 19l-7-7 7-7" /></button>
+              <button type="button" className={`${round} absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 bg-black/45`} onClick={() => move(1)} aria-label={`Next ${noun}`}><Icon d="M9 5l7 7-7 7" /></button>
             </>
           ) : null}
         </div>
@@ -115,11 +115,12 @@ export function PictureViewer({ pictures, id, label, onMove, onClose }: {
             <p className="text-white/80">{picture.artist}</p>
           </div>
           {picture.creditLine ? <p className="text-sm text-white/70">{picture.creditLine}</p> : null}
-          <div className="flex flex-wrap gap-x-5 text-sm font-medium">
+          {details ? null : <div className="flex flex-wrap gap-x-5 text-sm font-medium">
             {picture.href ? <Link href={picture.href} className="inline-flex items-center min-h-11 text-[#a9d5e2] hover:underline">About this painting</Link> : null}
             {picture.artistSlug ? <Link href={`/artists/${picture.artistSlug}/paintings`} className="inline-flex items-center min-h-11 text-[#a9d5e2] hover:underline">All paintings by {picture.artist}</Link> : null}
-          </div>
+          </div>}
           {picture.note ? <p className="text-[0.95rem] leading-relaxed text-white/85 whitespace-pre-line">{picture.note}</p> : null}
+          {details?.(picture)}
         </div>
       </div>
     </dialog>

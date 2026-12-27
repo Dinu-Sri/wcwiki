@@ -1,14 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signIn } from "./sign-in";
 import sharp from "sharp";
 import { admin, approver, artist, editor, member, painting, password } from "./accounts";
-
-async function signIn(page: Page, email: string) {
-  await page.goto("/auth/login");
-  await page.getByPlaceholder("you@example.com").fill(email);
-  await page.locator('input[type="password"]').fill(password);
-  await page.getByRole("button", { name: "Sign In", exact: true }).click();
-  await expect(page).not.toHaveURL(/auth\/login/);
-}
 
 const currentUser = async (page: Page) => (await (await page.request.get("/api/auth/session")).json())?.user;
 

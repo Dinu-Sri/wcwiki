@@ -1,6 +1,6 @@
 import { Metadata } from "next";
-import Link from "next/link";
 import { db } from "@/lib/db";
+import { Crumbs } from "@/components/browse/Crumbs";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { PublishForm } from "@/components/community/PublishForm";
@@ -37,24 +37,7 @@ export default async function CommunityPublishPage({
     <>
       <Header />
       <main className="flex-1 max-w-3xl mx-auto w-full px-3 sm:px-4 py-6 sm:py-8">
-        <nav className="text-xs text-muted mb-4 flex items-center gap-1.5">
-          <Link href="/community" className="hover:text-primary">
-            Community
-          </Link>
-          {lockedReference ? (
-            <>
-              <span>&gt;</span>
-              <Link
-                href={`/painting-references/${lockedReference.slug}`}
-                className="hover:text-primary truncate max-w-[12rem]"
-              >
-                {lockedReference.title}
-              </Link>
-            </>
-          ) : null}
-          <span>&gt;</span>
-          <span className="text-foreground">Share</span>
-        </nav>
+        <Crumbs here="Share" path={[["Community", "/community"], ...(lockedReference ? [[lockedReference.title, `/painting-references/${lockedReference.slug}`] as [string, string]] : [])]} />
         <h1 className="text-2xl sm:text-3xl font-bold mb-2">
           {lockedReference
             ? `Share your painting of ${lockedReference.title}`

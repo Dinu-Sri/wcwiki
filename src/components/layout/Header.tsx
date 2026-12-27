@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SearchBox } from "@/components/search/SearchBox";
 import { UserMenu } from "@/components/auth/UserMenu";
+import { HeaderBack } from "@/components/layout/HeaderBack";
 import { HeaderNav } from "@/components/layout/HeaderNav";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
@@ -9,8 +10,10 @@ import { NotificationBell } from "@/components/NotificationBell";
 
 export function Header() {
   return (
-    <header className="glass border-b border-border/60 sticky top-0 z-40">
-      <div className="max-w-6xl mx-auto px-3 sm:px-4 h-14 sm:h-16 flex items-center gap-3 sm:gap-5">
+    <header className="bg-card border-b border-border/60 sticky top-0 z-40">
+      <div className="relative max-w-6xl mx-auto px-3 sm:px-4 h-14 sm:h-16 flex items-center gap-3 sm:gap-5">
+        <HeaderBack />
+
         {/* Mobile menu */}
         <MobileNav />
 
@@ -26,8 +29,10 @@ export function Header() {
 
         <HeaderNav />
 
-        {/* Language switcher — compact globe icon near profile */}
-        <LanguageSwitcher compact />
+        {/* Language switcher. Phones have it in the menu. */}
+        <div className="hidden sm:block">
+          <LanguageSwitcher compact />
+        </div>
 
         {/* Suggest & Notifications */}
         <SuggestButton />

@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { findOwnedOrPublicArtwork, serializeCommunityArtwork } from "@/lib/community";
 import { jsonLdHtml } from "@/lib/safe-text";
 import { generateBreadcrumbSchema, generateCommunityArtworkSchema } from "@/lib/schema";
+import { Crumbs } from "@/components/browse/Crumbs";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { CommunityActions } from "@/components/community/CommunityActions";
@@ -90,13 +91,7 @@ export default async function CommunityArtworkPage({ params }: Props) {
       ].map((schema, index) => <script key={index} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(schema) }} />)}
       <Header />
       <main className="flex-1 max-w-3xl mx-auto w-full px-3 sm:px-4 py-6 sm:py-8">
-        <nav className="text-xs text-muted mb-4 flex items-center gap-1.5">
-          <Link href="/community" className="hover:text-primary">
-            Community
-          </Link>
-          <span>&gt;</span>
-          <span className="text-foreground">{item.title}</span>
-        </nav>
+        <Crumbs path={[["Community", "/community"]]} here={item.title} />
 
         <div className="mb-4 flex items-center gap-3">
           {item.author.username ? (
