@@ -2,6 +2,7 @@
 // All schema.org markup is generated from here for consistency
 
 import type { Picture } from "@/lib/browse";
+import { ABOUT_SITE, FOUNDED } from "@/lib/site";
 
 interface SiteSettingsForSchema {
   siteName: string;
@@ -51,9 +52,9 @@ export function generateOrganizationSchema(settings: SiteSettingsForSchema) {
         url: toAbsoluteUrl(settings.logoUrl, siteUrl),
       },
     }),
-    ...(settings.siteDescription && {
-      description: settings.siteDescription,
-    }),
+    description: settings.siteDescription || ABOUT_SITE,
+    knowsAbout: ["Watercolor painting", "Watercolor artists", "Reference photos for painting"],
+    publishingPrinciples: `${siteUrl}/about`,
     ...(settings.foundedYear && {
       foundingDate: String(settings.foundedYear),
     }),
@@ -76,9 +77,8 @@ export function generateWebSiteSchema(settings: SiteSettingsForSchema) {
     "@type": "WebSite",
     name: settings.siteName,
     url: siteUrl,
-    ...(settings.siteDescription && {
-      description: settings.siteDescription,
-    }),
+    description: settings.siteDescription || ABOUT_SITE,
+    isAccessibleForFree: true,
     potentialAction: {
       "@type": "SearchAction",
       target: {
@@ -344,6 +344,8 @@ interface PaintingReferenceForSchema {
   tags: string[];
   attributionName?: string | null;
   attributionUrl?: string | null;
+  country?: string | null;
+  city?: string | null;
   createdAt: Date;
   updatedAt: Date;
   category?: {
@@ -384,6 +386,9 @@ export function generatePaintingReferenceImageSchema(
     ...(reference.width && { width: reference.width }),
     ...(reference.height && { height: reference.height }),
     ...(reference.tags.length > 0 && { keywords: reference.tags.join(", ") }),
+    ...((reference.city || reference.country) && {
+      contentLocation: { "@type": "Place", name: [reference.city, reference.country].filter(Boolean).join(", ") },
+    }),
     ...(reference.category && { about: reference.category.name }),
     isPartOf: {
       "@type": "CollectionPage",
@@ -458,10 +463,8 @@ export function generateCommunityArtworkSchema(
 
 const defaultSettings: SiteSettingsForSchema = {
   siteName: "wcWIKI",
-  siteDescription:
-    "Search and discover watercolor artists, paintings, and articles. A community-driven encyclopedia for watercolor art worldwide.",
   siteUrl: getCanonicalBaseUrl(),
-  foundedYear: 2025,
+  foundedYear: FOUNDED,
 };
 
 export async function getSiteSettings(): Promise<SiteSettingsForSchema & Record<string, unknown>> {

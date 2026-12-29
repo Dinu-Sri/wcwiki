@@ -406,7 +406,8 @@ describe("the live page", () => {
     const page = pages.find((item) => item.url.endsWith("/artists/p"));
     expect(page).toMatchObject({ lastModified: new Date("2026-03-04T00:00:00Z") });
     expect(page).not.toHaveProperty("alternates");
-    expect(pages.find((item) => item.url.endsWith("/artists/e"))).toHaveProperty("alternates");
+    expect(pages.find((item) => item.url.endsWith("/artists/e"))).toBeDefined();
+    expect(pages.some((item) => item.alternates)).toBe(false);
   });
 });
 

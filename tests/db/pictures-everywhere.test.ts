@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import ArtistsPage from "@/app/[locale]/artists/page";
 import { GET as search } from "@/app/api/search/route";
 import { GET as stats } from "@/app/api/stats/route";
+import { GET as llmsFull } from "@/app/llms-full.txt/route";
 import { GET as llms } from "@/app/llms.txt/route";
 import { ArtistCard } from "@/components/cards/ArtistCard";
 import { PaintingCard } from "@/components/cards/PaintingCard";
@@ -69,7 +70,8 @@ describe("photos and paintings of artist pages across the site", () => {
 
   it("counts them on the home page and names them for AI readers", async () => {
     expect((await (await stats()).json()).paintings).toBe(1);
-    const text = await (await llms()).text();
+    expect(await (await llms()).text()).toContain("1 paintings");
+    const text = await (await llmsFull()).text();
     expect(text).toContain("## Paintings (1 total)");
     expect(text).toContain(`Quiet Lake (2020) by Living Painter](https://wcwiki.org/artists/${slug}#painting-${lake.id})`);
   });

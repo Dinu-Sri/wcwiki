@@ -42,6 +42,7 @@ const PUBLIC = new Set<string>([
   "GET /api/v1/app/references/[id]/paintings",
   "GET /api/v1/app/search",
   "GET /api/v1/app/suggest",
+  "GET /llms-full.txt",
   "GET /llms.txt",
   "GET /r/[code]",
   "POST /api/auth/register",

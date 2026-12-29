@@ -33,7 +33,7 @@ const defaultSettings: SiteSettings = {
   siteUrl: "https://wcwiki.org",
   logoUrl: null,
   faviconUrl: null,
-  foundedYear: 2025,
+  foundedYear: 2026,
   founderName: null,
   socialFacebook: null,
   socialInstagram: null,

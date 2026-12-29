@@ -1,9 +1,11 @@
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import { ABOUT_SITE, FOUNDED, HOW_CHECKED, REUSE } from "@/lib/site";
 
 export const metadata = {
-  title: "About — wcWIKI",
-  description: "About wcWIKI, the community-driven watercolor art encyclopedia.",
+  title: "About",
+  description: ABOUT_SITE,
+  alternates: { canonical: `${process.env.NEXT_PUBLIC_BASE_URL || "https://wcwiki.org"}/about` },
 };
 
 export default function AboutPage() {
@@ -16,7 +18,9 @@ export default function AboutPage() {
 
           <div className="prose prose-sm max-w-none text-muted space-y-4">
             <p>
-              wcWIKI is a community-driven encyclopedia dedicated to the art of watercolor painting.
+              wcWIKI is a community-driven encyclopedia devoted only to watercolor painting, founded in {FOUNDED}.
+              To our knowledge, it is the first open encyclopedia to bring watercolor painters, paintings, articles
+              and free reference photos together in one place.
               Our mission is to document, celebrate, and preserve the knowledge of watercolor art —
               from classic masters to contemporary creators around the world.
             </p>
@@ -35,11 +39,12 @@ export default function AboutPage() {
               a review process to maintain quality and accuracy.
             </p>
 
-            <h2 className="text-xl font-semibold text-foreground mt-8 mb-3">How we use AI</h2>
-            <p>
-              AI helps with research and writing on wcWIKI. People decide what is published, and artist
-              pages list the sources behind their facts. If you find a mistake, please tell us.
-            </p>
+            <h2 className="text-xl font-semibold text-foreground mt-8 mb-3">How we check what we publish</h2>
+            <ul className="list-disc space-y-1 pl-5">{HOW_CHECKED.map((line) => <li key={line}>{line}</li>)}</ul>
+            <p>If you find a mistake, please tell us.</p>
+
+            <h2 className="text-xl font-semibold text-foreground mt-8 mb-3">Using what you find here</h2>
+            <ul className="list-disc space-y-1 pl-5">{REUSE.map((line) => <li key={line}>{line}</li>)}</ul>
 
             <h2 className="text-xl font-semibold text-foreground mt-8 mb-3">Who runs wcWIKI</h2>
             <p>
